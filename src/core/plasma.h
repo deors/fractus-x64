@@ -7,16 +7,16 @@
 typedef struct fractus_plasma_params {
     uint32_t seed;
     int32_t dispersion;
-    uint8_t palette_offset;
-    uint8_t palette_span;
+    uint16_t palette_offset;
+    uint16_t palette_span;
 } fractus_plasma_params;
 
 typedef struct fractus_plasma_circular_params {
     uint32_t seed;
     int32_t circle_count;
     int32_t max_radius;
-    uint8_t palette_offset;
-    uint8_t palette_span;
+    uint16_t palette_offset;
+    uint16_t palette_span;
 } fractus_plasma_circular_params;
 
 fractus_status fractus_fractal_render_plasma(

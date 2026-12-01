@@ -73,14 +73,13 @@ static int test_legacy_config_save_and_load(void)
     TEST_ASSERT_EQUAL_INT(original.drawing_video_mode, loaded.drawing_video_mode, "Saved video mode mismatch");
     TEST_ASSERT_EQUAL_INT(FRACTUS_GRAPHIC_OUTPUT_PNG, loaded.graphic_output_format, "Saved graphic format mismatch");
 
-    /* Palette round-trip within 6-bit VGA DAC quantization tolerance (+-5 levels) */
     for (i = 0; i < FRACTUS_LEGACY_PALETTE_DATA_COUNT; ++i) {
-        TEST_ASSERT(abs((int)original.palette[i].r - (int)loaded.palette[i].r) <= 5, "Palette R tolerance mismatch");
-        TEST_ASSERT(abs((int)original.palette[i].g - (int)loaded.palette[i].g) <= 5, "Palette G tolerance mismatch");
-        TEST_ASSERT(abs((int)original.palette[i].b - (int)loaded.palette[i].b) <= 5, "Palette B tolerance mismatch");
-        TEST_ASSERT(abs((int)original.default_palette[i].r - (int)loaded.default_palette[i].r) <= 5, "Default palette R tolerance mismatch");
-        TEST_ASSERT(abs((int)original.default_palette[i].g - (int)loaded.default_palette[i].g) <= 5, "Default palette G tolerance mismatch");
-        TEST_ASSERT(abs((int)original.default_palette[i].b - (int)loaded.default_palette[i].b) <= 5, "Default palette B tolerance mismatch");
+        TEST_ASSERT_EQUAL_INT(original.palette[i].r, loaded.palette[i].r, "Palette R mismatch");
+        TEST_ASSERT_EQUAL_INT(original.palette[i].g, loaded.palette[i].g, "Palette G mismatch");
+        TEST_ASSERT_EQUAL_INT(original.palette[i].b, loaded.palette[i].b, "Palette B mismatch");
+        TEST_ASSERT_EQUAL_INT(original.default_palette[i].r, loaded.default_palette[i].r, "Default palette R mismatch");
+        TEST_ASSERT_EQUAL_INT(original.default_palette[i].g, loaded.default_palette[i].g, "Default palette G mismatch");
+        TEST_ASSERT_EQUAL_INT(original.default_palette[i].b, loaded.default_palette[i].b, "Default palette B mismatch");
     }
 
     remove(test_path);
@@ -408,11 +407,9 @@ static int indexed_roundtrip(const char *path, uint8_t format, uint32_t width, u
     TEST_ASSERT_EQUAL_INT((int)height, (int)loaded.size.height, "Indexed height mismatch");
     TEST_ASSERT_EQUAL_INT(16, loaded.pixels[0], "Indexed origin mismatch");
     TEST_ASSERT_EQUAL_INT(200, loaded.pixels[(size_t)(height - 1u) * loaded.pitch_pixels + (width - 1u)], "Indexed corner mismatch");
-    if (format != (uint8_t)FRACTUS_GRAPHIC_OUTPUT_DRSG) {
-        TEST_ASSERT_EQUAL_INT(12, loaded_palette.entries[16].r, "Indexed palette R mismatch");
-        TEST_ASSERT_EQUAL_INT(34, loaded_palette.entries[16].g, "Indexed palette G mismatch");
-        TEST_ASSERT_EQUAL_INT(56, loaded_palette.entries[16].b, "Indexed palette B mismatch");
-    }
+    TEST_ASSERT_EQUAL_INT(12, loaded_palette.entries[16].r, "Indexed palette R mismatch");
+    TEST_ASSERT_EQUAL_INT(34, loaded_palette.entries[16].g, "Indexed palette G mismatch");
+    TEST_ASSERT_EQUAL_INT(56, loaded_palette.entries[16].b, "Indexed palette B mismatch");
     TEST_ASSERT_EQUAL_INT(expected_mode, (int)video_mode, "Indexed video mode mismatch");
 
     fractus_indexed_image_shutdown(&loaded);

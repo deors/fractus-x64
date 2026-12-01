@@ -21,8 +21,8 @@ typedef struct fractus_julia_params {
     uint32_t max_iterations;
     double escape_radius_squared;
     uint8_t inside_color_index;
-    uint8_t palette_offset;
-    uint8_t palette_span;
+    uint16_t palette_offset;
+    uint16_t palette_span;
     fractus_julia_color_mode color_mode;
     fractus_hp_window precise;
 } fractus_julia_params;
@@ -42,8 +42,8 @@ typedef struct fractus_julia_dem_params {
     uint32_t max_iterations;
     double escape_radius_squared;
     uint8_t inside_color_index;
-    uint8_t palette_offset;
-    uint8_t palette_span;
+    uint16_t palette_offset;
+    uint16_t palette_span;
     fractus_julia_dem_color_mode color_mode;
     fractus_hp_window precise;
 } fractus_julia_dem_params;

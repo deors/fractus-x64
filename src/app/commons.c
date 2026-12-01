@@ -40,17 +40,6 @@ int32_t fractus_app_clamp_i32(int32_t value, int32_t minimum, int32_t maximum)
     return value;
 }
 
-uint8_t fractus_app_scale_vga_to_rgb8(int32_t value)
-{
-    value = fractus_app_clamp_i32(value, 0, 63);
-    return (uint8_t)((value * 255 + 31) / 63);
-}
-
-int32_t fractus_app_scale_rgb8_to_vga(uint8_t value)
-{
-    return (int32_t)((uint32_t)value * 63u + 127u) / 255;
-}
-
 fractus_color_rgba8 fractus_app_rgb8(uint8_t r, uint8_t g, uint8_t b)
 {
     fractus_color_rgba8 color;
@@ -62,31 +51,12 @@ fractus_color_rgba8 fractus_app_rgb8(uint8_t r, uint8_t g, uint8_t b)
     return color;
 }
 
-fractus_color_rgba8 fractus_app_vga_color(int32_t r, int32_t g, int32_t b)
+fractus_color_rgba8 fractus_app_channel_color(int32_t r, int32_t g, int32_t b)
 {
     return fractus_app_rgb8(
-        fractus_app_scale_vga_to_rgb8(r),
-        fractus_app_scale_vga_to_rgb8(g),
-        fractus_app_scale_vga_to_rgb8(b));
-}
-
-void fractus_app_vga_channels_from_color(
-    fractus_color_rgba8 color,
-    int32_t *r,
-    int32_t *g,
-    int32_t *b)
-{
-    if (r != NULL) {
-        *r = fractus_app_scale_rgb8_to_vga(color.r);
-    }
-
-    if (g != NULL) {
-        *g = fractus_app_scale_rgb8_to_vga(color.g);
-    }
-
-    if (b != NULL) {
-        *b = fractus_app_scale_rgb8_to_vga(color.b);
-    }
+        (uint8_t)fractus_app_clamp_i32(r, 0, 255),
+        (uint8_t)fractus_app_clamp_i32(g, 0, 255),
+        (uint8_t)fractus_app_clamp_i32(b, 0, 255));
 }
 
 static const int32_t color_x0 = 135;
@@ -100,19 +70,14 @@ void fractus_app_init_palette_color_fields(
 {
     const int32_t x0 = color_x0;
     const int32_t y0 = color_y0;
-    int32_t red;
-    int32_t green;
-    int32_t blue;
-
-    fractus_app_vga_channels_from_color(color, &red, &green, &blue);
     if (red_field != NULL) {
-        (void)fractus_ui_numeric_field_init_int(red_field, (fractus_rect_i32){x0 + 60, y0 + 48, 43, 20}, red, 0, 63);
+        (void)fractus_ui_numeric_field_init_int(red_field, (fractus_rect_i32){x0 + 60, y0 + 48, 58, 20}, (int32_t)color.r, 0, 255);
     }
     if (green_field != NULL) {
-        (void)fractus_ui_numeric_field_init_int(green_field, (fractus_rect_i32){x0 + 60, y0 + 74, 43, 20}, green, 0, 63);
+        (void)fractus_ui_numeric_field_init_int(green_field, (fractus_rect_i32){x0 + 60, y0 + 74, 58, 20}, (int32_t)color.g, 0, 255);
     }
     if (blue_field != NULL) {
-        (void)fractus_ui_numeric_field_init_int(blue_field, (fractus_rect_i32){x0 + 60, y0 + 100, 43, 20}, blue, 0, 63);
+        (void)fractus_ui_numeric_field_init_int(blue_field, (fractus_rect_i32){x0 + 60, y0 + 100, 58, 20}, (int32_t)color.b, 0, 255);
     }
 }
 
@@ -508,6 +473,7 @@ fractus_status fractus_app_copy_framebuffer_for_overlay(
     target->palette = source->palette;
     target->pixels_dirty = 1;
     target->palette_dirty = 1;
+    target->chrome_overlay = 0;
     return FRACTUS_STATUS_OK;
 }
 
@@ -632,6 +598,10 @@ fractus_status fractus_app_draw_drawing_hud(
         fps_text,
         index_text);
 
+    if (fractus_framebuffer_begin_chrome(framebuffer) != FRACTUS_STATUS_OK) {
+        return FRACTUS_STATUS_ERROR;
+    }
+
     if (fractus_graphics_fill_rect(
             framebuffer,
             (fractus_rect_i32){0, 0, (int32_t)framebuffer->size.width, bar_height},
@@ -673,10 +643,11 @@ fractus_status fractus_app_draw_drawing_hud(
         if (swatch + pad * 2 < (int32_t)framebuffer->size.width && swatch + pad * 2 < bar_height) {
             int32_t swatch_x = (int32_t)framebuffer->size.width - swatch - pad;
             int32_t swatch_y = (bar_height - swatch) / 2;
-            if (fractus_graphics_fill_rect(
+            fractus_color_rgba8 swatch_color = fractus_app_rgb8(hud->color_r, hud->color_g, hud->color_b);
+            if (fractus_graphics_fill_rect_rgba(
                     framebuffer,
                     (fractus_rect_i32){swatch_x, swatch_y, swatch, swatch},
-                    hud->color_index) != FRACTUS_STATUS_OK ||
+                    swatch_color) != FRACTUS_STATUS_OK ||
                 fractus_graphics_rect(
                     framebuffer,
                     (fractus_rect_i32){swatch_x, swatch_y, swatch, swatch},
@@ -763,7 +734,8 @@ fractus_status fractus_app_draw_render_progress(
         fill_width = track_width;
     }
 
-    if (fractus_graphics_fill_rect(
+    if (fractus_framebuffer_begin_chrome(framebuffer) != FRACTUS_STATUS_OK ||
+        fractus_graphics_fill_rect(
             framebuffer,
             (fractus_rect_i32){panel_x, panel_y, panel_width, panel_height},
             7u) != FRACTUS_STATUS_OK ||
@@ -798,62 +770,129 @@ fractus_status fractus_app_draw_render_progress(
     return FRACTUS_STATUS_OK;
 }
 
+static int32_t fractus_app_drawing_footer_height(int32_t text_height, uint32_t scale, int line_count)
+{
+    int32_t scaled_text;
+    int32_t gap;
+    int32_t height;
+
+    if (text_height <= 0) {
+        text_height = 14;
+    }
+    if (line_count < 1) {
+        line_count = 1;
+    }
+
+    scaled_text = text_height * (int32_t)scale;
+    gap = (int32_t)(4u * scale);
+    height = scaled_text * line_count + gap * (line_count - 1) + (int32_t)(12u * scale);
+    if (height < 24) {
+        height = 24;
+    }
+
+    return height;
+}
+
 fractus_status fractus_app_draw_drawing_footer(
     fractus_framebuffer *framebuffer,
     const fractus_font_library *fonts,
     const char *text)
 {
     uint32_t scale;
-    int32_t text_width;
     int32_t text_height;
     int32_t footer_height;
     int32_t footer_y;
     int32_t text_y;
-    int32_t text_x;
+    int32_t line_width[2];
+    int32_t scaled_text;
+    int32_t gap;
+    int32_t block_height;
+    int line_count;
+    int line;
+    char lines[2][256];
+    const char *split;
 
     if (framebuffer == NULL || fonts == NULL || text == NULL || framebuffer->size.height < 24u) {
         return FRACTUS_STATUS_INVALID_ARGUMENT;
     }
 
-    scale = fractus_app_drawing_text_scale(framebuffer->size.height);
+    split = strchr(text, '\n');
+    if (split != NULL) {
+        size_t length = (size_t)(split - text);
 
-    if (fractus_font_measure_text(fonts, FRACTUS_FONT_ARIAL, text, &text_width, &text_height) != FRACTUS_STATUS_OK) {
+        if (length >= sizeof(lines[0])) {
+            length = sizeof(lines[0]) - 1u;
+        }
+        memcpy(lines[0], text, length);
+        lines[0][length] = '\0';
+        snprintf(lines[1], sizeof(lines[1]), "%s", split + 1);
+        line_count = 2;
+    } else {
+        snprintf(lines[0], sizeof(lines[0]), "%s", text);
+        lines[1][0] = '\0';
+        line_count = 1;
+    }
+
+    text_height = 0;
+    line_width[0] = 0;
+    line_width[1] = 0;
+    if (fractus_font_measure_text(fonts, FRACTUS_FONT_ARIAL, lines[0], &line_width[0], &text_height) != FRACTUS_STATUS_OK) {
         return FRACTUS_STATUS_ERROR;
     }
+    if (line_count == 2) {
+        int32_t second_height = 0;
 
-    text_width *= (int32_t)scale;
-    text_height *= (int32_t)scale;
-    footer_height = text_height + (int32_t)(12u * scale);
-    if (footer_height < 24) {
-        footer_height = 24;
+        if (fractus_font_measure_text(fonts, FRACTUS_FONT_ARIAL, lines[1], &line_width[1], &second_height) != FRACTUS_STATUS_OK) {
+            return FRACTUS_STATUS_ERROR;
+        }
+        if (second_height > text_height) {
+            text_height = second_height;
+        }
     }
+
+    scale = fractus_app_drawing_text_scale(framebuffer->size.height);
+    footer_height = fractus_app_drawing_footer_height(text_height, scale, line_count);
     if ((uint32_t)footer_height > framebuffer->size.height) {
         return FRACTUS_STATUS_INVALID_ARGUMENT;
     }
 
+    scaled_text = text_height * (int32_t)scale;
+    gap = (int32_t)(4u * scale);
+    block_height = scaled_text * line_count + gap * (line_count - 1);
     footer_y = (int32_t)framebuffer->size.height - footer_height;
-    text_y = footer_y + (footer_height - text_height) / 2;
-    text_x = ((int32_t)framebuffer->size.width - text_width) / 2;
-    if (text_x < 0) {
-        text_x = 0;
+    text_y = footer_y + (footer_height - block_height) / 2;
+    if (text_y < footer_y) {
+        text_y = footer_y;
     }
 
-    if (fractus_graphics_fill_rect(
+    if (fractus_framebuffer_begin_chrome(framebuffer) != FRACTUS_STATUS_OK ||
+        fractus_graphics_fill_rect(
             framebuffer,
             (fractus_rect_i32){0, footer_y, (int32_t)framebuffer->size.width, footer_height},
             7u) != FRACTUS_STATUS_OK) {
         return FRACTUS_STATUS_ERROR;
     }
 
-    return fractus_font_draw_text_scaled(
-        framebuffer,
-        fonts,
-        FRACTUS_FONT_ARIAL,
-        text_x,
-        text_y,
-        15u,
-        text,
-        scale);
+    for (line = 0; line < line_count; ++line) {
+        int32_t text_x = ((int32_t)framebuffer->size.width - line_width[line] * (int32_t)scale) / 2;
+
+        if (text_x < 0) {
+            text_x = 0;
+        }
+        if (fractus_font_draw_text_scaled(
+                framebuffer,
+                fonts,
+                FRACTUS_FONT_ARIAL,
+                text_x,
+                text_y + line * (scaled_text + gap),
+                15u,
+                lines[line],
+                scale) != FRACTUS_STATUS_OK) {
+            return FRACTUS_STATUS_ERROR;
+        }
+    }
+
+    return FRACTUS_STATUS_OK;
 }
 
 fractus_status fractus_app_draw_drawing_footer_ex(
@@ -868,9 +907,9 @@ fractus_status fractus_app_draw_drawing_footer_ex(
 
     if (saved_filename != NULL && saved_filename[0] != '\0') {
         if (allow_selection) {
-            (void)snprintf(footer_buf, sizeof(footer_buf), "Grabado %s - ESC: menú - S: sel. zona - derecho: desplazar - rueda: zoom - X: retroceder - Z: avanzar - M: metadatos - F+/- Retroceso: flujo - I: información", saved_filename);
+            (void)snprintf(footer_buf, sizeof(footer_buf), "Grabado %s - ESC: menú - G: grabar - S: sel. zona - derecho: desplazar\nrueda: zoom - Z/X: avanzar/retroceder nivel zoom - M: metadatos - F/Del: flujo paleta - +/-: velocidad flujo - I: información", saved_filename);
         } else {
-            (void)snprintf(footer_buf, sizeof(footer_buf), "Grabado %s - ESC o botón derecho: menú - M: metadatos - F+/- Retroceso: flujo - I: información", saved_filename);
+            (void)snprintf(footer_buf, sizeof(footer_buf), "Grabado %s - ESC o botón derecho: menú - G: grabar - M: metadatos\nF/Del: flujo paleta - +/-: velocidad flujo - I: información", saved_filename);
         }
         text = footer_buf;
     }
@@ -903,7 +942,8 @@ fractus_status fractus_app_draw_save_feedback(
     y0 = (step * h) / total_frames;
     y1 = ((step + 1) * h) / total_frames;
 
-    if (fractus_graphics_fill_rect(
+    if (fractus_framebuffer_begin_chrome(framebuffer) != FRACTUS_STATUS_OK ||
+        fractus_graphics_fill_rect(
             framebuffer,
             (fractus_rect_i32){0, y0, w, y1 - y0},
             15u) != FRACTUS_STATUS_OK) {
@@ -1074,7 +1114,8 @@ fractus_status fractus_app_draw_zone_selection_overlay(
         return FRACTUS_STATUS_OK;
     }
 
-    if (fractus_graphics_line(framebuffer, 0, cursor.y, (int32_t)framebuffer->size.width - 1, cursor.y, 15u) != FRACTUS_STATUS_OK ||
+    if (fractus_framebuffer_begin_chrome(framebuffer) != FRACTUS_STATUS_OK ||
+        fractus_graphics_line(framebuffer, 0, cursor.y, (int32_t)framebuffer->size.width - 1, cursor.y, 15u) != FRACTUS_STATUS_OK ||
         fractus_graphics_line(framebuffer, cursor.x, 0, cursor.x, (int32_t)framebuffer->size.height - 1, 15u) != FRACTUS_STATUS_OK) {
         return FRACTUS_STATUS_ERROR;
     }
@@ -1582,10 +1623,7 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
             footer_text_height <= 0) {
             footer_text_height = 14;
         }
-        footer_height = footer_text_height * (int32_t)scale + (int32_t)(12u * scale);
-        if (footer_height < 24) {
-            footer_height = 24;
-        }
+        footer_height = fractus_app_drawing_footer_height(footer_text_height, scale, 2);
         bottom_reserve += footer_height;
     }
 
@@ -1596,6 +1634,10 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
     }
     if (panel_y < 0) {
         panel_y = 0;
+    }
+
+    if (fractus_framebuffer_begin_chrome(framebuffer) != FRACTUS_STATUS_OK) {
+        return FRACTUS_STATUS_ERROR;
     }
 
     /* Fondo gris oscuro (7u) con relieve biselado y texto blanco (15u) */

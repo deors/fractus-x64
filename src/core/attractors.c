@@ -139,8 +139,8 @@ fractus_status fractus_fractal_render_lorenz(
     double scale_h, scale_v, scale;
     double h_offset_px, v_offset_px;
     double c_focus, c_z, d_max;
-    uint8_t pal_offset;
-    uint8_t pal_span;
+    uint16_t pal_offset;
+    uint16_t pal_span;
     const uint32_t sample_steps = (params != NULL && params->iterations > 20000u) ? 20000u : (params != NULL ? params->iterations : 10000u);
 
     if (framebuffer == NULL || !framebuffer->initialized || params == NULL) {
@@ -150,7 +150,7 @@ fractus_status fractus_fractal_render_lorenz(
     width = (int32_t)framebuffer->size.width;
     height = (int32_t)framebuffer->size.height;
     pitch = (int32_t)framebuffer->pitch_pixels;
-    pal_offset = (params->palette_offset >= FRACTUS_PALETTE_OFFSET) ? params->palette_offset : FRACTUS_PALETTE_OFFSET;
+    pal_offset = params->palette_offset;
     pal_span = (params->palette_span >= 2u) ? params->palette_span : FRACTUS_PALETTE_SPAN;
 
     if (width <= 0 || height <= 0 || params->iterations == 0u || params->dt <= 0.0) {

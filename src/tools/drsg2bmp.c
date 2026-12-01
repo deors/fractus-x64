@@ -6,7 +6,7 @@
 static void print_usage(const char *program_name)
 {
     fprintf(stderr, "Uso: %s <fichero.drsg> [fichero.bmp]\n", program_name);
-    fprintf(stderr, "Convierte un gráfico en formato DRSG (o legacy MHG) a BMP indexado de 8 bits con paleta.\n");
+    fprintf(stderr, "Convierte un gráfico DRSG a BMP indexado de 8 bits con paleta.\n");
 }
 
 static void replace_or_append_extension(const char *input, const char *new_ext, char *output, size_t output_size)

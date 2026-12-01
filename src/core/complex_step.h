@@ -189,8 +189,8 @@ static inline uint8_t fractus_dem_distance_color(
     double pixel_size,
     uint32_t iteration,
     uint8_t inside_color_index,
-    uint8_t palette_offset,
-    uint8_t palette_span)
+    uint16_t palette_offset,
+    uint16_t palette_span)
 {
     double r2 = (zr * zr) + (zi * zi);
     double dz2 = (dzr * dzr) + (dzi * dzi);

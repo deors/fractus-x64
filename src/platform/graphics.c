@@ -84,6 +84,10 @@ fractus_status fractus_graphics_put_pixel(
         return FRACTUS_STATUS_OK;
     }
 
+    if (framebuffer->chrome_overlay) {
+        return fractus_framebuffer_write_rgba(framebuffer, x, y, fractus_system_color(color_index));
+    }
+
     return fractus_framebuffer_set_pixel(framebuffer, (uint32_t)x, (uint32_t)y, color_index);
 }
 
@@ -200,6 +204,34 @@ fractus_status fractus_graphics_fill_rect(
                 y,
                 color_index) != FRACTUS_STATUS_OK) {
             return FRACTUS_STATUS_ERROR;
+        }
+    }
+
+    return FRACTUS_STATUS_OK;
+}
+
+fractus_status fractus_graphics_fill_rect_rgba(
+    fractus_framebuffer *framebuffer,
+    fractus_rect_i32 rect,
+    fractus_color_rgba8 color)
+{
+    fractus_rect_i32 clipped;
+    int32_t x;
+    int32_t y;
+
+    if (framebuffer == NULL || !framebuffer->initialized || rect.width <= 0 || rect.height <= 0) {
+        return FRACTUS_STATUS_INVALID_ARGUMENT;
+    }
+
+    if (!fractus_graphics_clip_rect(framebuffer, rect, &clipped)) {
+        return FRACTUS_STATUS_OK;
+    }
+
+    for (y = clipped.y; y < clipped.y + clipped.height; ++y) {
+        for (x = clipped.x; x < clipped.x + clipped.width; ++x) {
+            if (fractus_framebuffer_write_rgba(framebuffer, x, y, color) != FRACTUS_STATUS_OK) {
+                return FRACTUS_STATUS_ERROR;
+            }
         }
     }
 

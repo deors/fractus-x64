@@ -183,14 +183,21 @@ fractus_status fractus_app_run_change_graphic_palette_palette_view(
     int *has_loaded_metadata,
     fractus_app_view *view);
 
+void fractus_app_arm_palette_swatches(const fractus_framebuffer *palette_framebuffer);
+void fractus_app_arm_palette_preview(fractus_rect_i32 rect, fractus_color_rgba8 color);
+void fractus_app_paint_palette_overlay(fractus_framebuffer *framebuffer);
+void fractus_app_clear_palette_overlay(void);
+
 fractus_status fractus_app_run_palette_view(
     fractus_framebuffer *framebuffer,
+    fractus_framebuffer *palette_framebuffer,
     const fractus_font_library *fonts,
     fractus_ui_context *ui,
     fractus_app_view *view);
 
 fractus_status fractus_app_run_palette_edit_select_view(
     fractus_framebuffer *framebuffer,
+    fractus_framebuffer *palette_framebuffer,
     const fractus_font_library *fonts,
     fractus_ui_context *ui,
     uint32_t *palette_selected_index,
@@ -203,6 +210,7 @@ fractus_status fractus_app_run_palette_edit_select_view(
 
 fractus_status fractus_app_run_palette_edit_color_view(
     fractus_framebuffer *framebuffer,
+    fractus_framebuffer *palette_framebuffer,
     const fractus_font_library *fonts,
     fractus_ui_context *ui,
     const char *cfg_path,
@@ -217,6 +225,7 @@ fractus_status fractus_app_run_palette_edit_color_view(
 
 fractus_status fractus_app_run_palette_copy_source_view(
     fractus_framebuffer *framebuffer,
+    fractus_framebuffer *palette_framebuffer,
     const fractus_font_library *fonts,
     fractus_ui_context *ui,
     fractus_color_rgba8 *palette_copy_color,
@@ -225,6 +234,7 @@ fractus_status fractus_app_run_palette_copy_source_view(
 
 fractus_status fractus_app_run_palette_copy_targets_view(
     fractus_framebuffer *framebuffer,
+    fractus_framebuffer *palette_framebuffer,
     const fractus_font_library *fonts,
     fractus_ui_context *ui,
     const char *cfg_path,
@@ -235,6 +245,7 @@ fractus_status fractus_app_run_palette_copy_targets_view(
 
 fractus_status fractus_app_run_palette_gradient_first_view(
     fractus_framebuffer *framebuffer,
+    fractus_framebuffer *palette_framebuffer,
     const fractus_font_library *fonts,
     fractus_ui_context *ui,
     uint32_t *palette_gradient_first_index,
@@ -242,6 +253,7 @@ fractus_status fractus_app_run_palette_gradient_first_view(
 
 fractus_status fractus_app_run_palette_gradient_second_view(
     fractus_framebuffer *framebuffer,
+    fractus_framebuffer *palette_framebuffer,
     const fractus_font_library *fonts,
     fractus_ui_context *ui,
     const char *cfg_path,

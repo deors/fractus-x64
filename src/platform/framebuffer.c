@@ -3,9 +3,51 @@
 #include <stdlib.h>
 #include <string.h>
 
-static uint8_t fractus_scale_6bit_to_8bit(uint8_t value)
+static const fractus_color_rgba8 fractus_system_colors[FRACTUS_SYSTEM_COLOR_COUNT] = {
+    {0u, 0u, 0u, 255u},
+    {161u, 0u, 0u, 255u},
+    {242u, 40u, 40u, 255u},
+    {0u, 129u, 64u, 255u},
+    {40u, 242u, 40u, 255u},
+    {0u, 64u, 129u, 255u},
+    {40u, 40u, 242u, 255u},
+    {129u, 129u, 129u, 255u},
+    {194u, 194u, 194u, 255u},
+    {161u, 161u, 64u, 255u},
+    {242u, 242u, 40u, 255u},
+    {161u, 182u, 242u, 255u},
+    {101u, 222u, 242u, 255u},
+    {161u, 60u, 60u, 255u},
+    {202u, 121u, 60u, 255u},
+    {242u, 242u, 242u, 255u}
+};
+
+fractus_color_rgba8 fractus_system_color(uint8_t index)
 {
-    return (uint8_t)((value * 255u) / 63u);
+    if (index >= FRACTUS_SYSTEM_COLOR_COUNT) {
+        return fractus_system_colors[0];
+    }
+
+    return fractus_system_colors[index];
+}
+
+fractus_status fractus_palette_install_system(fractus_palette *palette)
+{
+    uint32_t i;
+
+    if (palette == NULL) {
+        return FRACTUS_STATUS_INVALID_ARGUMENT;
+    }
+
+    for (i = 0u; i < FRACTUS_SYSTEM_COLOR_COUNT; ++i) {
+        palette->entries[i] = fractus_system_colors[i];
+    }
+
+    for (; i < FRACTUS_PALETTE_SIZE; ++i) {
+        palette->entries[i] = fractus_system_colors[0];
+    }
+
+    return FRACTUS_STATUS_OK;
 }
 
 static fractus_color_rgba8 fractus_rgba8(uint8_t r, uint8_t g, uint8_t b, uint8_t a)
@@ -19,26 +61,6 @@ static fractus_color_rgba8 fractus_rgba8(uint8_t r, uint8_t g, uint8_t b, uint8_
     return color;
 }
 
-static void fractus_palette_set_original_base(fractus_palette *palette)
-{
-    palette->entries[0] = fractus_rgba8(0, 0, 0, 255);
-    palette->entries[1] = fractus_rgba8(fractus_scale_6bit_to_8bit(40), 0, 0, 255);
-    palette->entries[2] = fractus_rgba8(fractus_scale_6bit_to_8bit(60), fractus_scale_6bit_to_8bit(10), fractus_scale_6bit_to_8bit(10), 255);
-    palette->entries[3] = fractus_rgba8(0, fractus_scale_6bit_to_8bit(32), fractus_scale_6bit_to_8bit(16), 255);
-    palette->entries[4] = fractus_rgba8(fractus_scale_6bit_to_8bit(10), fractus_scale_6bit_to_8bit(60), fractus_scale_6bit_to_8bit(10), 255);
-    palette->entries[5] = fractus_rgba8(0, fractus_scale_6bit_to_8bit(16), fractus_scale_6bit_to_8bit(32), 255);
-    palette->entries[6] = fractus_rgba8(fractus_scale_6bit_to_8bit(10), fractus_scale_6bit_to_8bit(10), fractus_scale_6bit_to_8bit(60), 255);
-    palette->entries[7] = fractus_rgba8(fractus_scale_6bit_to_8bit(32), fractus_scale_6bit_to_8bit(32), fractus_scale_6bit_to_8bit(32), 255);
-    palette->entries[8] = fractus_rgba8(fractus_scale_6bit_to_8bit(48), fractus_scale_6bit_to_8bit(48), fractus_scale_6bit_to_8bit(48), 255);
-    palette->entries[9] = fractus_rgba8(fractus_scale_6bit_to_8bit(40), fractus_scale_6bit_to_8bit(40), fractus_scale_6bit_to_8bit(16), 255);
-    palette->entries[10] = fractus_rgba8(fractus_scale_6bit_to_8bit(60), fractus_scale_6bit_to_8bit(60), fractus_scale_6bit_to_8bit(10), 255);
-    palette->entries[11] = fractus_rgba8(fractus_scale_6bit_to_8bit(40), fractus_scale_6bit_to_8bit(45), fractus_scale_6bit_to_8bit(60), 255);
-    palette->entries[12] = fractus_rgba8(fractus_scale_6bit_to_8bit(25), fractus_scale_6bit_to_8bit(55), fractus_scale_6bit_to_8bit(60), 255);
-    palette->entries[13] = fractus_rgba8(fractus_scale_6bit_to_8bit(40), fractus_scale_6bit_to_8bit(15), fractus_scale_6bit_to_8bit(15), 255);
-    palette->entries[14] = fractus_rgba8(fractus_scale_6bit_to_8bit(50), fractus_scale_6bit_to_8bit(30), fractus_scale_6bit_to_8bit(15), 255);
-    palette->entries[15] = fractus_rgba8(fractus_scale_6bit_to_8bit(60), fractus_scale_6bit_to_8bit(60), fractus_scale_6bit_to_8bit(60), 255);
-}
-
 fractus_status fractus_palette_init_default(fractus_palette *palette)
 {
     uint32_t i;
@@ -46,8 +68,6 @@ fractus_status fractus_palette_init_default(fractus_palette *palette)
     if (palette == NULL) {
         return FRACTUS_STATUS_INVALID_ARGUMENT;
     }
-
-    fractus_palette_set_original_base(palette);
 
     for (i = FRACTUS_PALETTE_OFFSET; i < FRACTUS_PALETTE_SIZE; ++i) {
         const uint8_t t = (uint8_t)(i - FRACTUS_PALETTE_OFFSET);
@@ -120,6 +140,7 @@ fractus_status fractus_framebuffer_init(
 
     framebuffer->pixels_dirty = 1;
     framebuffer->palette_dirty = 1;
+    framebuffer->chrome_overlay = 0;
     framebuffer->initialized = 1;
     return FRACTUS_STATUS_OK;
 }
@@ -141,6 +162,7 @@ void fractus_framebuffer_shutdown(fractus_framebuffer *framebuffer)
     framebuffer->rgba_pitch_bytes = 0u;
     framebuffer->pixels_dirty = 0;
     framebuffer->palette_dirty = 0;
+    framebuffer->chrome_overlay = 0;
     framebuffer->initialized = 0;
 }
 
@@ -285,5 +307,56 @@ fractus_status fractus_framebuffer_cycle_palette(
     }
 
     framebuffer->palette_dirty = 1;
+    return FRACTUS_STATUS_OK;
+}
+
+fractus_status fractus_framebuffer_begin_chrome(fractus_framebuffer *framebuffer)
+{
+    if (framebuffer == NULL || !framebuffer->initialized) {
+        return FRACTUS_STATUS_INVALID_ARGUMENT;
+    }
+
+    if (framebuffer->chrome_overlay) {
+        return FRACTUS_STATUS_OK;
+    }
+
+    if (fractus_framebuffer_sync_rgba(framebuffer) != FRACTUS_STATUS_OK) {
+        return FRACTUS_STATUS_ERROR;
+    }
+
+    framebuffer->chrome_overlay = 1;
+    return FRACTUS_STATUS_OK;
+}
+
+void fractus_framebuffer_end_chrome(fractus_framebuffer *framebuffer)
+{
+    if (framebuffer != NULL) {
+        framebuffer->chrome_overlay = 0;
+    }
+}
+
+fractus_status fractus_framebuffer_write_rgba(
+    fractus_framebuffer *framebuffer,
+    int32_t x,
+    int32_t y,
+    fractus_color_rgba8 color)
+{
+    size_t offset;
+
+    if (framebuffer == NULL || !framebuffer->initialized || framebuffer->rgba_pixels == NULL) {
+        return FRACTUS_STATUS_INVALID_ARGUMENT;
+    }
+
+    if (x < 0 || y < 0 ||
+        x >= (int32_t)framebuffer->size.width ||
+        y >= (int32_t)framebuffer->size.height) {
+        return FRACTUS_STATUS_OK;
+    }
+
+    offset = (size_t)y * (size_t)framebuffer->rgba_pitch_bytes + (size_t)x * 4u;
+    framebuffer->rgba_pixels[offset + 0u] = color.r;
+    framebuffer->rgba_pixels[offset + 1u] = color.g;
+    framebuffer->rgba_pixels[offset + 2u] = color.b;
+    framebuffer->rgba_pixels[offset + 3u] = color.a;
     return FRACTUS_STATUS_OK;
 }

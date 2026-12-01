@@ -21,8 +21,8 @@ typedef struct fractus_lorenz_params {
     double rot_x;
     double rot_y;
     double rot_z;
-    uint8_t palette_offset;
-    uint8_t palette_span;
+    uint16_t palette_offset;
+    uint16_t palette_span;
 } fractus_lorenz_params;
 
 void fractus_lorenz_project_point_3d(

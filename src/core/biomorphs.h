@@ -33,8 +33,8 @@ typedef struct fractus_biomorph_params {
     double escape_radius_squared;
     double cutoff;
     uint8_t background_color_index;
-    uint8_t palette_offset;
-    uint8_t palette_span;
+    uint16_t palette_offset;
+    uint16_t palette_span;
     fractus_biomorph_equation equation;
     fractus_biomorph_trap_mode trap_mode;
     fractus_hp_window precise;

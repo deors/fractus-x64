@@ -4,8 +4,9 @@
 #include "platform/types.h"
 
 #define FRACTUS_PALETTE_SIZE 256u
-#define FRACTUS_PALETTE_OFFSET 16u
-#define FRACTUS_PALETTE_SPAN 240u
+#define FRACTUS_PALETTE_OFFSET 0u
+#define FRACTUS_PALETTE_SPAN 256u
+#define FRACTUS_SYSTEM_COLOR_COUNT 16u
 
 typedef struct fractus_color_rgba8 {
     uint8_t r;
@@ -27,8 +28,12 @@ typedef struct fractus_framebuffer {
     fractus_palette palette;
     int pixels_dirty;
     int palette_dirty;
+    int chrome_overlay;
     int initialized;
 } fractus_framebuffer;
+
+fractus_color_rgba8 fractus_system_color(uint8_t index);
+fractus_status fractus_palette_install_system(fractus_palette *palette);
 
 fractus_status fractus_palette_init_default(fractus_palette *palette);
 fractus_status fractus_palette_set_entry(
@@ -66,6 +71,13 @@ fractus_status fractus_framebuffer_get_pixel(
     uint8_t *color_index);
 
 fractus_status fractus_framebuffer_sync_rgba(fractus_framebuffer *framebuffer);
+fractus_status fractus_framebuffer_begin_chrome(fractus_framebuffer *framebuffer);
+void fractus_framebuffer_end_chrome(fractus_framebuffer *framebuffer);
+fractus_status fractus_framebuffer_write_rgba(
+    fractus_framebuffer *framebuffer,
+    int32_t x,
+    int32_t y,
+    fractus_color_rgba8 color);
 fractus_status fractus_framebuffer_cycle_palette(
     fractus_framebuffer *framebuffer,
     uint32_t offset,

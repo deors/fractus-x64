@@ -108,6 +108,7 @@ fractus_status fractus_app_render_main_menu(
 static fractus_status fractus_app_run_main_menu_view(
     const fractus_platform_context *platform,
     fractus_framebuffer *framebuffer,
+    fractus_framebuffer *drawing_framebuffer,
     const fractus_font_library *fonts,
     fractus_ui_context *ui,
     fractus_app_view *view,
@@ -150,6 +151,7 @@ static fractus_status fractus_app_run_main_menu_view(
 
     if (platform == NULL
         || framebuffer == NULL
+        || drawing_framebuffer == NULL
         || fonts == NULL
         || ui == NULL
         || view == NULL
@@ -264,7 +266,7 @@ static fractus_status fractus_app_run_main_menu_view(
             *palette_file_page = 0u;
             *view = FRACTUS_APP_VIEW_LOAD_PALETTE;
         } else if (selected_menu == FRACTUS_APP_MENU_SAVE_PALETTE_INDEX) {
-            fractus_status save_status = fractus_app_save_current_palette_file(platform, framebuffer, legacy_config, cfg_path);
+            fractus_status save_status = fractus_app_save_current_palette_file(platform, drawing_framebuffer, legacy_config, cfg_path);
             if (save_status != FRACTUS_STATUS_OK) {
                 fractus_app_log("runtime: saving current palette failed");
                 if (save_status == FRACTUS_STATUS_UNSUPPORTED) {
@@ -292,7 +294,7 @@ static fractus_status fractus_app_run_main_menu_view(
         } else if (selected_menu == FRACTUS_APP_MENU_GRADIENT_PALETTE_INDEX) {
             *view = FRACTUS_APP_VIEW_PALETTE_GRADIENT_FIRST;
         } else if (selected_menu == FRACTUS_APP_MENU_RESTORE_PALETTE_INDEX) {
-            if (fractus_app_restore_default_palette(platform, framebuffer, legacy_config, cfg_path) != FRACTUS_STATUS_OK) {
+            if (fractus_app_restore_default_palette(platform, drawing_framebuffer, legacy_config, cfg_path) != FRACTUS_STATUS_OK) {
                 fractus_app_log("runtime: restoring default palette failed");
             }
         } else if (selected_menu == FRACTUS_APP_MENU_RESTORE_FRACTALS_CONFIG_INDEX) {
@@ -491,13 +493,21 @@ static int fractus_app_key_adjusts_palette_flow(uint32_t key)
         key == (uint32_t)FRACTUS_PLATFORM_KEY_BACKSPACE;
 }
 
+static void fractus_app_install_ui_system_palette(fractus_framebuffer *ui)
+{
+    if (ui != NULL && ui->initialized) {
+        (void)fractus_palette_install_system(&ui->palette);
+        ui->palette_dirty = 1;
+    }
+}
+
 static void fractus_app_restore_active_palette(
     fractus_framebuffer *drawing,
     fractus_framebuffer *ui,
     const fractus_legacy_config *config)
 {
     (void)fractus_app_apply_legacy_config(drawing, config);
-    (void)fractus_app_apply_legacy_config(ui, config);
+    fractus_app_install_ui_system_palette(ui);
 }
 
 static void fractus_app_clear_palette_flow(
@@ -1418,9 +1428,11 @@ static void fractus_app_present_drawing_now(
     fractus_platform_surface surface;
 
     if (platform == NULL || config == NULL || framebuffer == NULL || !framebuffer->initialized) {
+        fractus_framebuffer_end_chrome(framebuffer);
         return;
     }
     if (fractus_framebuffer_sync_rgba(framebuffer) != FRACTUS_STATUS_OK) {
+        fractus_framebuffer_end_chrome(framebuffer);
         return;
     }
 
@@ -1431,9 +1443,11 @@ static void fractus_app_present_drawing_now(
     surface.present_mode = FRACTUS_PLATFORM_PRESENT_MODE_DRAWING;
     surface.pixels = framebuffer->rgba_pixels;
     if (fractus_app_configure_platform_for_present(platform, config, 1) != FRACTUS_STATUS_OK) {
+        fractus_framebuffer_end_chrome(framebuffer);
         return;
     }
     (void)fractus_platform_present(platform, &surface);
+    fractus_framebuffer_end_chrome(framebuffer);
 }
 
 static int fractus_app_report_render_progress(void *user, uint32_t rows_done, uint32_t rows_total)
@@ -1743,7 +1757,7 @@ int fractus_app_run(void)
 
     if (fractus_app_load_legacy_assets(
             &platform,
-            &core.ui_framebuffer,
+            &core.drawing_framebuffer,
             &mandelbrot_params,
             &julia_params,
             &biomorph_params,
@@ -1754,7 +1768,7 @@ int fractus_app_run(void)
             sizeof(cfg_path)) != FRACTUS_STATUS_OK) {
         fractus_app_log("startup: failed loading legacy config/palette, using defaults");
         if (fractus_legacy_config_init_default(&legacy_config) == FRACTUS_STATUS_OK) {
-            (void)fractus_app_apply_legacy_config(&core.ui_framebuffer, &legacy_config);
+            (void)fractus_app_apply_legacy_config(&core.drawing_framebuffer, &legacy_config);
         }
         if (fractus_formats_resolve_legacy_write_path(&platform, "fractus.cfg", cfg_path, sizeof(cfg_path)) != FRACTUS_STATUS_OK) {
             cfg_path[0] = '\0';
@@ -1770,13 +1784,7 @@ int fractus_app_run(void)
         &plasma_circular_params,
         &lorenz_params,
         &legacy_config);
-    if (fractus_app_sync_framebuffer_palette(&core.drawing_framebuffer, &core.ui_framebuffer) != FRACTUS_STATUS_OK) {
-        fractus_app_log("startup: drawing palette sync failed");
-        fractus_ui_shutdown(&ui);
-        fractus_core_shutdown(&core);
-        fractus_platform_shutdown(&platform);
-        return 1;
-    }
+    fractus_app_install_ui_system_palette(&core.ui_framebuffer);
 
     view = FRACTUS_APP_VIEW_MAIN_MENU;
     running = 1;
@@ -1828,10 +1836,20 @@ int fractus_app_run(void)
         {
             fractus_app_view previous_view = view;
 
+            if ((fractus_app_view_is_generated_drawing(view) || view == FRACTUS_APP_VIEW_GRAPHIC) &&
+                palette_flow_active) {
+                fractus_app_step_palette_flow(
+                    &core.drawing_framebuffer,
+                    palette_flow_rate,
+                    palette_flow_forward,
+                    &palette_flow_wait);
+            }
+
             if (view == FRACTUS_APP_VIEW_MAIN_MENU) {
                 if (fractus_app_run_main_menu_view(
                         &platform,
                         &core.ui_framebuffer,
+                        &core.drawing_framebuffer,
                         &fonts,
                         &ui,
                         &view,
@@ -2026,6 +2044,7 @@ int fractus_app_run(void)
             } else if (view == FRACTUS_APP_VIEW_VIDEO_CONFIG) {
                 if (fractus_app_run_video_config_view(
                         &core.ui_framebuffer,
+                        &core.drawing_framebuffer,
                         &fonts,
                         &ui,
                         &legacy_config,
@@ -2041,6 +2060,7 @@ int fractus_app_run(void)
             } else if (view == FRACTUS_APP_VIEW_GRAPHIC_FORMAT_CONFIG) {
                 if (fractus_app_run_graphic_format_config_view(
                         &core.ui_framebuffer,
+                        &core.drawing_framebuffer,
                         &fonts,
                         &ui,
                         &legacy_config,
@@ -2053,6 +2073,7 @@ int fractus_app_run(void)
             } else if (view == FRACTUS_APP_VIEW_FRACTALS_DEFAULT_CONFIG) {
                 if (fractus_app_run_fractals_default_config_view(
                         &core.ui_framebuffer,
+                        &core.drawing_framebuffer,
                         &fonts,
                         &ui,
                         &legacy_config,
@@ -2077,7 +2098,7 @@ int fractus_app_run(void)
                     running = 0;
                 }
             } else if (view == FRACTUS_APP_VIEW_LOAD_GRAPHIC) {
-                if (fractus_app_ensure_drawing_framebuffer_size(&legacy_config, &core.drawing_framebuffer, &core.ui_framebuffer) != FRACTUS_STATUS_OK) {
+                if (fractus_app_ensure_drawing_framebuffer_size(&legacy_config, &core.drawing_framebuffer, &core.drawing_framebuffer) != FRACTUS_STATUS_OK) {
                     fractus_app_log("runtime: drawing framebuffer resize failed");
                     running = 0;
                 } else if (fractus_app_run_load_graphic_view(
@@ -2127,7 +2148,7 @@ int fractus_app_run(void)
                     running = 0;
                 }
             } else if (view == FRACTUS_APP_VIEW_CHANGE_GRAPHIC_PALETTE_GRAPHIC) {
-                if (fractus_app_ensure_drawing_framebuffer_size(&legacy_config, &core.drawing_framebuffer, &core.ui_framebuffer) != FRACTUS_STATUS_OK) {
+                if (fractus_app_ensure_drawing_framebuffer_size(&legacy_config, &core.drawing_framebuffer, &core.drawing_framebuffer) != FRACTUS_STATUS_OK) {
                     fractus_app_log("runtime: drawing framebuffer resize failed");
                     running = 0;
                 } else if (fractus_app_run_change_graphic_palette_graphic_view(
@@ -2174,6 +2195,7 @@ int fractus_app_run(void)
             } else if (view == FRACTUS_APP_VIEW_PALETTE_EDIT_SELECT) {
                 if (fractus_app_run_palette_edit_select_view(
                         &core.ui_framebuffer,
+                        &core.drawing_framebuffer,
                         &fonts,
                         &ui,
                         &palette_selected_index,
@@ -2189,6 +2211,7 @@ int fractus_app_run(void)
             } else if (view == FRACTUS_APP_VIEW_PALETTE_EDIT_COLOR) {
                 if (fractus_app_run_palette_edit_color_view(
                         &core.ui_framebuffer,
+                        &core.drawing_framebuffer,
                         &fonts,
                         &ui,
                         cfg_path,
@@ -2206,6 +2229,7 @@ int fractus_app_run(void)
             } else if (view == FRACTUS_APP_VIEW_PALETTE_COPY_SOURCE) {
                 if (fractus_app_run_palette_copy_source_view(
                         &core.ui_framebuffer,
+                        &core.drawing_framebuffer,
                         &fonts,
                         &ui,
                         &palette_copy_color,
@@ -2217,6 +2241,7 @@ int fractus_app_run(void)
             } else if (view == FRACTUS_APP_VIEW_PALETTE_COPY_TARGETS) {
                 if (fractus_app_run_palette_copy_targets_view(
                         &core.ui_framebuffer,
+                        &core.drawing_framebuffer,
                         &fonts,
                         &ui,
                         cfg_path,
@@ -2230,6 +2255,7 @@ int fractus_app_run(void)
             } else if (view == FRACTUS_APP_VIEW_PALETTE_GRADIENT_FIRST) {
                 if (fractus_app_run_palette_gradient_first_view(
                         &core.ui_framebuffer,
+                        &core.drawing_framebuffer,
                         &fonts,
                         &ui,
                         &palette_gradient_first_index,
@@ -2240,6 +2266,7 @@ int fractus_app_run(void)
             } else if (view == FRACTUS_APP_VIEW_PALETTE_GRADIENT_SECOND) {
                 if (fractus_app_run_palette_gradient_second_view(
                         &core.ui_framebuffer,
+                        &core.drawing_framebuffer,
                         &fonts,
                         &ui,
                         cfg_path,
@@ -2307,7 +2334,7 @@ int fractus_app_run(void)
                         if (fractus_app_ensure_drawing_framebuffer_size(
                                 &legacy_config,
                                 &core.drawing_framebuffer,
-                                &core.ui_framebuffer) != FRACTUS_STATUS_OK) {
+                                &core.drawing_framebuffer) != FRACTUS_STATUS_OK) {
                             fractus_app_log("runtime: drawing framebuffer resize failed");
                             running = 0;
                         } else if (fractus_app_handle_plane_pointer(
@@ -2489,7 +2516,7 @@ int fractus_app_run(void)
                     fractus_size_u32 previous_drawing_size = core.drawing_framebuffer.size;
                     present_framebuffer = &core.drawing_framebuffer;
                     present_is_drawing = 1;
-                    if (fractus_app_ensure_drawing_framebuffer_size(&legacy_config, &core.drawing_framebuffer, &core.ui_framebuffer) != FRACTUS_STATUS_OK) {
+                    if (fractus_app_ensure_drawing_framebuffer_size(&legacy_config, &core.drawing_framebuffer, &core.drawing_framebuffer) != FRACTUS_STATUS_OK) {
                         fractus_app_log("runtime: drawing framebuffer resize failed");
                         running = 0;
                     } else {
@@ -2604,7 +2631,7 @@ int fractus_app_run(void)
                                 (void)fractus_app_draw_drawing_footer_ex(
                                     &zone_overlay_framebuffer,
                                     &fonts,
-                                    "ESC: menú - G: grabar - S: sel. zona - derecho: desplazar - rueda: zoom - X: retroceder - Z: avanzar - M: metadatos - F+/- Retroceso: flujo - I: información",
+                                    "ESC: menú - G: grabar - S: sel. zona - derecho: desplazar - rueda: zoom\nZ/X: avanzar/retroceder nivel zoom - M: metadatos - F/Del: flujo paleta - +/-: velocidad flujo - I: información",
                                     last_saved_filename,
                                     1);
                             }
@@ -2626,7 +2653,7 @@ int fractus_app_run(void)
                     fractus_size_u32 previous_drawing_size = core.drawing_framebuffer.size;
                     present_framebuffer = &core.drawing_framebuffer;
                     present_is_drawing = 1;
-                    if (fractus_app_ensure_drawing_framebuffer_size(&legacy_config, &core.drawing_framebuffer, &core.ui_framebuffer) != FRACTUS_STATUS_OK) {
+                    if (fractus_app_ensure_drawing_framebuffer_size(&legacy_config, &core.drawing_framebuffer, &core.drawing_framebuffer) != FRACTUS_STATUS_OK) {
                         fractus_app_log("runtime: drawing framebuffer resize failed");
                         running = 0;
                     } else {
@@ -2741,7 +2768,7 @@ int fractus_app_run(void)
                                 (void)fractus_app_draw_drawing_footer_ex(
                                     &zone_overlay_framebuffer,
                                     &fonts,
-                                    "ESC: menú - G: grabar - S: sel. zona - derecho: desplazar - rueda: zoom - X: retroceder - Z: avanzar - M: metadatos - F+/- Retroceso: flujo - I: información",
+                                    "ESC: menú - G: grabar - S: sel. zona - derecho: desplazar - rueda: zoom\nZ/X: avanzar/retroceder nivel zoom - M: metadatos - F/Del: flujo paleta - +/-: velocidad flujo - I: información",
                                     last_saved_filename,
                                     1);
                             }
@@ -2763,7 +2790,7 @@ int fractus_app_run(void)
                     fractus_size_u32 previous_drawing_size = core.drawing_framebuffer.size;
                     present_framebuffer = &core.drawing_framebuffer;
                     present_is_drawing = 1;
-                    if (fractus_app_ensure_drawing_framebuffer_size(&legacy_config, &core.drawing_framebuffer, &core.ui_framebuffer) != FRACTUS_STATUS_OK) {
+                    if (fractus_app_ensure_drawing_framebuffer_size(&legacy_config, &core.drawing_framebuffer, &core.drawing_framebuffer) != FRACTUS_STATUS_OK) {
                         fractus_app_log("runtime: drawing framebuffer resize failed");
                         running = 0;
                     } else {
@@ -2880,7 +2907,7 @@ int fractus_app_run(void)
                                 (void)fractus_app_draw_drawing_footer_ex(
                                     &zone_overlay_framebuffer,
                                     &fonts,
-                                    "ESC: menú - G: grabar - S: sel. zona - derecho: desplazar - rueda: zoom - X: retroceder - Z: avanzar - M: metadatos - F+/- Retroceso: flujo - I: información",
+                                    "ESC: menú - G: grabar - S: sel. zona - derecho: desplazar - rueda: zoom\nZ/X: avanzar/retroceder nivel zoom - M: metadatos - F/Del: flujo paleta - +/-: velocidad flujo - I: información",
                                     last_saved_filename,
                                     1);
                             }
@@ -2902,7 +2929,7 @@ int fractus_app_run(void)
                     fractus_size_u32 previous_drawing_size = core.drawing_framebuffer.size;
                     present_framebuffer = &core.drawing_framebuffer;
                     present_is_drawing = 1;
-                    if (fractus_app_ensure_drawing_framebuffer_size(&legacy_config, &core.drawing_framebuffer, &core.ui_framebuffer) != FRACTUS_STATUS_OK) {
+                    if (fractus_app_ensure_drawing_framebuffer_size(&legacy_config, &core.drawing_framebuffer, &core.drawing_framebuffer) != FRACTUS_STATUS_OK) {
                         fractus_app_log("runtime: drawing framebuffer resize failed");
                         running = 0;
                     } else {
@@ -3019,7 +3046,7 @@ int fractus_app_run(void)
                                 (void)fractus_app_draw_drawing_footer_ex(
                                     &zone_overlay_framebuffer,
                                     &fonts,
-                                    "ESC: menú - G: grabar - S: sel. zona - derecho: desplazar - rueda: zoom - X: retroceder - Z: avanzar - M: metadatos - F+/- Retroceso: flujo - I: información",
+                                    "ESC: menú - G: grabar - S: sel. zona - derecho: desplazar - rueda: zoom\nZ/X: avanzar/retroceder nivel zoom - M: metadatos - F/Del: flujo paleta - +/-: velocidad flujo - I: información",
                                     last_saved_filename,
                                     1);
                             }
@@ -3041,7 +3068,7 @@ int fractus_app_run(void)
                     fractus_size_u32 previous_drawing_size = core.drawing_framebuffer.size;
                     present_framebuffer = &core.drawing_framebuffer;
                     present_is_drawing = 1;
-                    if (fractus_app_ensure_drawing_framebuffer_size(&legacy_config, &core.drawing_framebuffer, &core.ui_framebuffer) != FRACTUS_STATUS_OK) {
+                    if (fractus_app_ensure_drawing_framebuffer_size(&legacy_config, &core.drawing_framebuffer, &core.drawing_framebuffer) != FRACTUS_STATUS_OK) {
                         fractus_app_log("runtime: drawing framebuffer resize failed");
                         running = 0;
                     } else {
@@ -3159,7 +3186,7 @@ int fractus_app_run(void)
                                 (void)fractus_app_draw_drawing_footer_ex(
                                     &zone_overlay_framebuffer,
                                     &fonts,
-                                    "ESC: menú - G: grabar - S: sel. zona - derecho: desplazar - rueda: zoom - X: retroceder - Z: avanzar - M: metadatos - F+/- Retroceso: flujo - I: información",
+                                    "ESC: menú - G: grabar - S: sel. zona - derecho: desplazar - rueda: zoom\nZ/X: avanzar/retroceder nivel zoom - M: metadatos - F/Del: flujo paleta - +/-: velocidad flujo - I: información",
                                     last_saved_filename,
                                     1);
                             }
@@ -3183,7 +3210,7 @@ int fractus_app_run(void)
                     zone_selection.has_first_corner = 0;
                     present_framebuffer = &core.drawing_framebuffer;
                     present_is_drawing = 1;
-                    if (fractus_app_ensure_drawing_framebuffer_size(&legacy_config, &core.drawing_framebuffer, &core.ui_framebuffer) != FRACTUS_STATUS_OK) {
+                    if (fractus_app_ensure_drawing_framebuffer_size(&legacy_config, &core.drawing_framebuffer, &core.drawing_framebuffer) != FRACTUS_STATUS_OK) {
                         fractus_app_log("runtime: drawing framebuffer resize failed");
                         running = 0;
                     } else {
@@ -3241,7 +3268,7 @@ int fractus_app_run(void)
                                 (void)fractus_app_draw_drawing_footer_ex(
                                     &zone_overlay_framebuffer,
                                     &fonts,
-                                    "ESC o botón derecho: menú - G: grabar - M: metadatos - F+/- Retroceso: flujo - I: información",
+                                    "ESC o botón derecho: menú - G: grabar - M: metadatos\nF/Del: flujo paleta - +/-: velocidad flujo - I: información",
                                     last_saved_filename,
                                     0);
                             }
@@ -3262,7 +3289,7 @@ int fractus_app_run(void)
                     zone_selection.has_first_corner = 0;
                     present_framebuffer = &core.drawing_framebuffer;
                     present_is_drawing = 1;
-                    if (fractus_app_ensure_drawing_framebuffer_size(&legacy_config, &core.drawing_framebuffer, &core.ui_framebuffer) != FRACTUS_STATUS_OK) {
+                    if (fractus_app_ensure_drawing_framebuffer_size(&legacy_config, &core.drawing_framebuffer, &core.drawing_framebuffer) != FRACTUS_STATUS_OK) {
                         fractus_app_log("runtime: drawing framebuffer resize failed");
                         running = 0;
                     } else {
@@ -3320,7 +3347,7 @@ int fractus_app_run(void)
                                 (void)fractus_app_draw_drawing_footer_ex(
                                     &zone_overlay_framebuffer,
                                     &fonts,
-                                    "ESC o botón derecho: menú - G: grabar - M: metadatos - F+/- Retroceso: flujo - I: información",
+                                    "ESC o botón derecho: menú - G: grabar - M: metadatos\nF/Del: flujo paleta - +/-: velocidad flujo - I: información",
                                     last_saved_filename,
                                     0);
                             }
@@ -3341,7 +3368,7 @@ int fractus_app_run(void)
                     zone_selection.has_first_corner = 0;
                     present_framebuffer = &core.drawing_framebuffer;
                     present_is_drawing = 1;
-                    if (fractus_app_ensure_drawing_framebuffer_size(&legacy_config, &core.drawing_framebuffer, &core.ui_framebuffer) != FRACTUS_STATUS_OK) {
+                    if (fractus_app_ensure_drawing_framebuffer_size(&legacy_config, &core.drawing_framebuffer, &core.drawing_framebuffer) != FRACTUS_STATUS_OK) {
                         fractus_app_log("runtime: drawing framebuffer resize failed");
                         running = 0;
                     } else {
@@ -3399,7 +3426,7 @@ int fractus_app_run(void)
                                 (void)fractus_app_draw_drawing_footer_ex(
                                     &zone_overlay_framebuffer,
                                     &fonts,
-                                    "ESC o botón derecho: menú - G: grabar - M: metadatos - F+/- Retroceso: flujo - I: información",
+                                    "ESC o botón derecho: menú - G: grabar - M: metadatos\nF/Del: flujo paleta - +/-: velocidad flujo - I: información",
                                     last_saved_filename,
                                     0);
                             }
@@ -3446,14 +3473,14 @@ int fractus_app_run(void)
                                         footer_buf,
                                         sizeof(footer_buf),
                                         has_loaded_graphic_metadata
-                                            ? "Grabado %s - ESC o botón derecho: menú - G: grabar - M: metadatos - F+/- Retroceso: flujo - I: información"
-                                            : "Grabado %s - ESC o botón derecho: menú - G: grabar - F+/- Retroceso: flujo - I: información",
+                                            ? "Grabado %s - ESC o botón derecho: menú - G: grabar - M: metadatos\nF/Del: flujo paleta - +/-: velocidad flujo - I: información"
+                                            : "Grabado %s - ESC o botón derecho: menú - G: grabar\nF/Del: flujo paleta - +/-: velocidad flujo - I: información",
                                         last_saved_filename);
                                     footer_text = footer_buf;
                                 } else {
                                     footer_text = has_loaded_graphic_metadata
-                                        ? "ESC o botón derecho: menú - G: grabar - M: metadatos - F+/- Retroceso: flujo - I: información"
-                                        : "ESC o botón derecho: menú - G: grabar - F+/- Retroceso: flujo - I: información";
+                                        ? "ESC o botón derecho: menú - G: grabar - M: metadatos\nF/Del: flujo paleta - +/-: velocidad flujo - I: información"
+                                        : "ESC o botón derecho: menú - G: grabar\nF/Del: flujo paleta - +/-: velocidad flujo - I: información";
                                 }
                                 (void)fractus_app_draw_drawing_footer(&zone_overlay_framebuffer, &fonts, footer_text);
                             }
@@ -3469,6 +3496,7 @@ int fractus_app_run(void)
                 } else if (view == FRACTUS_APP_VIEW_PALETTE) {
                     if (fractus_app_run_palette_view(
                             &core.ui_framebuffer,
+                            &core.drawing_framebuffer,
                             &fonts,
                             &ui,
                             &view) != FRACTUS_STATUS_OK) {
@@ -3533,7 +3561,6 @@ int fractus_app_run(void)
                     &julia_params,
                     &julia_dem_params,
                     &biomorph_params);
-                (void)fractus_app_sync_framebuffer_palette(&core.drawing_framebuffer, &core.ui_framebuffer);
                 if (view == FRACTUS_APP_VIEW_MANDELBROT) {
                     mandelbrot_needs_render = 1;
                 } else if (view == FRACTUS_APP_VIEW_MANDELBROT_DEM) {
@@ -3570,18 +3597,13 @@ int fractus_app_run(void)
             break;
         }
 
-        if (present_is_drawing && palette_flow_active) {
-            fractus_app_step_palette_flow(
-                &core.drawing_framebuffer,
-                palette_flow_rate,
-                palette_flow_forward,
-                &palette_flow_wait);
-        }
-
         if (present_is_drawing &&
-            present_framebuffer != &core.drawing_framebuffer) {
+            present_framebuffer != &core.drawing_framebuffer &&
+            memcmp(&present_framebuffer->palette, &core.drawing_framebuffer.palette, sizeof(present_framebuffer->palette)) != 0) {
             present_framebuffer->palette = core.drawing_framebuffer.palette;
             present_framebuffer->palette_dirty = 1;
+            present_framebuffer->pixels_dirty = 1;
+            present_framebuffer->chrome_overlay = 0;
         }
 
         if (present_is_drawing && (drawing_hud_visible || save_feedback_frames > 0u)) {
@@ -3637,6 +3659,8 @@ int fractus_app_run(void)
             break;
         }
 
+        fractus_app_paint_palette_overlay(present_framebuffer);
+
         surface.width = present_framebuffer->size.width;
         surface.height = present_framebuffer->size.height;
         surface.pitch_bytes = present_framebuffer->rgba_pitch_bytes;
@@ -3656,6 +3680,7 @@ int fractus_app_run(void)
         }
 
         if (fractus_platform_present(&platform, &surface) != FRACTUS_STATUS_OK) {
+            fractus_framebuffer_end_chrome(present_framebuffer);
             fractus_app_log("runtime: present failed");
             (void)fractus_platform_set_video_mode(
                 &platform,
@@ -3669,6 +3694,8 @@ int fractus_app_run(void)
             view = FRACTUS_APP_VIEW_ERROR;
             continue;
         }
+
+        fractus_framebuffer_end_chrome(present_framebuffer);
 
         if (present_is_drawing) {
             drawing_presented_once = 1;

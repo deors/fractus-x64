@@ -41,6 +41,10 @@ fractus_status fractus_graphics_fill_rect(
     fractus_framebuffer *framebuffer,
     fractus_rect_i32 rect,
     uint8_t color_index);
+fractus_status fractus_graphics_fill_rect_rgba(
+    fractus_framebuffer *framebuffer,
+    fractus_rect_i32 rect,
+    fractus_color_rgba8 color);
 
 fractus_status fractus_graphics_capture_region(
     const fractus_framebuffer *framebuffer,

@@ -138,39 +138,32 @@ static int test_palette_cycling(void)
 {
     fractus_framebuffer fb;
     fractus_size_u32 size = {80, 60};
-    fractus_color_rgba8 original_entry_16;
-    fractus_color_rgba8 original_entry_255;
     fractus_color_rgba8 original_entry_0;
-    fractus_color_rgba8 original_entry_15;
+    fractus_color_rgba8 original_entry_1;
+    fractus_color_rgba8 original_entry_255;
     uint32_t i;
 
     TEST_ASSERT(fractus_framebuffer_init(&fb, size) == FRACTUS_STATUS_OK, "Framebuffer init failed");
 
     original_entry_0 = fb.palette.entries[0];
-    original_entry_15 = fb.palette.entries[15];
-    original_entry_16 = fb.palette.entries[FRACTUS_PALETTE_OFFSET];
+    original_entry_1 = fb.palette.entries[1];
     original_entry_255 = fb.palette.entries[255];
 
-    /* Cycle forward 1 step */
     TEST_ASSERT(fractus_framebuffer_cycle_palette(&fb, FRACTUS_PALETTE_OFFSET, FRACTUS_PALETTE_SPAN, 1) == FRACTUS_STATUS_OK, "Cycle palette forward failed");
-    TEST_ASSERT_EQUAL_INT(original_entry_0.r, fb.palette.entries[0].r, "Entry 0 should be unchanged");
-    TEST_ASSERT_EQUAL_INT(original_entry_15.r, fb.palette.entries[15].r, "Entry 15 should be unchanged");
-    TEST_ASSERT_EQUAL_INT(original_entry_255.r, fb.palette.entries[FRACTUS_PALETTE_OFFSET].r, "Entry 16 should have old entry 255");
-    TEST_ASSERT_EQUAL_INT(original_entry_16.r, fb.palette.entries[FRACTUS_PALETTE_OFFSET + 1u].r, "Entry 17 should have old entry 16");
+    TEST_ASSERT_EQUAL_INT(original_entry_255.r, fb.palette.entries[0].r, "Entry 0 should have old entry 255");
+    TEST_ASSERT_EQUAL_INT(original_entry_0.r, fb.palette.entries[1].r, "Entry 1 should have old entry 0");
 
-    /* Cycle 239 more times to complete a full 240-step loop */
     for (i = 0; i < FRACTUS_PALETTE_SPAN - 1u; ++i) {
         TEST_ASSERT(fractus_framebuffer_cycle_palette(&fb, FRACTUS_PALETTE_OFFSET, FRACTUS_PALETTE_SPAN, 1) == FRACTUS_STATUS_OK, "Cycle palette step failed");
     }
-    TEST_ASSERT_EQUAL_INT(original_entry_16.r, fb.palette.entries[FRACTUS_PALETTE_OFFSET].r, "Entry 16 should match original after full loop");
+    TEST_ASSERT_EQUAL_INT(original_entry_0.r, fb.palette.entries[0].r, "Entry 0 should match original after full loop");
     TEST_ASSERT_EQUAL_INT(original_entry_255.r, fb.palette.entries[255].r, "Entry 255 should match original after full loop");
 
-    original_entry_16 = fb.palette.entries[FRACTUS_PALETTE_OFFSET];
-    original_entry_255 = fb.palette.entries[FRACTUS_PALETTE_OFFSET + 1u];
+    original_entry_0 = fb.palette.entries[0];
+    original_entry_1 = fb.palette.entries[1];
     TEST_ASSERT(fractus_framebuffer_cycle_palette(&fb, FRACTUS_PALETTE_OFFSET, FRACTUS_PALETTE_SPAN, -1) == FRACTUS_STATUS_OK, "Cycle palette backward failed");
-    TEST_ASSERT_EQUAL_INT(original_entry_0.r, fb.palette.entries[0].r, "Entry 0 should stay unchanged when cycling backward");
-    TEST_ASSERT_EQUAL_INT(original_entry_255.r, fb.palette.entries[FRACTUS_PALETTE_OFFSET].r, "Entry 16 should have old entry 17 when cycling backward");
-    TEST_ASSERT_EQUAL_INT(original_entry_16.r, fb.palette.entries[255].r, "Entry 255 should have old entry 16 when cycling backward");
+    TEST_ASSERT_EQUAL_INT(original_entry_1.r, fb.palette.entries[0].r, "Entry 0 should have old entry 1 when cycling backward");
+    TEST_ASSERT_EQUAL_INT(original_entry_0.r, fb.palette.entries[255].r, "Entry 255 should have old entry 0 when cycling backward");
 
     /* Test invalid arguments */
     TEST_ASSERT(fractus_framebuffer_cycle_palette(NULL, FRACTUS_PALETTE_OFFSET, FRACTUS_PALETTE_SPAN, 1) == FRACTUS_STATUS_INVALID_ARGUMENT, "Null check failed");
@@ -207,12 +200,12 @@ static int test_lorenz_rendering(void)
     TEST_ASSERT(fractus_fractal_render_lorenz(&fb, &params) == FRACTUS_STATUS_OK, "Lorenz 3D rendering failed");
 
     for (i = 0; i < (uint32_t)(fb.size.height * fb.pitch_pixels); ++i) {
-        if (fb.index_pixels[i] >= FRACTUS_PALETTE_OFFSET) {
+        if (fb.index_pixels[i] != 0u) {
             has_non_zero_pixel = 1;
             break;
         }
     }
-    TEST_ASSERT(has_non_zero_pixel == 1, "Lorenz rendering should plot points in palette range 16-255");
+    TEST_ASSERT(has_non_zero_pixel == 1, "Lorenz rendering should plot palette indices");
 
     /* Invalid arguments checks */
     TEST_ASSERT(fractus_fractal_render_lorenz(NULL, &params) == FRACTUS_STATUS_INVALID_ARGUMENT, "Null framebuffer check failed");

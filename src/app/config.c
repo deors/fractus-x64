@@ -410,6 +410,7 @@ void fractus_app_init_fractals_default_config_fields(
 
 fractus_status fractus_app_run_fractals_default_config_view(
     fractus_framebuffer *framebuffer,
+    fractus_framebuffer *palette_framebuffer,
     const fractus_font_library *fonts,
     fractus_ui_context *ui,
     fractus_legacy_config *legacy_config,
@@ -440,7 +441,7 @@ fractus_status fractus_app_run_fractals_default_config_view(
     int cancelled = 0;
     int skip_mouse_input = 0;
 
-    if (framebuffer == NULL || fonts == NULL || ui == NULL ||
+    if (framebuffer == NULL || palette_framebuffer == NULL || fonts == NULL || ui == NULL ||
         legacy_config == NULL || config_draft == NULL ||
         mandelbrot_params == NULL || mandelbrot_dem_params == NULL ||
         julia_params == NULL || julia_dem_params == NULL ||
@@ -621,7 +622,7 @@ fractus_status fractus_app_run_fractals_default_config_view(
             *view = FRACTUS_APP_VIEW_MAIN_MENU;
         } else if (selected_menu == FRACTUS_APP_FRACTALS_CONFIG_SAVE) {
             *legacy_config = *config_draft;
-            fractus_app_capture_palette_to_config(framebuffer, legacy_config);
+            fractus_app_capture_palette_to_config(palette_framebuffer, legacy_config);
             fractus_app_apply_legacy_numeric_config(
                 legacy_config,
                 mandelbrot_params,
@@ -634,7 +635,7 @@ fractus_status fractus_app_run_fractals_default_config_view(
             julia_dem_params->max_iterations = julia_params->max_iterations;
             julia_dem_params->escape_radius_squared = julia_params->escape_radius_squared;
             if (cfg_path != NULL && cfg_path[0] != '\0' &&
-                fractus_app_save_legacy_config(cfg_path, framebuffer, legacy_config) != FRACTUS_STATUS_OK) {
+                fractus_app_save_legacy_config(cfg_path, palette_framebuffer, legacy_config) != FRACTUS_STATUS_OK) {
                 fractus_app_log("runtime: saving fractus.cfg failed");
             }
             *view = FRACTUS_APP_VIEW_MAIN_MENU;
@@ -688,6 +689,7 @@ fractus_status fractus_app_run_fractals_default_config_view(
 
 fractus_status fractus_app_run_video_config_view(
     fractus_framebuffer *framebuffer,
+    fractus_framebuffer *palette_framebuffer,
     const fractus_font_library *fonts,
     fractus_ui_context *ui,
     fractus_legacy_config *legacy_config,
@@ -739,7 +741,7 @@ fractus_status fractus_app_run_video_config_view(
     int cancelled = 0;
     int selected_visual = 0;
 
-    if (framebuffer == NULL || fonts == NULL || ui == NULL ||
+    if (framebuffer == NULL || palette_framebuffer == NULL || fonts == NULL || ui == NULL ||
         legacy_config == NULL || config_draft == NULL ||
         mandelbrot_params == NULL || julia_params == NULL ||
         biomorph_params == NULL || view == NULL) {
@@ -791,9 +793,9 @@ fractus_status fractus_app_run_video_config_view(
             *view = FRACTUS_APP_VIEW_MAIN_MENU;
         } else if (selected_menu == save_button) {
             *legacy_config = *config_draft;
-            fractus_app_capture_palette_to_config(framebuffer, legacy_config);
+            fractus_app_capture_palette_to_config(palette_framebuffer, legacy_config);
             if (cfg_path != NULL && cfg_path[0] != '\0' &&
-                fractus_app_save_legacy_config(cfg_path, framebuffer, legacy_config) != FRACTUS_STATUS_OK) {
+                fractus_app_save_legacy_config(cfg_path, palette_framebuffer, legacy_config) != FRACTUS_STATUS_OK) {
                 fractus_app_log("runtime: saving fractus.cfg failed");
             }
             *view = FRACTUS_APP_VIEW_MAIN_MENU;
@@ -807,6 +809,7 @@ fractus_status fractus_app_run_video_config_view(
 
 fractus_status fractus_app_run_graphic_format_config_view(
     fractus_framebuffer *framebuffer,
+    fractus_framebuffer *palette_framebuffer,
     const fractus_font_library *fonts,
     fractus_ui_context *ui,
     fractus_legacy_config *legacy_config,
@@ -834,7 +837,7 @@ fractus_status fractus_app_run_graphic_format_config_view(
     int cancelled = 0;
     int selected_format;
 
-    if (framebuffer == NULL || fonts == NULL || ui == NULL ||
+    if (framebuffer == NULL || palette_framebuffer == NULL || fonts == NULL || ui == NULL ||
         legacy_config == NULL || config_draft == NULL || view == NULL) {
         return FRACTUS_STATUS_INVALID_ARGUMENT;
     }
@@ -877,9 +880,9 @@ fractus_status fractus_app_run_graphic_format_config_view(
             *view = FRACTUS_APP_VIEW_MAIN_MENU;
         } else if (selected_menu == save_button) {
             *legacy_config = *config_draft;
-            fractus_app_capture_palette_to_config(framebuffer, legacy_config);
+            fractus_app_capture_palette_to_config(palette_framebuffer, legacy_config);
             if (cfg_path != NULL && cfg_path[0] != '\0' &&
-                fractus_app_save_legacy_config(cfg_path, framebuffer, legacy_config) != FRACTUS_STATUS_OK) {
+                fractus_app_save_legacy_config(cfg_path, palette_framebuffer, legacy_config) != FRACTUS_STATUS_OK) {
                 fractus_app_log("runtime: saving fractus.cfg failed");
             }
             *view = FRACTUS_APP_VIEW_MAIN_MENU;

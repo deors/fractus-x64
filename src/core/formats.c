@@ -15,28 +15,9 @@ static const char *fractus_formats_search_prefixes[] = {"", "../", "../../", "..
 static const unsigned char fractus_palette_header_drsp[13] = {
     'd', 'e', 'o', 'r', 's', 0xb7, 'p', 'a', 'l', 'e', 't', 'a', 0x1a
 };
-static const unsigned char fractus_legacy_palette_header_mhp[13] = {
-    'M', 'H', 'I', 'D', 'S', ' ', 'P', 'a', 'l', 'e', 't', 'a', 0x1a
-};
 static const unsigned char fractus_graphic_header_drsg[14] = {
     'd', 'e', 'o', 'r', 's', 0xb7, 'g', 'r', 'a', 'f', 'i', 'c', 'o', 0x1a
 };
-static const unsigned char fractus_legacy_graphic_header_dos[14] = {
-    'M', 'H', 'I', 'D', 'S', ' ', 'G', 'r', 0xa0, 'f', 'i', 'c', 'o', 0x1a
-};
-static const unsigned char fractus_legacy_graphic_header_latin1[14] = {
-    'M', 'H', 'I', 'D', 'S', ' ', 'G', 'r', 0xe1, 'f', 'i', 'c', 'o', 0x1a
-};
-
-static uint8_t fractus_to_legacy_6bit(uint8_t value)
-{
-    return (uint8_t)((value * 63u + 127u) / 255u);
-}
-
-static uint8_t fractus_from_legacy_6bit(uint8_t value)
-{
-    return (uint8_t)((value * 255u + 31u) / 63u);
-}
 
 static uint8_t fractus_valid_drawing_video_mode(uint8_t value)
 {
@@ -342,7 +323,11 @@ static const fractus_color_rgba8 fractus_default_fractal_palette[FRACTUS_LEGACY_
     {178,  49,  77, 255u}, {174,  49,  81, 255u}, {170,  49,  85, 255u}, {166,  49,  85, 255u},
     {162,  49,  89, 255u}, {158,  53,  93, 255u}, {154,  53,  93, 255u}, {150,  53,  97, 255u},
     {146,  53, 101, 255u}, {142,  53, 101, 255u}, {138,  57, 105, 255u}, {134,  57, 109, 255u},
-    {130,  57, 109, 255u}, {125,  57, 113, 255u}, {121,  57, 117, 255u}, {121,  61, 121, 255u}
+    {130,  57, 109, 255u}, {125,  57, 113, 255u}, {121,  57, 117, 255u}, {121,  61, 121, 255u},
+    {117,  61, 121, 255u}, {117,  65, 130, 255u}, {117,  69, 134, 255u}, {113,  69, 138, 255u},
+    {113,  73, 142, 255u}, {113,  77, 142, 255u}, {109,  77, 146, 255u}, {109,  81, 150, 255u},
+    {109,  85, 154, 255u}, {105,  85, 158, 255u}, {105,  85, 158, 255u}, {105,  89, 162, 255u},
+    {101,  89, 166, 255u}, {101,  93, 170, 255u}, {101,  97, 170, 255u}, {101, 101, 174, 255u}
 };
 
 fractus_status fractus_legacy_config_init_default(fractus_legacy_config *config)
@@ -427,9 +412,9 @@ fractus_status fractus_legacy_config_load(
             return FRACTUS_STATUS_ERROR;
         }
 
-        config->palette[i].r = fractus_from_legacy_6bit(r);
-        config->palette[i].g = fractus_from_legacy_6bit(g);
-        config->palette[i].b = fractus_from_legacy_6bit(b);
+        config->palette[i].r = r;
+        config->palette[i].g = g;
+        config->palette[i].b = b;
         config->palette[i].a = 255u;
     }
 
@@ -447,9 +432,9 @@ fractus_status fractus_legacy_config_load(
                     fractus_read_u8(file, &b) != FRACTUS_STATUS_OK) {
                     break;
                 }
-                config->default_palette[i].r = fractus_from_legacy_6bit(r);
-                config->default_palette[i].g = fractus_from_legacy_6bit(g);
-                config->default_palette[i].b = fractus_from_legacy_6bit(b);
+                config->default_palette[i].r = r;
+                config->default_palette[i].g = g;
+                config->default_palette[i].b = b;
                 config->default_palette[i].a = 255u;
             }
             if (fractus_read_u32_le(file, &rect_seed) == FRACTUS_STATUS_OK) {
@@ -502,9 +487,9 @@ fractus_status fractus_legacy_config_save(
     }
 
     for (i = 0u; i < FRACTUS_LEGACY_PALETTE_DATA_COUNT; ++i) {
-        if (fractus_write_u8(file, fractus_to_legacy_6bit(config->palette[i].r)) != FRACTUS_STATUS_OK ||
-            fractus_write_u8(file, fractus_to_legacy_6bit(config->palette[i].g)) != FRACTUS_STATUS_OK ||
-            fractus_write_u8(file, fractus_to_legacy_6bit(config->palette[i].b)) != FRACTUS_STATUS_OK) {
+        if (fractus_write_u8(file, config->palette[i].r) != FRACTUS_STATUS_OK ||
+            fractus_write_u8(file, config->palette[i].g) != FRACTUS_STATUS_OK ||
+            fractus_write_u8(file, config->palette[i].b) != FRACTUS_STATUS_OK) {
             fclose(file);
             return FRACTUS_STATUS_ERROR;
         }
@@ -518,9 +503,9 @@ fractus_status fractus_legacy_config_save(
     }
 
     for (i = 0u; i < FRACTUS_LEGACY_PALETTE_DATA_COUNT; ++i) {
-        if (fractus_write_u8(file, fractus_to_legacy_6bit(config->default_palette[i].r)) != FRACTUS_STATUS_OK ||
-            fractus_write_u8(file, fractus_to_legacy_6bit(config->default_palette[i].g)) != FRACTUS_STATUS_OK ||
-            fractus_write_u8(file, fractus_to_legacy_6bit(config->default_palette[i].b)) != FRACTUS_STATUS_OK) {
+        if (fractus_write_u8(file, config->default_palette[i].r) != FRACTUS_STATUS_OK ||
+            fractus_write_u8(file, config->default_palette[i].g) != FRACTUS_STATUS_OK ||
+            fractus_write_u8(file, config->default_palette[i].b) != FRACTUS_STATUS_OK) {
             fclose(file);
             return FRACTUS_STATUS_ERROR;
         }
@@ -555,8 +540,7 @@ fractus_status fractus_legacy_palette_load(
     }
 
     if (fread(header, sizeof(header), 1u, file) != 1u ||
-        (memcmp(header, fractus_palette_header_drsp, sizeof(header)) != 0 &&
-         memcmp(header, fractus_legacy_palette_header_mhp, sizeof(header)) != 0)) {
+        memcmp(header, fractus_palette_header_drsp, sizeof(header)) != 0) {
         fclose(file);
         return FRACTUS_STATUS_ERROR;
     }
@@ -578,9 +562,9 @@ fractus_status fractus_legacy_palette_load(
             return FRACTUS_STATUS_ERROR;
         }
 
-        palette->entries[i].r = fractus_from_legacy_6bit(r);
-        palette->entries[i].g = fractus_from_legacy_6bit(g);
-        palette->entries[i].b = fractus_from_legacy_6bit(b);
+        palette->entries[i].r = r;
+        palette->entries[i].g = g;
+        palette->entries[i].b = b;
         palette->entries[i].a = 255u;
     }
 
@@ -610,9 +594,9 @@ fractus_status fractus_legacy_palette_save(
     }
 
     for (i = FRACTUS_PALETTE_OFFSET; i < FRACTUS_PALETTE_SIZE; ++i) {
-        if (fractus_write_u8(file, fractus_to_legacy_6bit(palette->entries[i].r)) != FRACTUS_STATUS_OK ||
-            fractus_write_u8(file, fractus_to_legacy_6bit(palette->entries[i].g)) != FRACTUS_STATUS_OK ||
-            fractus_write_u8(file, fractus_to_legacy_6bit(palette->entries[i].b)) != FRACTUS_STATUS_OK) {
+        if (fractus_write_u8(file, palette->entries[i].r) != FRACTUS_STATUS_OK ||
+            fractus_write_u8(file, palette->entries[i].g) != FRACTUS_STATUS_OK ||
+            fractus_write_u8(file, palette->entries[i].b) != FRACTUS_STATUS_OK) {
             fclose(file);
             return FRACTUS_STATUS_ERROR;
         }
@@ -649,9 +633,7 @@ fractus_status fractus_legacy_graphic_load(
     }
 
     if (fread(file_prefix, sizeof(file_prefix), 1u, file) != 1u ||
-        (memcmp(file_prefix, fractus_graphic_header_drsg, sizeof(fractus_graphic_header_drsg)) != 0 &&
-         memcmp(file_prefix, fractus_legacy_graphic_header_dos, sizeof(fractus_legacy_graphic_header_dos)) != 0 &&
-         memcmp(file_prefix, fractus_legacy_graphic_header_latin1, sizeof(fractus_legacy_graphic_header_latin1)) != 0)) {
+        memcmp(file_prefix, fractus_graphic_header_drsg, sizeof(fractus_graphic_header_drsg)) != 0) {
         fclose(file);
         return FRACTUS_STATUS_ERROR;
     }
@@ -700,9 +682,9 @@ fractus_status fractus_legacy_graphic_load(
             return FRACTUS_STATUS_ERROR;
         }
 
-        palette->entries[chunk].r = fractus_from_legacy_6bit(r);
-        palette->entries[chunk].g = fractus_from_legacy_6bit(g);
-        palette->entries[chunk].b = fractus_from_legacy_6bit(b);
+        palette->entries[chunk].r = r;
+        palette->entries[chunk].g = g;
+        palette->entries[chunk].b = b;
         palette->entries[chunk].a = 255u;
     }
 
@@ -795,9 +777,9 @@ fractus_status fractus_legacy_graphic_save(
     }
 
     for (i = 0u; i < FRACTUS_PALETTE_SIZE; ++i) {
-        if (fractus_write_u8(file, fractus_to_legacy_6bit(palette->entries[i].r)) != FRACTUS_STATUS_OK ||
-            fractus_write_u8(file, fractus_to_legacy_6bit(palette->entries[i].g)) != FRACTUS_STATUS_OK ||
-            fractus_write_u8(file, fractus_to_legacy_6bit(palette->entries[i].b)) != FRACTUS_STATUS_OK) {
+        if (fractus_write_u8(file, palette->entries[i].r) != FRACTUS_STATUS_OK ||
+            fractus_write_u8(file, palette->entries[i].g) != FRACTUS_STATUS_OK ||
+            fractus_write_u8(file, palette->entries[i].b) != FRACTUS_STATUS_OK) {
             fclose(file);
             return FRACTUS_STATUS_ERROR;
         }
@@ -2437,6 +2419,22 @@ static int fractus_json_parse_uint8(const char *json, const char *key, uint8_t *
     return 0;
 }
 
+static int fractus_json_parse_uint16(const char *json, const char *key, uint16_t *out)
+{
+    double val;
+    if (fractus_json_parse_double(json, key, &val)) {
+        if (val < 0.0) {
+            val = 0.0;
+        }
+        if (val > 65535.0) {
+            val = 65535.0;
+        }
+        *out = (uint16_t)val;
+        return 1;
+    }
+    return 0;
+}
+
 fractus_status fractus_graphic_metadata_load_json(
     const char *path,
     fractus_graphic_metadata *metadata)
@@ -2485,8 +2483,8 @@ fractus_status fractus_graphic_metadata_load_json(
         fractus_json_parse_uint32(buffer, "max_iterations", &metadata->params.mandelbrot.max_iterations);
         fractus_json_parse_double(buffer, "escape_radius_squared", &metadata->params.mandelbrot.escape_radius_squared);
         fractus_json_parse_uint8(buffer, "inside_color_index", &metadata->params.mandelbrot.inside_color_index);
-        fractus_json_parse_uint8(buffer, "palette_offset", &metadata->params.mandelbrot.palette_offset);
-        fractus_json_parse_uint8(buffer, "palette_span", &metadata->params.mandelbrot.palette_span);
+        fractus_json_parse_uint16(buffer, "palette_offset", &metadata->params.mandelbrot.palette_offset);
+        fractus_json_parse_uint16(buffer, "palette_span", &metadata->params.mandelbrot.palette_span);
         if (fractus_json_parse_string(buffer, "color_mode", mode_str, sizeof(mode_str))) {
             if (strcmp(mode_str, "smooth") == 0) {
                 metadata->params.mandelbrot.color_mode = FRACTUS_MANDELBROT_COLOR_SMOOTH;
@@ -2503,8 +2501,8 @@ fractus_status fractus_graphic_metadata_load_json(
         fractus_json_parse_uint32(buffer, "max_iterations", &metadata->params.mandelbrot_dem.max_iterations);
         fractus_json_parse_double(buffer, "escape_radius_squared", &metadata->params.mandelbrot_dem.escape_radius_squared);
         fractus_json_parse_uint8(buffer, "inside_color_index", &metadata->params.mandelbrot_dem.inside_color_index);
-        fractus_json_parse_uint8(buffer, "palette_offset", &metadata->params.mandelbrot_dem.palette_offset);
-        fractus_json_parse_uint8(buffer, "palette_span", &metadata->params.mandelbrot_dem.palette_span);
+        fractus_json_parse_uint16(buffer, "palette_offset", &metadata->params.mandelbrot_dem.palette_offset);
+        fractus_json_parse_uint16(buffer, "palette_span", &metadata->params.mandelbrot_dem.palette_span);
         if (fractus_json_parse_string(buffer, "color_mode", mode_str, sizeof(mode_str))) {
             if (strcmp(mode_str, "gradient") == 0) {
                 metadata->params.mandelbrot_dem.color_mode = FRACTUS_MANDELBROT_DEM_COLOR_GRADIENT;
@@ -2523,8 +2521,8 @@ fractus_status fractus_graphic_metadata_load_json(
         fractus_json_parse_uint32(buffer, "max_iterations", &metadata->params.julia.max_iterations);
         fractus_json_parse_double(buffer, "escape_radius_squared", &metadata->params.julia.escape_radius_squared);
         fractus_json_parse_uint8(buffer, "inside_color_index", &metadata->params.julia.inside_color_index);
-        fractus_json_parse_uint8(buffer, "palette_offset", &metadata->params.julia.palette_offset);
-        fractus_json_parse_uint8(buffer, "palette_span", &metadata->params.julia.palette_span);
+        fractus_json_parse_uint16(buffer, "palette_offset", &metadata->params.julia.palette_offset);
+        fractus_json_parse_uint16(buffer, "palette_span", &metadata->params.julia.palette_span);
         if (fractus_json_parse_string(buffer, "color_mode", mode_str, sizeof(mode_str))) {
             if (strcmp(mode_str, "smooth") == 0) {
                 metadata->params.julia.color_mode = FRACTUS_JULIA_COLOR_SMOOTH;
@@ -2543,8 +2541,8 @@ fractus_status fractus_graphic_metadata_load_json(
         fractus_json_parse_uint32(buffer, "max_iterations", &metadata->params.julia_dem.max_iterations);
         fractus_json_parse_double(buffer, "escape_radius_squared", &metadata->params.julia_dem.escape_radius_squared);
         fractus_json_parse_uint8(buffer, "inside_color_index", &metadata->params.julia_dem.inside_color_index);
-        fractus_json_parse_uint8(buffer, "palette_offset", &metadata->params.julia_dem.palette_offset);
-        fractus_json_parse_uint8(buffer, "palette_span", &metadata->params.julia_dem.palette_span);
+        fractus_json_parse_uint16(buffer, "palette_offset", &metadata->params.julia_dem.palette_offset);
+        fractus_json_parse_uint16(buffer, "palette_span", &metadata->params.julia_dem.palette_span);
         if (fractus_json_parse_string(buffer, "color_mode", mode_str, sizeof(mode_str))) {
             if (strcmp(mode_str, "gradient") == 0) {
                 metadata->params.julia_dem.color_mode = FRACTUS_JULIA_DEM_COLOR_GRADIENT;
@@ -2564,8 +2562,8 @@ fractus_status fractus_graphic_metadata_load_json(
         fractus_json_parse_double(buffer, "escape_radius_squared", &metadata->params.biomorph.escape_radius_squared);
         fractus_json_parse_double(buffer, "cutoff", &metadata->params.biomorph.cutoff);
         fractus_json_parse_uint8(buffer, "background_color_index", &metadata->params.biomorph.background_color_index);
-        fractus_json_parse_uint8(buffer, "palette_offset", &metadata->params.biomorph.palette_offset);
-        fractus_json_parse_uint8(buffer, "palette_span", &metadata->params.biomorph.palette_span);
+        fractus_json_parse_uint16(buffer, "palette_offset", &metadata->params.biomorph.palette_offset);
+        fractus_json_parse_uint16(buffer, "palette_span", &metadata->params.biomorph.palette_span);
         if (fractus_json_parse_string(buffer, "equation", eq_str, sizeof(eq_str))) {
             if (strcmp(eq_str, "z^3+c") == 0) {
                 metadata->params.biomorph.equation = FRACTUS_BIOMORPH_EQ_Z3;
@@ -2596,15 +2594,15 @@ fractus_status fractus_graphic_metadata_load_json(
         metadata->kind = FRACTUS_GRAPHIC_KIND_PLASMA_RECTANGULAR;
         fractus_json_parse_uint32(buffer, "seed", &metadata->params.plasma_rectangular.seed);
         fractus_json_parse_int32(buffer, "dispersion", &metadata->params.plasma_rectangular.dispersion);
-        fractus_json_parse_uint8(buffer, "palette_offset", &metadata->params.plasma_rectangular.palette_offset);
-        fractus_json_parse_uint8(buffer, "palette_span", &metadata->params.plasma_rectangular.palette_span);
+        fractus_json_parse_uint16(buffer, "palette_offset", &metadata->params.plasma_rectangular.palette_offset);
+        fractus_json_parse_uint16(buffer, "palette_span", &metadata->params.plasma_rectangular.palette_span);
     } else if (strcmp(type_str, "plasma_circular") == 0) {
         metadata->kind = FRACTUS_GRAPHIC_KIND_PLASMA_CIRCULAR;
         fractus_json_parse_uint32(buffer, "seed", &metadata->params.plasma_circular.seed);
         fractus_json_parse_int32(buffer, "circle_count", &metadata->params.plasma_circular.circle_count);
         fractus_json_parse_int32(buffer, "max_radius", &metadata->params.plasma_circular.max_radius);
-        fractus_json_parse_uint8(buffer, "palette_offset", &metadata->params.plasma_circular.palette_offset);
-        fractus_json_parse_uint8(buffer, "palette_span", &metadata->params.plasma_circular.palette_span);
+        fractus_json_parse_uint16(buffer, "palette_offset", &metadata->params.plasma_circular.palette_offset);
+        fractus_json_parse_uint16(buffer, "palette_span", &metadata->params.plasma_circular.palette_span);
     } else if (strcmp(type_str, "lorenz") == 0) {
         metadata->kind = FRACTUS_GRAPHIC_KIND_LORENZ;
         fractus_json_parse_double(buffer, "sigma", &metadata->params.lorenz.sigma);
@@ -2626,8 +2624,8 @@ fractus_status fractus_graphic_metadata_load_json(
         fractus_json_parse_double(buffer, "rot_x", &metadata->params.lorenz.rot_x);
         fractus_json_parse_double(buffer, "rot_y", &metadata->params.lorenz.rot_y);
         fractus_json_parse_double(buffer, "rot_z", &metadata->params.lorenz.rot_z);
-        fractus_json_parse_uint8(buffer, "palette_offset", &metadata->params.lorenz.palette_offset);
-        fractus_json_parse_uint8(buffer, "palette_span", &metadata->params.lorenz.palette_span);
+        fractus_json_parse_uint16(buffer, "palette_offset", &metadata->params.lorenz.palette_offset);
+        fractus_json_parse_uint16(buffer, "palette_span", &metadata->params.lorenz.palette_span);
     }
 
     return FRACTUS_STATUS_OK;

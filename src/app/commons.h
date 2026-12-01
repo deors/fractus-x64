@@ -41,9 +41,9 @@
 #define FRACTUS_APP_PALETTE_CELL_WIDTH 28
 #define FRACTUS_APP_PALETTE_CELL_HEIGHT 16
 #define FRACTUS_APP_PALETTE_CELL_STEP_X 34
-#define FRACTUS_APP_PALETTE_CELL_STEP_Y 20
+#define FRACTUS_APP_PALETTE_CELL_STEP_Y 18
 #define FRACTUS_APP_PALETTE_GRID_COLUMNS 16
-#define FRACTUS_APP_PALETTE_GRID_ROWS 15
+#define FRACTUS_APP_PALETTE_GRID_ROWS 16
 #define FRACTUS_APP_NUMBERED_FILE_LIMIT 9999u
 #define FRACTUS_APP_DRAWING_MIN_WIDTH 640u
 #define FRACTUS_APP_DRAWING_MIN_HEIGHT 480u
@@ -141,16 +141,8 @@ void fractus_app_set_button(
 
 int32_t fractus_app_clamp_i32(int32_t value, int32_t minimum, int32_t maximum);
 double fractus_app_clamp_f64(double value, double minimum, double maximum);
-uint8_t fractus_app_scale_vga_to_rgb8(int32_t value);
-int32_t fractus_app_scale_rgb8_to_vga(uint8_t value);
 fractus_color_rgba8 fractus_app_rgb8(uint8_t r, uint8_t g, uint8_t b);
-fractus_color_rgba8 fractus_app_vga_color(int32_t r, int32_t g, int32_t b);
-
-void fractus_app_vga_channels_from_color(
-    fractus_color_rgba8 color,
-    int32_t *r,
-    int32_t *g,
-    int32_t *b);
+fractus_color_rgba8 fractus_app_channel_color(int32_t r, int32_t g, int32_t b);
 
 void fractus_app_init_palette_color_fields(
     fractus_ui_numeric_field *red_field,

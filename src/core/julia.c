@@ -15,7 +15,7 @@ static fractus_status fractus_julia_validate_common(
     const fractus_framebuffer *framebuffer,
     uint32_t max_iterations,
     double escape_radius_squared,
-    uint8_t palette_span)
+    uint16_t palette_span)
 {
     if (framebuffer == NULL || !framebuffer->initialized) {
         return FRACTUS_STATUS_INVALID_ARGUMENT;
@@ -31,8 +31,8 @@ static fractus_status fractus_julia_validate_common(
 
 static uint8_t fractus_julia_iteration_color(
     uint32_t iteration,
-    uint8_t palette_offset,
-    uint8_t palette_span)
+    uint16_t palette_offset,
+    uint16_t palette_span)
 {
     return (uint8_t)(palette_offset + ((iteration - 1u) % palette_span));
 }
@@ -41,8 +41,8 @@ static uint8_t fractus_julia_smooth_iteration_color(
     uint32_t iteration,
     double zr,
     double zi,
-    uint8_t palette_offset,
-    uint8_t palette_span)
+    uint16_t palette_offset,
+    uint16_t palette_span)
 {
     const double color_scale = 4.0;
     const double modulus = sqrt(zr * zr + zi * zi);

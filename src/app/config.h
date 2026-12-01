@@ -85,6 +85,7 @@ void fractus_app_init_fractals_default_config_fields(
 
 fractus_status fractus_app_run_fractals_default_config_view(
     fractus_framebuffer *framebuffer,
+    fractus_framebuffer *palette_framebuffer,
     const fractus_font_library *fonts,
     fractus_ui_context *ui,
     fractus_legacy_config *legacy_config,
@@ -108,6 +109,7 @@ fractus_status fractus_app_run_fractals_default_config_view(
 
 fractus_status fractus_app_run_graphic_format_config_view(
     fractus_framebuffer *framebuffer,
+    fractus_framebuffer *palette_framebuffer,
     const fractus_font_library *fonts,
     fractus_ui_context *ui,
     fractus_legacy_config *legacy_config,
@@ -117,6 +119,7 @@ fractus_status fractus_app_run_graphic_format_config_view(
 
 fractus_status fractus_app_run_video_config_view(
     fractus_framebuffer *framebuffer,
+    fractus_framebuffer *palette_framebuffer,
     const fractus_font_library *fonts,
     fractus_ui_context *ui,
     fractus_legacy_config *legacy_config,
