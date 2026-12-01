@@ -236,14 +236,17 @@ fractus_status fractus_app_restore_default_palette(
     const char *cfg_path)
 {
     uint32_t i;
+    const fractus_color_rgba8 *canonical;
     (void)platform;
 
     if (framebuffer == NULL || config == NULL || !framebuffer->initialized) {
         return FRACTUS_STATUS_INVALID_ARGUMENT;
     }
 
+    canonical = fractus_legacy_default_palette();
     for (i = 0u; i < FRACTUS_LEGACY_PALETTE_DATA_COUNT; ++i) {
-        framebuffer->palette.entries[i + FRACTUS_PALETTE_OFFSET] = config->default_palette[i];
+        framebuffer->palette.entries[i + FRACTUS_PALETTE_OFFSET] = canonical[i];
+        config->default_palette[i] = canonical[i];
     }
     framebuffer->palette_dirty = 1;
 

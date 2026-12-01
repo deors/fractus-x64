@@ -50,6 +50,7 @@ uint8_t fractus_graphic_output_format_normalize(uint8_t format);
 const char *fractus_graphic_output_extension(uint8_t format);
 
 fractus_status fractus_legacy_config_init_default(fractus_legacy_config *config);
+const fractus_color_rgba8 *fractus_legacy_default_palette(void);
 fractus_status fractus_legacy_config_load(
     const char *path,
     fractus_legacy_config *config);
