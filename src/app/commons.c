@@ -267,22 +267,6 @@ fractus_status fractus_app_apply_palette(
     return FRACTUS_STATUS_OK;
 }
 
-fractus_status fractus_app_sync_framebuffer_palette(
-    fractus_framebuffer *target,
-    const fractus_framebuffer *source)
-{
-    if (target == NULL || source == NULL || !target->initialized || !source->initialized) {
-        return FRACTUS_STATUS_INVALID_ARGUMENT;
-    }
-
-    if (memcmp(&target->palette, &source->palette, sizeof(target->palette)) != 0) {
-        target->palette = source->palette;
-        target->palette_dirty = 1;
-    }
-
-    return FRACTUS_STATUS_OK;
-}
-
 fractus_status fractus_app_resolve_drawing_video_mode(
     const fractus_config *config,
     fractus_size_u32 *size,

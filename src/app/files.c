@@ -509,19 +509,6 @@ fractus_status fractus_app_save_current_graphic_file_ex(
     return FRACTUS_STATUS_OK;
 }
 
-fractus_status fractus_app_save_current_graphic_file(
-    const fractus_platform_context *platform,
-    const fractus_framebuffer *framebuffer)
-{
-    return fractus_app_save_current_graphic_file_ex(
-        platform,
-        framebuffer,
-        NULL,
-        NULL,
-        0u,
-        (uint8_t)FRACTUS_GRAPHIC_OUTPUT_DRSG);
-}
-
 fractus_status fractus_app_save_next_graphic_if_requested_ex(
     const fractus_platform_context *platform,
     const fractus_framebuffer *framebuffer,
@@ -558,25 +545,6 @@ fractus_status fractus_app_save_next_graphic_if_requested_ex(
     }
 
     return FRACTUS_STATUS_OK;
-}
-
-fractus_status fractus_app_save_next_graphic_if_requested(
-    const fractus_platform_context *platform,
-    const fractus_framebuffer *framebuffer,
-    int *save_next_graphic,
-    char *error_message,
-    size_t error_message_size)
-{
-    return fractus_app_save_next_graphic_if_requested_ex(
-        platform,
-        framebuffer,
-        NULL,
-        save_next_graphic,
-        error_message,
-        error_message_size,
-        NULL,
-        0u,
-        (uint8_t)FRACTUS_GRAPHIC_OUTPUT_DRSG);
 }
 
 size_t fractus_app_list_graphic_files(

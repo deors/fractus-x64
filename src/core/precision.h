@@ -157,12 +157,6 @@ static inline fractus_hp fractus_hp_cos(fractus_hp value)
     return fractus_hp_renorm(cos(value.hi), -value.lo * sin(value.hi));
 }
 
-static inline fractus_hp fractus_hp_exp(fractus_hp value)
-{
-    double exponent = exp(value.hi);
-    return fractus_hp_renorm(exponent, exponent * value.lo);
-}
-
 static inline void fractus_hp_plane_axes(
     const fractus_hp_window *window,
     uint32_t width,

@@ -78,22 +78,12 @@ fractus_status fractus_ui_handle_platform_event(
     fractus_ui_context *ui,
     const fractus_platform_event *event);
 
-int fractus_ui_wait_press(
-    const fractus_ui_context *ui,
-    fractus_ui_pointer_event *press_event,
-    int *cancelled);
-int fractus_ui_wait_release(
-    const fractus_ui_context *ui,
-    fractus_ui_pointer_event *release_event);
 int fractus_ui_menu(
     fractus_ui_context *ui,
     const fractus_ui_menu_option *options,
     size_t option_count,
     int *selected_index,
     int *cancelled);
-int fractus_ui_menu_is_active(
-    const fractus_ui_context *ui,
-    size_t option_index);
 int fractus_ui_point_in_rect(fractus_point_i32 point, fractus_rect_i32 rect);
 int fractus_ui_active_menu_index(
     const fractus_ui_context *ui,
@@ -209,16 +199,5 @@ fractus_status fractus_ui_draw_numeric_field(
     fractus_framebuffer *framebuffer,
     const fractus_font_library *fonts,
     const fractus_ui_numeric_field *field);
-fractus_status fractus_ui_draw_numeric_row(
-    fractus_framebuffer *framebuffer,
-    const fractus_font_library *fonts,
-    int32_t label_x,
-    int32_t label_y,
-    const char *label,
-    int32_t value_x1,
-    int32_t value_y1,
-    int32_t value_x2,
-    int32_t value_y2,
-    const char *value);
 
 #endif

@@ -156,45 +156,6 @@ fractus_status fractus_ui_handle_platform_event(
     return FRACTUS_STATUS_OK;
 }
 
-int fractus_ui_wait_press(
-    const fractus_ui_context *ui,
-    fractus_ui_pointer_event *press_event,
-    int *cancelled)
-{
-    if (ui == NULL || !ui->initialized) {
-        return 0;
-    }
-
-    if (cancelled != NULL) {
-        *cancelled = ui->quit_requested || (ui->key_press_pending && ui->key_pressed == 27u);
-    }
-
-    if (!ui->press_pending) {
-        return 0;
-    }
-
-    if (press_event != NULL) {
-        *press_event = ui->press_event;
-    }
-
-    return 1;
-}
-
-int fractus_ui_wait_release(
-    const fractus_ui_context *ui,
-    fractus_ui_pointer_event *release_event)
-{
-    if (ui == NULL || !ui->initialized || !ui->release_pending) {
-        return 0;
-    }
-
-    if (release_event != NULL) {
-        *release_event = ui->release_event;
-    }
-
-    return 1;
-}
-
 int fractus_ui_menu(
     fractus_ui_context *ui,
     const fractus_ui_menu_option *options,
@@ -265,21 +226,6 @@ int fractus_ui_menu(
     }
 
     return 0;
-}
-
-int fractus_ui_menu_is_active(
-    const fractus_ui_context *ui,
-    size_t option_index)
-{
-    if (ui == NULL || !ui->initialized || !ui->active_menu_valid) {
-        return 0;
-    }
-
-    if (!ui->buttons_down.left && !(ui->release_pending && ui->release_event.buttons.left)) {
-        return 0;
-    }
-
-    return ui->active_menu_index == (int)option_index;
 }
 
 int fractus_ui_active_menu_index(
@@ -1068,27 +1014,4 @@ fractus_status fractus_ui_draw_numeric_field(
         text_x + prefix_width,
         field->bounds.y + field->bounds.height - 5,
         0u);
-}
-
-fractus_status fractus_ui_draw_numeric_row(
-    fractus_framebuffer *framebuffer,
-    const fractus_font_library *fonts,
-    int32_t label_x,
-    int32_t label_y,
-    const char *label,
-    int32_t value_x1,
-    int32_t value_y1,
-    int32_t value_x2,
-    int32_t value_y2,
-    const char *value)
-{
-    if (framebuffer == NULL || fonts == NULL || label == NULL || value == NULL) {
-        return FRACTUS_STATUS_INVALID_ARGUMENT;
-    }
-
-    if (fractus_ui_draw_text_left(framebuffer, fonts, FRACTUS_FONT_SMALL, label_x, label_y, 0u, label) != FRACTUS_STATUS_OK) {
-        return FRACTUS_STATUS_ERROR;
-    }
-
-    return fractus_ui_draw_value_box(framebuffer, fonts, value_x1, value_y1, value_x2, value_y2, value);
 }

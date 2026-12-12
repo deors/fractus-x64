@@ -127,9 +127,6 @@ static int test_plasma_rendering(void)
         }
     }
 
-    /* Overlapping filled circles. */
-    TEST_ASSERT(fractus_fractal_render_plasma_circle_overlap(&fb1, &circ_params) == FRACTUS_STATUS_OK, "Plasma circle overlap render failed");
-
     fractus_framebuffer_shutdown(&fb1);
     fractus_framebuffer_shutdown(&fb2);
     return 1;

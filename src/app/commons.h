@@ -180,10 +180,6 @@ fractus_status fractus_app_apply_palette(
     fractus_framebuffer *framebuffer,
     const fractus_palette *palette);
 
-fractus_status fractus_app_sync_framebuffer_palette(
-    fractus_framebuffer *target,
-    const fractus_framebuffer *source);
-
 fractus_status fractus_app_resolve_drawing_video_mode(
     const fractus_config *config,
     fractus_size_u32 *size,

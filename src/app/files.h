@@ -79,10 +79,6 @@ fractus_status fractus_app_change_graphic_palette_into_state(
     fractus_config *config,
     const char *cfg_path);
 
-fractus_status fractus_app_save_current_graphic_file(
-    const fractus_platform_context *platform,
-    const fractus_framebuffer *framebuffer);
-
 fractus_status fractus_app_save_current_graphic_file_ex(
     const fractus_platform_context *platform,
     const fractus_framebuffer *framebuffer,
@@ -90,13 +86,6 @@ fractus_status fractus_app_save_current_graphic_file_ex(
     char *out_saved_name,
     size_t out_saved_name_size,
     uint8_t graphic_output_format);
-
-fractus_status fractus_app_save_next_graphic_if_requested(
-    const fractus_platform_context *platform,
-    const fractus_framebuffer *framebuffer,
-    int *save_next_graphic,
-    char *error_message,
-    size_t error_message_size);
 
 fractus_status fractus_app_save_next_graphic_if_requested_ex(
     const fractus_platform_context *platform,
