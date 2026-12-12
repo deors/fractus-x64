@@ -1,6 +1,7 @@
 #ifndef FRACTUS_X64_CORE_PLASMA_H
 #define FRACTUS_X64_CORE_PLASMA_H
 
+#include "core/progress.h"
 #include "platform/framebuffer.h"
 #include "platform/types.h"
 
@@ -30,5 +31,10 @@ fractus_status fractus_fractal_render_plasma_fractint(
 fractus_status fractus_fractal_render_plasma_circular(
     fractus_framebuffer *framebuffer,
     const fractus_plasma_circular_params *params);
+
+fractus_status fractus_fractal_render_plasma_circular_with_progress(
+    fractus_framebuffer *framebuffer,
+    const fractus_plasma_circular_params *params,
+    const fractus_render_progress *progress);
 
 #endif

@@ -669,6 +669,49 @@ static int test_render_progress_stop(void)
     return 1;
 }
 
+static int test_plasma_circular_progress(void)
+{
+    fractus_framebuffer plain;
+    fractus_framebuffer reported;
+    fractus_size_u32 size = {48u, 96u};
+    fractus_plasma_circular_params params;
+    fractus_render_progress progress;
+    uint32_t rows_done = 0u;
+    uint32_t pixel;
+    uint32_t pixel_count;
+
+    params = (fractus_plasma_circular_params){
+        7331u, 12, 40, FRACTUS_PALETTE_OFFSET, FRACTUS_PALETTE_SPAN
+    };
+    TEST_ASSERT(fractus_framebuffer_init(&plain, size) == FRACTUS_STATUS_OK, "Plain framebuffer init failed");
+    TEST_ASSERT(fractus_framebuffer_init(&reported, size) == FRACTUS_STATUS_OK, "Reported framebuffer init failed");
+    TEST_ASSERT(fractus_fractal_render_plasma_circular(&plain, &params) == FRACTUS_STATUS_OK, "Plain circular render failed");
+    progress.report = test_progress_continue;
+    progress.user = NULL;
+    TEST_ASSERT(
+        fractus_fractal_render_plasma_circular_with_progress(&reported, &params, &progress) == FRACTUS_STATUS_OK,
+        "Circular progress that continues should finish");
+    pixel_count = size.height * reported.pitch_pixels;
+    for (pixel = 0u; pixel < pixel_count; ++pixel) {
+        TEST_ASSERT_EQUAL_INT(plain.index_pixels[pixel], reported.index_pixels[pixel], "Progress bands changed a circular pixel");
+    }
+
+    memset(reported.index_pixels, 9, (size_t)pixel_count);
+    progress.report = test_progress_stop_after_first_band;
+    progress.user = &rows_done;
+    TEST_ASSERT(
+        fractus_fractal_render_plasma_circular_with_progress(&reported, &params, &progress) == FRACTUS_STATUS_CANCELLED,
+        "Circular progress that stops should cancel");
+    TEST_ASSERT(rows_done > 0u && rows_done <= size.height, "Circular stop should report the finished band");
+    for (pixel = 0u; pixel < pixel_count; ++pixel) {
+        TEST_ASSERT_EQUAL_INT(9, reported.index_pixels[pixel], "Cancelled circular render should leave pixels untouched");
+    }
+
+    fractus_framebuffer_shutdown(&plain);
+    fractus_framebuffer_shutdown(&reported);
+    return 1;
+}
+
 static int test_hp_format(void)
 {
     char text[64];
@@ -705,6 +748,7 @@ int main(void)
     TEST_RUN(test_extended_precision);
     TEST_RUN(test_hp_format);
     TEST_RUN(test_render_progress_stop);
+    TEST_RUN(test_plasma_circular_progress);
     TEST_RUN(test_precision_paths_match);
     TEST_RUN(test_mandelbrot_rendering);
     TEST_RUN(test_julia_rendering);

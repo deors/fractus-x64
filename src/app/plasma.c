@@ -813,18 +813,22 @@ fractus_status fractus_app_render_plasma_circular(
     size_t error_message_size,
     char *saved_filename,
     size_t saved_filename_size,
+    const fractus_render_progress *progress,
     uint8_t graphic_output_format)
 {
     fractus_graphic_metadata metadata;
+    fractus_status status;
 
     if (platform == NULL || framebuffer == NULL || fonts == NULL || params == NULL) {
         return FRACTUS_STATUS_INVALID_ARGUMENT;
     }
 
     metadata = fractus_graphic_metadata_from_plasma_circular(params, framebuffer->size.width, framebuffer->size.height);
-
-    if (fractus_fractal_render_plasma_circular(framebuffer, params) != FRACTUS_STATUS_OK ||
-        fractus_app_save_next_graphic_if_requested_ex(
+    status = fractus_fractal_render_plasma_circular_with_progress(framebuffer, params, progress);
+    if (status != FRACTUS_STATUS_OK) {
+        return status;
+    }
+    if (fractus_app_save_next_graphic_if_requested_ex(
             platform,
             framebuffer,
             &metadata,

@@ -367,9 +367,26 @@ fractus_status fractus_fractal_render_plasma_fractint(
         0);
 }
 
-fractus_status fractus_fractal_render_plasma_circular(
+static void fractus_plasma_circular_release(
+    double *center_x,
+    double *center_y,
+    double *inv_wavelength,
+    double *phase,
+    double *weight,
+    double *sum_buffer)
+{
+    free(center_x);
+    free(center_y);
+    free(inv_wavelength);
+    free(phase);
+    free(weight);
+    free(sum_buffer);
+}
+
+fractus_status fractus_fractal_render_plasma_circular_with_progress(
     fractus_framebuffer *framebuffer,
-    const fractus_plasma_circular_params *params)
+    const fractus_plasma_circular_params *params,
+    const fractus_render_progress *progress)
 {
     int32_t x;
     int32_t y;
@@ -385,11 +402,20 @@ fractus_status fractus_fractal_render_plasma_circular(
     double s_max = -1e30;
     double range;
     size_t total_pixels;
+    uint32_t row_count;
+    uint32_t row_band;
+    int row_chunk;
+    uint32_t row_begin = 0u;
 
     if (framebuffer == NULL || params == NULL || !framebuffer->initialized ||
         params->palette_span == 0u || params->circle_count <= 0 || params->max_radius <= 0) {
         return FRACTUS_STATUS_INVALID_ARGUMENT;
     }
+
+    row_count = framebuffer->size.height;
+    row_band = fractus_render_band_rows(progress, row_count);
+    row_chunk = (progress == NULL || progress->report == NULL) ? 8 : 1;
+    (void)row_chunk;
 
     total_pixels = (size_t)framebuffer->size.width * (size_t)framebuffer->size.height;
     center_x = (double *)malloc((size_t)params->circle_count * sizeof(*center_x));
@@ -400,12 +426,7 @@ fractus_status fractus_fractal_render_plasma_circular(
     sum_buffer = (double *)malloc(total_pixels * sizeof(*sum_buffer));
 
     if (center_x == NULL || center_y == NULL || inv_wavelength == NULL || phase == NULL || weight == NULL || sum_buffer == NULL) {
-        free(center_x);
-        free(center_y);
-        free(inv_wavelength);
-        free(phase);
-        free(weight);
-        free(sum_buffer);
+        fractus_plasma_circular_release(center_x, center_y, inv_wavelength, phase, weight, sum_buffer);
         return FRACTUS_STATUS_ERROR;
     }
 
@@ -433,26 +454,49 @@ fractus_status fractus_fractal_render_plasma_circular(
         weight[n] = 0.5 + (((double)rand() / (double)RAND_MAX) * 0.5);
     }
 
-    #pragma omp parallel for schedule(dynamic, 8) private(x, n) reduction(min:s_min) reduction(max:s_max)
-    for (y = 0; y < (int32_t)framebuffer->size.height; ++y) {
-        for (x = 0; x < (int32_t)framebuffer->size.width; ++x) {
-            double sum = 0.0;
-            size_t idx = (size_t)y * (size_t)framebuffer->size.width + (size_t)x;
+    while (row_begin < row_count) {
+        uint32_t row_end = row_begin + row_band;
+        double band_min = 1e30;
+        double band_max = -1e30;
 
-            for (n = 0; n < params->circle_count; ++n) {
-                double dx = (double)x - center_x[n];
-                double dy = (double)y - center_y[n];
-                double dist = sqrt((dx * dx) + (dy * dy));
-                sum += weight[n] * sin((dist * inv_wavelength[n]) + phase[n]);
-            }
+        if (row_end > row_count) {
+            row_end = row_count;
+        }
 
-            sum_buffer[idx] = sum;
-            if (sum < s_min) {
-                s_min = sum;
+        #pragma omp parallel for schedule(dynamic, row_chunk) private(x, n) reduction(min:band_min) reduction(max:band_max)
+        for (y = (int32_t)row_begin; y < (int32_t)row_end; ++y) {
+            for (x = 0; x < (int32_t)framebuffer->size.width; ++x) {
+                double sum = 0.0;
+                size_t idx = (size_t)y * (size_t)framebuffer->size.width + (size_t)x;
+
+                for (n = 0; n < params->circle_count; ++n) {
+                    double dx = (double)x - center_x[n];
+                    double dy = (double)y - center_y[n];
+                    double dist = sqrt((dx * dx) + (dy * dy));
+                    sum += weight[n] * sin((dist * inv_wavelength[n]) + phase[n]);
+                }
+
+                sum_buffer[idx] = sum;
+                if (sum < band_min) {
+                    band_min = sum;
+                }
+                if (sum > band_max) {
+                    band_max = sum;
+                }
             }
-            if (sum > s_max) {
-                s_max = sum;
-            }
+        }
+
+        if (band_min < s_min) {
+            s_min = band_min;
+        }
+        if (band_max > s_max) {
+            s_max = band_max;
+        }
+
+        row_begin = row_end;
+        if (fractus_render_progress_report(progress, row_begin, row_count) != 0) {
+            fractus_plasma_circular_release(center_x, center_y, inv_wavelength, phase, weight, sum_buffer);
+            return FRACTUS_STATUS_CANCELLED;
         }
     }
 
@@ -479,13 +523,15 @@ fractus_status fractus_fractal_render_plasma_circular(
         }
     }
 
-    free(center_x);
-    free(center_y);
-    free(inv_wavelength);
-    free(phase);
-    free(weight);
-    free(sum_buffer);
+    fractus_plasma_circular_release(center_x, center_y, inv_wavelength, phase, weight, sum_buffer);
 
     framebuffer->pixels_dirty = 1;
     return FRACTUS_STATUS_OK;
+}
+
+fractus_status fractus_fractal_render_plasma_circular(
+    fractus_framebuffer *framebuffer,
+    const fractus_plasma_circular_params *params)
+{
+    return fractus_fractal_render_plasma_circular_with_progress(framebuffer, params, NULL);
 }

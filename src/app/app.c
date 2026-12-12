@@ -3557,23 +3557,62 @@ int fractus_app_run(void)
                     }
                     if (running) {
                         if (plasma_circular_needs_render) {
+                            fractus_app_render_feedback render_feedback;
+                            fractus_render_progress render_progress;
+
                             render_started_ms = fractus_platform_get_ticks_ms(&platform);
-                            if (fractus_app_render_plasma_circular(
-                                    &platform,
-                                    &core.drawing_framebuffer,
-                                    &fonts,
-                                    &plasma_circular_params,
+                            fractus_app_begin_render_feedback(
+                                &render_feedback,
+                                &render_progress,
+                                &platform,
+                                &config,
+                                &core.drawing_framebuffer,
+                                &zone_overlay_framebuffer,
+                                &fonts,
+                                render_started_ms);
+                            if (!fractus_app_finish_render(
+                                    fractus_app_render_plasma_circular(
+                                        &platform,
+                                        &core.drawing_framebuffer,
+                                        &fonts,
+                                        &plasma_circular_params,
+                                        &render_save_next_graphic,
+                                        runtime_error_message,
+                                        sizeof(runtime_error_message),
+                                        last_saved_filename,
+                                        sizeof(last_saved_filename),
+                                        &render_progress,
+                                        config.graphic_output_format),
+                                    &render_feedback,
+                                    FRACTUS_APP_VIEW_PLASMA_CIRCULAR_CONFIG,
+                                    &plasma_circular_needs_render,
+                                    &view,
+                                    &save_next_graphic,
                                     &render_save_next_graphic,
-                                    runtime_error_message,
-                                    sizeof(runtime_error_message),
-                                    last_saved_filename,
-                                    sizeof(last_saved_filename),
-                                    config.graphic_output_format) != FRACTUS_STATUS_OK) {
-                                fractus_app_log("runtime: circular plasma render failed");
+                                    &save_requested_this_frame,
+                                    &present_is_drawing,
+                                    &present_framebuffer,
+                                    &core.ui_framebuffer,
+                                    &render_aborted,
+                                    &swallow_escape,
+                                    &platform,
+                                    render_started_ms,
+                                    &last_render_ms,
+                                    &has_render_time,
+                                    "runtime: circular plasma render failed")) {
                                 running = 0;
-                            } else {
-                                plasma_circular_needs_render = 0;
-                                fractus_app_note_render_time(&platform, render_started_ms, &last_render_ms, &has_render_time);
+                            }
+                            if (render_aborted) {
+                                plasma_circular_pending = plasma_circular_params;
+                                fractus_app_init_plasma_fields(
+                                    &plasma_fields,
+                                    plasma_rectangular_params.seed,
+                                    plasma_rectangular_params.dispersion,
+                                    plasma_fractint_params.seed,
+                                    plasma_fractint_params.dispersion,
+                                    plasma_circular_pending.seed,
+                                    plasma_circular_pending.circle_count,
+                                    plasma_circular_pending.max_radius);
                             }
                         } else if (render_save_next_graphic) {
                             fractus_graphic_metadata metadata = fractus_graphic_metadata_from_plasma_circular(
@@ -3595,7 +3634,7 @@ int fractus_app_run(void)
                             }
                         }
                     }
-                    if (running && (drawing_footer_visible || graphic_metadata_panel_visible)) {
+                    if (running && !render_aborted && (drawing_footer_visible || graphic_metadata_panel_visible)) {
                         if (fractus_app_copy_framebuffer_for_overlay(&zone_overlay_framebuffer, &core.drawing_framebuffer) != FRACTUS_STATUS_OK) {
                             fractus_app_log("runtime: plasma circular overlay copy failed");
                             running = 0;
