@@ -162,9 +162,9 @@ static fractus_status fractus_write_u32_le(FILE *file, uint32_t value)
 
 /* Header word [3] of a .drsg. Ids 0..11 are fixed so older files still load.
    New sizes are appended. This numbering is not drawing_video_mode. */
-#define FRACTUS_LEGACY_GRAPHIC_VIDEO_MODE_LAST 14u
+#define FRACTUS_DRSG_VIDEO_MODE_LAST 14u
 
-static fractus_status fractus_legacy_video_mode_info(
+static fractus_status fractus_drsg_video_mode_info(
     uint16_t video_mode,
     fractus_size_u32 *size,
     uint16_t *chunk_count)
@@ -263,7 +263,7 @@ static fractus_status fractus_legacy_video_mode_info(
     return FRACTUS_STATUS_OK;
 }
 
-static const fractus_color_rgba8 fractus_default_fractal_palette[FRACTUS_LEGACY_PALETTE_DATA_COUNT] = {
+static const fractus_color_rgba8 fractus_default_fractal_palette[FRACTUS_PALETTE_SPAN] = {
     {121,  61, 121, 255u}, {117,  61, 121, 255u}, {117,  65, 130, 255u}, {117,  69, 134, 255u},
     {113,  69, 138, 255u}, {113,  73, 142, 255u}, {113,  77, 142, 255u}, {109,  77, 146, 255u},
     {109,  81, 150, 255u}, {109,  85, 154, 255u}, {105,  85, 158, 255u}, {105,  85, 158, 255u},
@@ -331,12 +331,303 @@ static const fractus_color_rgba8 fractus_default_fractal_palette[FRACTUS_LEGACY_
 };
 
 
-const fractus_color_rgba8 *fractus_legacy_default_palette(void)
+const fractus_color_rgba8 *fractus_default_palette(void)
 {
     return fractus_default_fractal_palette;
 }
 
-fractus_status fractus_legacy_config_init_default(fractus_legacy_config *config)
+#define FRACTUS_CONFIG_MAX_RECORD_BYTES 65536u
+
+static fractus_status fractus_config_fail(FILE *file)
+{
+    if (file != NULL) {
+        fclose(file);
+    }
+    return FRACTUS_STATUS_ERROR;
+}
+
+static fractus_status fractus_config_skip(FILE *file, uint32_t size)
+{
+    uint8_t buffer[256];
+
+    while (size > 0u) {
+        size_t chunk = (size > (uint32_t)sizeof(buffer)) ? sizeof(buffer) : (size_t)size;
+
+        if (fread(buffer, 1u, chunk, file) != chunk) {
+            return FRACTUS_STATUS_ERROR;
+        }
+        size -= (uint32_t)chunk;
+    }
+
+    return FRACTUS_STATUS_OK;
+}
+
+static int16_t fractus_config_positive_i16(int16_t value, int16_t fallback)
+{
+    return (value > 0) ? value : fallback;
+}
+
+static int16_t fractus_config_range_i16(int16_t value, int16_t minimum, int16_t maximum, int16_t fallback)
+{
+    if (value < minimum || value > maximum) {
+        return fallback;
+    }
+    return value;
+}
+
+static uint32_t fractus_config_seed(uint32_t value, uint32_t fallback)
+{
+    return (value > 0u) ? value : fallback;
+}
+
+static fractus_status fractus_config_read_palette(FILE *file, fractus_color_rgba8 *palette)
+{
+    uint32_t i;
+
+    for (i = 0u; i < FRACTUS_PALETTE_SPAN; ++i) {
+        uint8_t r;
+        uint8_t g;
+        uint8_t b;
+
+        if (fractus_read_u8(file, &r) != FRACTUS_STATUS_OK ||
+            fractus_read_u8(file, &g) != FRACTUS_STATUS_OK ||
+            fractus_read_u8(file, &b) != FRACTUS_STATUS_OK) {
+            return FRACTUS_STATUS_ERROR;
+        }
+
+        palette[i].r = r;
+        palette[i].g = g;
+        palette[i].b = b;
+        palette[i].a = 255u;
+    }
+
+    return FRACTUS_STATUS_OK;
+}
+
+static fractus_status fractus_config_write_palette(FILE *file, const fractus_color_rgba8 *palette)
+{
+    uint32_t i;
+
+    for (i = 0u; i < FRACTUS_PALETTE_SPAN; ++i) {
+        if (fractus_write_u8(file, palette[i].r) != FRACTUS_STATUS_OK ||
+            fractus_write_u8(file, palette[i].g) != FRACTUS_STATUS_OK ||
+            fractus_write_u8(file, palette[i].b) != FRACTUS_STATUS_OK) {
+            return FRACTUS_STATUS_ERROR;
+        }
+    }
+
+    return FRACTUS_STATUS_OK;
+}
+
+static fractus_status fractus_config_write_u8_record(FILE *file, uint16_t id, uint8_t value)
+{
+    if (fractus_write_u16_le(file, id) != FRACTUS_STATUS_OK ||
+        fractus_write_u32_le(file, 1u) != FRACTUS_STATUS_OK ||
+        fractus_write_u8(file, value) != FRACTUS_STATUS_OK) {
+        return FRACTUS_STATUS_ERROR;
+    }
+    return FRACTUS_STATUS_OK;
+}
+
+static fractus_status fractus_config_write_i16_record(FILE *file, uint16_t id, int16_t value)
+{
+    if (fractus_write_u16_le(file, id) != FRACTUS_STATUS_OK ||
+        fractus_write_u32_le(file, 2u) != FRACTUS_STATUS_OK ||
+        fractus_write_i16_le(file, value) != FRACTUS_STATUS_OK) {
+        return FRACTUS_STATUS_ERROR;
+    }
+    return FRACTUS_STATUS_OK;
+}
+
+static fractus_status fractus_config_write_u32_record(FILE *file, uint16_t id, uint32_t value)
+{
+    if (fractus_write_u16_le(file, id) != FRACTUS_STATUS_OK ||
+        fractus_write_u32_le(file, 4u) != FRACTUS_STATUS_OK ||
+        fractus_write_u32_le(file, value) != FRACTUS_STATUS_OK) {
+        return FRACTUS_STATUS_ERROR;
+    }
+    return FRACTUS_STATUS_OK;
+}
+
+static fractus_status fractus_config_write_palette_record(FILE *file, uint16_t id, const fractus_color_rgba8 *palette)
+{
+    if (fractus_write_u16_le(file, id) != FRACTUS_STATUS_OK ||
+        fractus_write_u32_le(file, FRACTUS_CONFIG_PALETTE_BYTES) != FRACTUS_STATUS_OK ||
+        fractus_config_write_palette(file, palette) != FRACTUS_STATUS_OK) {
+        return FRACTUS_STATUS_ERROR;
+    }
+    return FRACTUS_STATUS_OK;
+}
+
+static fractus_status fractus_config_apply_record(
+    FILE *file,
+    fractus_config *config,
+    uint16_t id,
+    uint32_t size)
+{
+    if (size > FRACTUS_CONFIG_MAX_RECORD_BYTES) {
+        return FRACTUS_STATUS_ERROR;
+    }
+
+    switch (id) {
+    case FRACTUS_CONFIG_RECORD_DRAWING_VIDEO_MODE:
+        if (size == 1u) {
+            uint8_t value;
+            if (fractus_read_u8(file, &value) != FRACTUS_STATUS_OK) {
+                return FRACTUS_STATUS_ERROR;
+            }
+            config->drawing_video_mode = fractus_valid_drawing_video_mode(value);
+            return FRACTUS_STATUS_OK;
+        }
+        break;
+    case FRACTUS_CONFIG_RECORD_GRAPHIC_OUTPUT_FORMAT:
+        if (size == 1u) {
+            uint8_t value;
+            if (fractus_read_u8(file, &value) != FRACTUS_STATUS_OK) {
+                return FRACTUS_STATUS_ERROR;
+            }
+            config->graphic_output_format = fractus_graphic_output_format_normalize(value);
+            return FRACTUS_STATUS_OK;
+        }
+        break;
+    case FRACTUS_CONFIG_RECORD_ITERATIONS:
+        if (size == 2u) {
+            int16_t value;
+            if (fractus_read_i16_le(file, &value) != FRACTUS_STATUS_OK) {
+                return FRACTUS_STATUS_ERROR;
+            }
+            config->iterations = fractus_config_positive_i16(value, 250);
+            return FRACTUS_STATUS_OK;
+        }
+        break;
+    case FRACTUS_CONFIG_RECORD_ESCAPE_RADIUS_SQUARED:
+        if (size == 2u) {
+            int16_t value;
+            if (fractus_read_i16_le(file, &value) != FRACTUS_STATUS_OK) {
+                return FRACTUS_STATUS_ERROR;
+            }
+            config->escape_radius_squared = fractus_config_positive_i16(value, 4);
+            return FRACTUS_STATUS_OK;
+        }
+        break;
+    case FRACTUS_CONFIG_RECORD_BIOMORPH_ITERATIONS:
+        if (size == 2u) {
+            int16_t value;
+            if (fractus_read_i16_le(file, &value) != FRACTUS_STATUS_OK) {
+                return FRACTUS_STATUS_ERROR;
+            }
+            config->biomorph_iterations = fractus_config_positive_i16(value, 250);
+            return FRACTUS_STATUS_OK;
+        }
+        break;
+    case FRACTUS_CONFIG_RECORD_BIOMORPH_ESCAPE_RADIUS_SQUARED:
+        if (size == 2u) {
+            int16_t value;
+            if (fractus_read_i16_le(file, &value) != FRACTUS_STATUS_OK) {
+                return FRACTUS_STATUS_ERROR;
+            }
+            config->biomorph_escape_radius_squared = fractus_config_positive_i16(value, 100);
+            return FRACTUS_STATUS_OK;
+        }
+        break;
+    case FRACTUS_CONFIG_RECORD_BIOMORPH_CUTOFF:
+        if (size == 2u) {
+            int16_t value;
+            if (fractus_read_i16_le(file, &value) != FRACTUS_STATUS_OK) {
+                return FRACTUS_STATUS_ERROR;
+            }
+            config->biomorph_cutoff = fractus_config_positive_i16(value, 10);
+            return FRACTUS_STATUS_OK;
+        }
+        break;
+    case FRACTUS_CONFIG_RECORD_PLASMA_RECTANGULAR_SEED:
+        if (size == 4u) {
+            uint32_t value;
+            if (fractus_read_u32_le(file, &value) != FRACTUS_STATUS_OK) {
+                return FRACTUS_STATUS_ERROR;
+            }
+            config->plasma_rectangular_seed = fractus_config_seed(value, 1337u);
+            return FRACTUS_STATUS_OK;
+        }
+        break;
+    case FRACTUS_CONFIG_RECORD_PLASMA_RECTANGULAR_DISPERSION:
+        if (size == 2u) {
+            int16_t value;
+            if (fractus_read_i16_le(file, &value) != FRACTUS_STATUS_OK) {
+                return FRACTUS_STATUS_ERROR;
+            }
+            config->plasma_rectangular_dispersion = fractus_config_range_i16(value, 1, 500, 5);
+            return FRACTUS_STATUS_OK;
+        }
+        break;
+    case FRACTUS_CONFIG_RECORD_PLASMA_FRACTINT_SEED:
+        if (size == 4u) {
+            uint32_t value;
+            if (fractus_read_u32_le(file, &value) != FRACTUS_STATUS_OK) {
+                return FRACTUS_STATUS_ERROR;
+            }
+            config->plasma_fractint_seed = fractus_config_seed(value, 2718u);
+            return FRACTUS_STATUS_OK;
+        }
+        break;
+    case FRACTUS_CONFIG_RECORD_PLASMA_FRACTINT_GRAIN:
+        if (size == 2u) {
+            int16_t value;
+            if (fractus_read_i16_le(file, &value) != FRACTUS_STATUS_OK) {
+                return FRACTUS_STATUS_ERROR;
+            }
+            config->plasma_fractint_grain = fractus_config_range_i16(value, 1, 50, 2);
+            return FRACTUS_STATUS_OK;
+        }
+        break;
+    case FRACTUS_CONFIG_RECORD_PLASMA_CIRCULAR_SEED:
+        if (size == 4u) {
+            uint32_t value;
+            if (fractus_read_u32_le(file, &value) != FRACTUS_STATUS_OK) {
+                return FRACTUS_STATUS_ERROR;
+            }
+            config->plasma_circular_seed = fractus_config_seed(value, 7331u);
+            return FRACTUS_STATUS_OK;
+        }
+        break;
+    case FRACTUS_CONFIG_RECORD_PLASMA_CIRCULAR_COUNT:
+        if (size == 2u) {
+            int16_t value;
+            if (fractus_read_i16_le(file, &value) != FRACTUS_STATUS_OK) {
+                return FRACTUS_STATUS_ERROR;
+            }
+            config->plasma_circular_count = fractus_config_range_i16(value, 5, 5000, 320);
+            return FRACTUS_STATUS_OK;
+        }
+        break;
+    case FRACTUS_CONFIG_RECORD_PLASMA_CIRCULAR_RADIUS:
+        if (size == 2u) {
+            int16_t value;
+            if (fractus_read_i16_le(file, &value) != FRACTUS_STATUS_OK) {
+                return FRACTUS_STATUS_ERROR;
+            }
+            config->plasma_circular_radius = fractus_config_range_i16(value, 1, 500, 90);
+            return FRACTUS_STATUS_OK;
+        }
+        break;
+    case FRACTUS_CONFIG_RECORD_PALETTE:
+        if (size == FRACTUS_CONFIG_PALETTE_BYTES) {
+            return fractus_config_read_palette(file, config->palette);
+        }
+        break;
+    case FRACTUS_CONFIG_RECORD_DEFAULT_PALETTE:
+        if (size == FRACTUS_CONFIG_PALETTE_BYTES) {
+            return fractus_config_read_palette(file, config->default_palette);
+        }
+        break;
+    default:
+        break;
+    }
+
+    return fractus_config_skip(file, size);
+}
+
+fractus_status fractus_config_init_default(fractus_config *config)
 {
     uint32_t i;
 
@@ -345,20 +636,22 @@ fractus_status fractus_legacy_config_init_default(fractus_legacy_config *config)
     }
 
     memset(config, 0, sizeof(*config));
-    for (i = 0u; i < FRACTUS_LEGACY_DETVIDEO_COUNT; ++i) {
-        config->detvideo[i] = 1u;
-    }
     config->drawing_video_mode = (uint8_t)FRACTUS_DRAWING_VIDEO_MODE_WINDOW_640X480;
+    config->graphic_output_format = (uint8_t)FRACTUS_GRAPHIC_OUTPUT_DRSG;
     config->iterations = 250;
     config->escape_radius_squared = 4;
     config->biomorph_iterations = 250;
     config->biomorph_escape_radius_squared = 100;
     config->biomorph_cutoff = 10;
     config->plasma_rectangular_seed = 1337u;
+    config->plasma_rectangular_dispersion = 5;
+    config->plasma_fractint_seed = 2718u;
+    config->plasma_fractint_grain = 2;
     config->plasma_circular_seed = 7331u;
-    config->graphic_output_format = (uint8_t)FRACTUS_GRAPHIC_OUTPUT_DRSG;
+    config->plasma_circular_count = 320;
+    config->plasma_circular_radius = 90;
 
-    for (i = 0u; i < FRACTUS_LEGACY_PALETTE_DATA_COUNT; ++i) {
+    for (i = 0u; i < FRACTUS_PALETTE_SPAN; ++i) {
         config->palette[i] = fractus_default_fractal_palette[i];
         config->default_palette[i] = fractus_default_fractal_palette[i];
     }
@@ -366,24 +659,21 @@ fractus_status fractus_legacy_config_init_default(fractus_legacy_config *config)
     return FRACTUS_STATUS_OK;
 }
 
-fractus_status fractus_legacy_config_load(
+fractus_status fractus_config_load(
     const char *path,
-    fractus_legacy_config *config)
+    fractus_config *config)
 {
     FILE *file;
-    uint8_t drawing_video_mode;
-    int16_t biomorph_cutoff;
-    int16_t biomorph_iterations_val;
-    uint32_t rect_seed;
-    uint32_t circ_seed;
-    uint8_t output_format;
-    uint32_t i;
+    fractus_config loaded;
+    uint8_t magic[4];
+    uint16_t version;
+    uint16_t header_size;
 
     if (path == NULL || config == NULL) {
         return FRACTUS_STATUS_INVALID_ARGUMENT;
     }
 
-    if (fractus_legacy_config_init_default(config) != FRACTUS_STATUS_OK) {
+    if (fractus_config_init_default(&loaded) != FRACTUS_STATUS_OK) {
         return FRACTUS_STATUS_ERROR;
     }
 
@@ -392,82 +682,53 @@ fractus_status fractus_legacy_config_load(
         return FRACTUS_STATUS_ERROR;
     }
 
-    for (i = 0u; i < FRACTUS_LEGACY_DETVIDEO_COUNT; ++i) {
-        if (fractus_read_u8(file, &config->detvideo[i]) != FRACTUS_STATUS_OK) {
-            fclose(file);
-            return FRACTUS_STATUS_ERROR;
-        }
+    if (fread(magic, 1u, sizeof(magic), file) != sizeof(magic) ||
+        magic[0] != FRACTUS_CONFIG_MAGIC_0 ||
+        magic[1] != FRACTUS_CONFIG_MAGIC_1 ||
+        magic[2] != FRACTUS_CONFIG_MAGIC_2 ||
+        magic[3] != FRACTUS_CONFIG_MAGIC_3) {
+        return fractus_config_fail(file);
     }
 
-    if (fractus_read_i16_le(file, &config->iterations) != FRACTUS_STATUS_OK ||
-        fractus_read_i16_le(file, &config->escape_radius_squared) != FRACTUS_STATUS_OK ||
-        fractus_read_i16_le(file, &config->biomorph_escape_radius_squared) != FRACTUS_STATUS_OK) {
-            fclose(file);
-            return FRACTUS_STATUS_ERROR;
+    if (fractus_read_u16_le(file, &version) != FRACTUS_STATUS_OK ||
+        fractus_read_u16_le(file, &header_size) != FRACTUS_STATUS_OK ||
+        version != FRACTUS_CONFIG_VERSION ||
+        header_size < FRACTUS_CONFIG_HEADER_SIZE ||
+        fractus_config_skip(file, (uint32_t)header_size - FRACTUS_CONFIG_HEADER_SIZE) != FRACTUS_STATUS_OK) {
+        return fractus_config_fail(file);
     }
 
-    for (i = 0u; i < FRACTUS_LEGACY_PALETTE_DATA_COUNT; ++i) {
-        uint8_t r;
-        uint8_t g;
-        uint8_t b;
+    for (;;) {
+        uint8_t id_bytes[2];
+        uint16_t id;
+        uint32_t size;
+        size_t read_count = fread(id_bytes, 1u, sizeof(id_bytes), file);
 
-        if (fractus_read_u8(file, &r) != FRACTUS_STATUS_OK ||
-            fractus_read_u8(file, &g) != FRACTUS_STATUS_OK ||
-            fractus_read_u8(file, &b) != FRACTUS_STATUS_OK) {
-            fclose(file);
-            return FRACTUS_STATUS_ERROR;
+        if (read_count == 0u) {
+            break;
+        }
+        if (read_count != sizeof(id_bytes) ||
+            fractus_read_u32_le(file, &size) != FRACTUS_STATUS_OK) {
+            return fractus_config_fail(file);
         }
 
-        config->palette[i].r = r;
-        config->palette[i].g = g;
-        config->palette[i].b = b;
-        config->palette[i].a = 255u;
-    }
-
-    if (fractus_read_u8(file, &drawing_video_mode) == FRACTUS_STATUS_OK) {
-        config->drawing_video_mode = fractus_valid_drawing_video_mode(drawing_video_mode);
-        if (fractus_read_i16_le(file, &biomorph_cutoff) == FRACTUS_STATUS_OK) {
-            config->biomorph_cutoff = (biomorph_cutoff > 0) ? biomorph_cutoff : 1;
-            if (fractus_read_i16_le(file, &biomorph_iterations_val) == FRACTUS_STATUS_OK) {
-                config->biomorph_iterations = (biomorph_iterations_val > 0) ? biomorph_iterations_val : 250;
-            }
-            for (i = 0u; i < FRACTUS_LEGACY_PALETTE_DATA_COUNT; ++i) {
-                uint8_t r, g, b;
-                if (fractus_read_u8(file, &r) != FRACTUS_STATUS_OK ||
-                    fractus_read_u8(file, &g) != FRACTUS_STATUS_OK ||
-                    fractus_read_u8(file, &b) != FRACTUS_STATUS_OK) {
-                    break;
-                }
-                config->default_palette[i].r = r;
-                config->default_palette[i].g = g;
-                config->default_palette[i].b = b;
-                config->default_palette[i].a = 255u;
-            }
-            if (fractus_read_u32_le(file, &rect_seed) == FRACTUS_STATUS_OK) {
-                config->plasma_rectangular_seed = (rect_seed > 0u) ? rect_seed : 1337u;
-                if (fractus_read_u32_le(file, &circ_seed) == FRACTUS_STATUS_OK) {
-                    config->plasma_circular_seed = (circ_seed > 0u) ? circ_seed : 7331u;
-                    if (fractus_read_u8(file, &output_format) == FRACTUS_STATUS_OK) {
-                        config->graphic_output_format = fractus_graphic_output_format_normalize(output_format);
-                    }
-                }
-            }
+        id = (uint16_t)((uint16_t)id_bytes[0] | ((uint16_t)id_bytes[1] << 8u));
+        if (fractus_config_apply_record(file, &loaded, id, size) != FRACTUS_STATUS_OK) {
+            return fractus_config_fail(file);
         }
-    } else if (ferror(file)) {
-        fclose(file);
-        return FRACTUS_STATUS_ERROR;
     }
 
     fclose(file);
+    *config = loaded;
     return FRACTUS_STATUS_OK;
 }
 
-fractus_status fractus_legacy_config_save(
+fractus_status fractus_config_save(
     const char *path,
-    const fractus_legacy_config *config)
+    const fractus_config *config)
 {
     FILE *file;
-    uint32_t i;
+    uint8_t magic[4];
 
     if (path == NULL || config == NULL) {
         return FRACTUS_STATUS_INVALID_ARGUMENT;
@@ -478,57 +739,37 @@ fractus_status fractus_legacy_config_save(
         return FRACTUS_STATUS_ERROR;
     }
 
-    for (i = 0u; i < FRACTUS_LEGACY_DETVIDEO_COUNT; ++i) {
-        if (fractus_write_u8(file, config->detvideo[i]) != FRACTUS_STATUS_OK) {
-            fclose(file);
-            return FRACTUS_STATUS_ERROR;
-        }
-    }
-
-    if (fractus_write_i16_le(file, config->iterations) != FRACTUS_STATUS_OK ||
-        fractus_write_i16_le(file, config->escape_radius_squared) != FRACTUS_STATUS_OK ||
-        fractus_write_i16_le(file, config->biomorph_escape_radius_squared) != FRACTUS_STATUS_OK) {
-        fclose(file);
-        return FRACTUS_STATUS_ERROR;
-    }
-
-    for (i = 0u; i < FRACTUS_LEGACY_PALETTE_DATA_COUNT; ++i) {
-        if (fractus_write_u8(file, config->palette[i].r) != FRACTUS_STATUS_OK ||
-            fractus_write_u8(file, config->palette[i].g) != FRACTUS_STATUS_OK ||
-            fractus_write_u8(file, config->palette[i].b) != FRACTUS_STATUS_OK) {
-            fclose(file);
-            return FRACTUS_STATUS_ERROR;
-        }
-    }
-
-    if (fractus_write_u8(file, fractus_valid_drawing_video_mode(config->drawing_video_mode)) != FRACTUS_STATUS_OK ||
-        fractus_write_i16_le(file, (config->biomorph_cutoff > 0) ? config->biomorph_cutoff : 1) != FRACTUS_STATUS_OK ||
-        fractus_write_i16_le(file, (config->biomorph_iterations > 0) ? config->biomorph_iterations : 15) != FRACTUS_STATUS_OK) {
-        fclose(file);
-        return FRACTUS_STATUS_ERROR;
-    }
-
-    for (i = 0u; i < FRACTUS_LEGACY_PALETTE_DATA_COUNT; ++i) {
-        if (fractus_write_u8(file, config->default_palette[i].r) != FRACTUS_STATUS_OK ||
-            fractus_write_u8(file, config->default_palette[i].g) != FRACTUS_STATUS_OK ||
-            fractus_write_u8(file, config->default_palette[i].b) != FRACTUS_STATUS_OK) {
-            fclose(file);
-            return FRACTUS_STATUS_ERROR;
-        }
-    }
-
-    if (fractus_write_u32_le(file, config->plasma_rectangular_seed > 0u ? config->plasma_rectangular_seed : 1337u) != FRACTUS_STATUS_OK ||
-        fractus_write_u32_le(file, config->plasma_circular_seed > 0u ? config->plasma_circular_seed : 7331u) != FRACTUS_STATUS_OK ||
-        fractus_write_u8(file, fractus_graphic_output_format_normalize(config->graphic_output_format)) != FRACTUS_STATUS_OK) {
-        fclose(file);
-        return FRACTUS_STATUS_ERROR;
+    magic[0] = FRACTUS_CONFIG_MAGIC_0;
+    magic[1] = FRACTUS_CONFIG_MAGIC_1;
+    magic[2] = FRACTUS_CONFIG_MAGIC_2;
+    magic[3] = FRACTUS_CONFIG_MAGIC_3;
+    if (fwrite(magic, 1u, sizeof(magic), file) != sizeof(magic) ||
+        fractus_write_u16_le(file, (uint16_t)FRACTUS_CONFIG_VERSION) != FRACTUS_STATUS_OK ||
+        fractus_write_u16_le(file, (uint16_t)FRACTUS_CONFIG_HEADER_SIZE) != FRACTUS_STATUS_OK ||
+        fractus_config_write_u8_record(file, FRACTUS_CONFIG_RECORD_DRAWING_VIDEO_MODE, fractus_valid_drawing_video_mode(config->drawing_video_mode)) != FRACTUS_STATUS_OK ||
+        fractus_config_write_u8_record(file, FRACTUS_CONFIG_RECORD_GRAPHIC_OUTPUT_FORMAT, fractus_graphic_output_format_normalize(config->graphic_output_format)) != FRACTUS_STATUS_OK ||
+        fractus_config_write_i16_record(file, FRACTUS_CONFIG_RECORD_ITERATIONS, fractus_config_positive_i16(config->iterations, 250)) != FRACTUS_STATUS_OK ||
+        fractus_config_write_i16_record(file, FRACTUS_CONFIG_RECORD_ESCAPE_RADIUS_SQUARED, fractus_config_positive_i16(config->escape_radius_squared, 4)) != FRACTUS_STATUS_OK ||
+        fractus_config_write_i16_record(file, FRACTUS_CONFIG_RECORD_BIOMORPH_ITERATIONS, fractus_config_positive_i16(config->biomorph_iterations, 250)) != FRACTUS_STATUS_OK ||
+        fractus_config_write_i16_record(file, FRACTUS_CONFIG_RECORD_BIOMORPH_ESCAPE_RADIUS_SQUARED, fractus_config_positive_i16(config->biomorph_escape_radius_squared, 100)) != FRACTUS_STATUS_OK ||
+        fractus_config_write_i16_record(file, FRACTUS_CONFIG_RECORD_BIOMORPH_CUTOFF, fractus_config_positive_i16(config->biomorph_cutoff, 10)) != FRACTUS_STATUS_OK ||
+        fractus_config_write_u32_record(file, FRACTUS_CONFIG_RECORD_PLASMA_RECTANGULAR_SEED, fractus_config_seed(config->plasma_rectangular_seed, 1337u)) != FRACTUS_STATUS_OK ||
+        fractus_config_write_i16_record(file, FRACTUS_CONFIG_RECORD_PLASMA_RECTANGULAR_DISPERSION, fractus_config_range_i16(config->plasma_rectangular_dispersion, 1, 500, 5)) != FRACTUS_STATUS_OK ||
+        fractus_config_write_u32_record(file, FRACTUS_CONFIG_RECORD_PLASMA_FRACTINT_SEED, fractus_config_seed(config->plasma_fractint_seed, 2718u)) != FRACTUS_STATUS_OK ||
+        fractus_config_write_i16_record(file, FRACTUS_CONFIG_RECORD_PLASMA_FRACTINT_GRAIN, fractus_config_range_i16(config->plasma_fractint_grain, 1, 50, 2)) != FRACTUS_STATUS_OK ||
+        fractus_config_write_u32_record(file, FRACTUS_CONFIG_RECORD_PLASMA_CIRCULAR_SEED, fractus_config_seed(config->plasma_circular_seed, 7331u)) != FRACTUS_STATUS_OK ||
+        fractus_config_write_i16_record(file, FRACTUS_CONFIG_RECORD_PLASMA_CIRCULAR_COUNT, fractus_config_range_i16(config->plasma_circular_count, 5, 5000, 320)) != FRACTUS_STATUS_OK ||
+        fractus_config_write_i16_record(file, FRACTUS_CONFIG_RECORD_PLASMA_CIRCULAR_RADIUS, fractus_config_range_i16(config->plasma_circular_radius, 1, 500, 90)) != FRACTUS_STATUS_OK ||
+        fractus_config_write_palette_record(file, FRACTUS_CONFIG_RECORD_PALETTE, config->palette) != FRACTUS_STATUS_OK ||
+        fractus_config_write_palette_record(file, FRACTUS_CONFIG_RECORD_DEFAULT_PALETTE, config->default_palette) != FRACTUS_STATUS_OK) {
+        return fractus_config_fail(file);
     }
 
     fclose(file);
     return FRACTUS_STATUS_OK;
 }
 
-fractus_status fractus_legacy_palette_load(
+fractus_status fractus_drsp_load(
     const char *path,
     fractus_palette *palette)
 {
@@ -578,7 +819,7 @@ fractus_status fractus_legacy_palette_load(
     return FRACTUS_STATUS_OK;
 }
 
-fractus_status fractus_legacy_palette_save(
+fractus_status fractus_drsp_save(
     const char *path,
     const fractus_palette *palette)
 {
@@ -612,7 +853,7 @@ fractus_status fractus_legacy_palette_save(
     return FRACTUS_STATUS_OK;
 }
 
-fractus_status fractus_legacy_graphic_load(
+fractus_status fractus_drsg_load(
     const char *path,
     fractus_indexed_image *image,
     fractus_palette *palette,
@@ -620,7 +861,7 @@ fractus_status fractus_legacy_graphic_load(
 {
     FILE *file;
     uint8_t file_prefix[14];
-    uint16_t header[FRACTUS_LEGACY_GRAPHIC_HEADER_WORD_COUNT];
+    uint16_t header[FRACTUS_DRSG_HEADER_WORD_COUNT];
     fractus_size_u32 expected_size;
     fractus_indexed_image loaded_image;
     uint16_t expected_chunk_count;
@@ -644,7 +885,7 @@ fractus_status fractus_legacy_graphic_load(
         return FRACTUS_STATUS_ERROR;
     }
 
-    for (chunk = 0u; chunk < FRACTUS_LEGACY_GRAPHIC_HEADER_WORD_COUNT; ++chunk) {
+    for (chunk = 0u; chunk < FRACTUS_DRSG_HEADER_WORD_COUNT; ++chunk) {
         if (fractus_read_u16_le(file, &header[chunk]) != FRACTUS_STATUS_OK) {
             fclose(file);
             return FRACTUS_STATUS_ERROR;
@@ -656,7 +897,7 @@ fractus_status fractus_legacy_graphic_load(
         return FRACTUS_STATUS_ERROR;
     }
 
-    status = fractus_legacy_video_mode_info(header[3], &expected_size, &expected_chunk_count);
+    status = fractus_drsg_video_mode_info(header[3], &expected_size, &expected_chunk_count);
     if (status != FRACTUS_STATUS_OK) {
         fclose(file);
         return status;
@@ -720,13 +961,13 @@ fractus_status fractus_legacy_graphic_load(
     return FRACTUS_STATUS_OK;
 }
 
-fractus_status fractus_legacy_graphic_save(
+fractus_status fractus_drsg_save(
     const char *path,
     const fractus_indexed_image *image,
     const fractus_palette *palette)
 {
     FILE *file;
-    uint16_t header[FRACTUS_LEGACY_GRAPHIC_HEADER_WORD_COUNT];
+    uint16_t header[FRACTUS_DRSG_HEADER_WORD_COUNT];
     uint16_t video_mode;
     uint16_t chunk_count;
     uint32_t i;
@@ -739,11 +980,11 @@ fractus_status fractus_legacy_graphic_save(
 
     status = FRACTUS_STATUS_UNSUPPORTED;
     chunk_count = 0u;
-    for (video_mode = 0u; video_mode <= FRACTUS_LEGACY_GRAPHIC_VIDEO_MODE_LAST; ++video_mode) {
+    for (video_mode = 0u; video_mode <= FRACTUS_DRSG_VIDEO_MODE_LAST; ++video_mode) {
         fractus_size_u32 known_size;
         uint16_t known_chunk_count;
 
-        if (fractus_legacy_video_mode_info(video_mode, &known_size, &known_chunk_count) != FRACTUS_STATUS_OK) {
+        if (fractus_drsg_video_mode_info(video_mode, &known_size, &known_chunk_count) != FRACTUS_STATUS_OK) {
             continue;
         }
 
@@ -775,7 +1016,7 @@ fractus_status fractus_legacy_graphic_save(
         return FRACTUS_STATUS_ERROR;
     }
 
-    for (i = 0u; i < FRACTUS_LEGACY_GRAPHIC_HEADER_WORD_COUNT; ++i) {
+    for (i = 0u; i < FRACTUS_DRSG_HEADER_WORD_COUNT; ++i) {
         if (fractus_write_u16_le(file, header[i]) != FRACTUS_STATUS_OK) {
             fclose(file);
             return FRACTUS_STATUS_ERROR;
@@ -806,7 +1047,7 @@ fractus_status fractus_legacy_graphic_save(
     return FRACTUS_STATUS_OK;
 }
 
-fractus_status fractus_legacy_bmp_save(
+fractus_status fractus_bmp_save(
     const char *path,
     const fractus_indexed_image *image,
     const fractus_palette *palette)
@@ -1492,7 +1733,7 @@ static fractus_status fractus_png_load(
     return FRACTUS_STATUS_OK;
 }
 
-static fractus_status fractus_legacy_bmp_load(
+static fractus_status fractus_bmp_load(
     const char *path,
     fractus_indexed_image *image,
     fractus_palette *palette,
@@ -1668,9 +1909,9 @@ fractus_status fractus_indexed_graphic_load(
         return fractus_png_load(path, image, palette, video_mode);
     }
     if (fractus_formats_has_extension(path, ".bmp")) {
-        return fractus_legacy_bmp_load(path, image, palette, video_mode);
+        return fractus_bmp_load(path, image, palette, video_mode);
     }
-    return fractus_legacy_graphic_load(path, image, palette, video_mode);
+    return fractus_drsg_load(path, image, palette, video_mode);
 }
 
 fractus_status fractus_indexed_graphic_save(
@@ -1684,9 +1925,9 @@ fractus_status fractus_indexed_graphic_save(
         return fractus_png_save(path, image, palette);
     }
     if (format == (uint8_t)FRACTUS_GRAPHIC_OUTPUT_BMP) {
-        return fractus_legacy_bmp_save(path, image, palette);
+        return fractus_bmp_save(path, image, palette);
     }
-    return fractus_legacy_graphic_save(path, image, palette);
+    return fractus_drsg_save(path, image, palette);
 }
 
 int fractus_formats_file_exists(const char *path)
@@ -1862,7 +2103,7 @@ fractus_status fractus_formats_get_parent_relative_path(
     return FRACTUS_STATUS_OK;
 }
 
-fractus_status fractus_formats_resolve_legacy_path(
+fractus_status fractus_formats_resolve_path(
     const fractus_platform_context *platform,
     const char *relative_path,
     char *buffer,
@@ -1890,7 +2131,7 @@ fractus_status fractus_formats_resolve_legacy_path(
     return FRACTUS_STATUS_ERROR;
 }
 
-fractus_status fractus_formats_resolve_legacy_directory(
+fractus_status fractus_formats_resolve_directory(
     const fractus_platform_context *platform,
     const char *relative_path,
     char *buffer,
@@ -1918,7 +2159,7 @@ fractus_status fractus_formats_resolve_legacy_directory(
     return FRACTUS_STATUS_ERROR;
 }
 
-fractus_status fractus_formats_resolve_legacy_write_path(
+fractus_status fractus_formats_resolve_write_path(
     const fractus_platform_context *platform,
     const char *relative_path,
     char *buffer,
@@ -1934,7 +2175,7 @@ fractus_status fractus_formats_resolve_legacy_write_path(
         return FRACTUS_STATUS_INVALID_ARGUMENT;
     }
 
-    if (fractus_formats_resolve_legacy_path(platform, relative_path, buffer, buffer_size) == FRACTUS_STATUS_OK) {
+    if (fractus_formats_resolve_path(platform, relative_path, buffer, buffer_size) == FRACTUS_STATUS_OK) {
         return FRACTUS_STATUS_OK;
     }
 
@@ -2064,6 +2305,22 @@ fractus_graphic_metadata fractus_graphic_metadata_from_plasma_rectangular(
     meta.height = height;
     if (params != NULL) {
         meta.params.plasma_rectangular = *params;
+    }
+    return meta;
+}
+
+fractus_graphic_metadata fractus_graphic_metadata_from_plasma_fractint(
+    const fractus_plasma_params *params,
+    uint32_t width,
+    uint32_t height)
+{
+    fractus_graphic_metadata meta;
+    memset(&meta, 0, sizeof(meta));
+    meta.kind = FRACTUS_GRAPHIC_KIND_PLASMA_FRACTINT;
+    meta.width = width;
+    meta.height = height;
+    if (params != NULL) {
+        meta.params.plasma_fractint = *params;
     }
     return meta;
 }
@@ -2271,6 +2528,20 @@ fractus_status fractus_graphic_metadata_save_json(
         fprintf(file, "    \"dispersion\": %d,\n", (int)metadata->params.plasma_rectangular.dispersion);
         fprintf(file, "    \"palette_offset\": %u,\n", (unsigned)metadata->params.plasma_rectangular.palette_offset);
         fprintf(file, "    \"palette_span\": %u\n", (unsigned)metadata->params.plasma_rectangular.palette_span);
+        fprintf(file, "  }\n");
+        break;
+
+    case FRACTUS_GRAPHIC_KIND_PLASMA_FRACTINT:
+        fprintf(file, "  \"fractal_type\": \"plasma_fractint\",\n");
+        fprintf(file, "  \"resolution\": {\n");
+        fprintf(file, "    \"width\": %u,\n", (unsigned)metadata->width);
+        fprintf(file, "    \"height\": %u\n", (unsigned)metadata->height);
+        fprintf(file, "  },\n");
+        fprintf(file, "  \"parameters\": {\n");
+        fprintf(file, "    \"seed\": %u,\n", (unsigned)metadata->params.plasma_fractint.seed);
+        fprintf(file, "    \"grain\": %d,\n", (int)metadata->params.plasma_fractint.dispersion);
+        fprintf(file, "    \"palette_offset\": %u,\n", (unsigned)metadata->params.plasma_fractint.palette_offset);
+        fprintf(file, "    \"palette_span\": %u\n", (unsigned)metadata->params.plasma_fractint.palette_span);
         fprintf(file, "  }\n");
         break;
 
@@ -2602,6 +2873,12 @@ fractus_status fractus_graphic_metadata_load_json(
         fractus_json_parse_int32(buffer, "dispersion", &metadata->params.plasma_rectangular.dispersion);
         fractus_json_parse_uint16(buffer, "palette_offset", &metadata->params.plasma_rectangular.palette_offset);
         fractus_json_parse_uint16(buffer, "palette_span", &metadata->params.plasma_rectangular.palette_span);
+    } else if (strcmp(type_str, "plasma_fractint") == 0) {
+        metadata->kind = FRACTUS_GRAPHIC_KIND_PLASMA_FRACTINT;
+        fractus_json_parse_uint32(buffer, "seed", &metadata->params.plasma_fractint.seed);
+        fractus_json_parse_int32(buffer, "grain", &metadata->params.plasma_fractint.dispersion);
+        fractus_json_parse_uint16(buffer, "palette_offset", &metadata->params.plasma_fractint.palette_offset);
+        fractus_json_parse_uint16(buffer, "palette_span", &metadata->params.plasma_fractint.palette_span);
     } else if (strcmp(type_str, "plasma_circular") == 0) {
         metadata->kind = FRACTUS_GRAPHIC_KIND_PLASMA_CIRCULAR;
         fractus_json_parse_uint32(buffer, "seed", &metadata->params.plasma_circular.seed);

@@ -44,14 +44,14 @@ int main(int argc, char **argv)
     memset(&new_palette, 0, sizeof(new_palette));
 
     /* Load input graphic */
-    status = fractus_legacy_graphic_load(graphic_input, &image, &graphic_palette, &video_mode);
+    status = fractus_drsg_load(graphic_input, &image, &graphic_palette, &video_mode);
     if (status != FRACTUS_STATUS_OK) {
         fprintf(stderr, "Error: No se pudo cargar el archivo DRSG '%s'\n", graphic_input);
         return 1;
     }
 
     /* Load new palette */
-    status = fractus_legacy_palette_load(palette_input, &new_palette);
+    status = fractus_drsp_load(palette_input, &new_palette);
     if (status != FRACTUS_STATUS_OK) {
         fprintf(stderr, "Error: No se pudo cargar la paleta DRSP '%s'\n", palette_input);
         fractus_indexed_image_shutdown(&image);
@@ -59,7 +59,7 @@ int main(int argc, char **argv)
     }
 
     /* Save modified graphic with new palette */
-    status = fractus_legacy_graphic_save(output_path, &image, &new_palette);
+    status = fractus_drsg_save(output_path, &image, &new_palette);
     if (status != FRACTUS_STATUS_OK) {
         fprintf(stderr, "Error: No se pudo guardar el nuevo archivo DRSG '%s'\n", output_path);
         fractus_indexed_image_shutdown(&image);

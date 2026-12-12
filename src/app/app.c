@@ -113,8 +113,8 @@ static fractus_status fractus_app_run_main_menu_view(
     fractus_ui_context *ui,
     fractus_app_view *view,
     int *running,
-    fractus_legacy_config *legacy_config,
-    fractus_legacy_config *config_draft,
+    fractus_config *config,
+    fractus_config *config_draft,
     fractus_mandelbrot_params *mandelbrot_params,
     fractus_mandelbrot_dem_params *mandelbrot_dem_params,
     fractus_julia_params *julia_params,
@@ -123,6 +123,7 @@ static fractus_status fractus_app_run_main_menu_view(
     fractus_biomorph_params *biomorph_pending,
     fractus_plasma_params *plasma_rectangular_params,
     fractus_plasma_circular_params *plasma_circular_params,
+    fractus_plasma_params *plasma_fractint_params,
     fractus_lorenz_params *lorenz_params,
     fractus_app_attractor_method *attractor_selected_method,
     fractus_app_biomorph_fields *biomorph_fields,
@@ -132,7 +133,12 @@ static fractus_status fractus_app_run_main_menu_view(
     fractus_ui_numeric_field *biomorph_radius_field,
     fractus_ui_numeric_field *biomorph_cutoff_field,
     fractus_ui_numeric_field *plasma_rect_seed_field,
+    fractus_ui_numeric_field *plasma_fractint_seed_field,
+    fractus_ui_numeric_field *plasma_fractint_grain_field,
     fractus_ui_numeric_field *plasma_circ_seed_field,
+    fractus_ui_numeric_field *plasma_rect_dispersion_field,
+    fractus_ui_numeric_field *plasma_circ_count_field,
+    fractus_ui_numeric_field *plasma_circ_radius_field,
     fractus_app_graphic_file *graphic_files,
     size_t *graphic_file_count,
     size_t *graphic_file_page,
@@ -156,7 +162,7 @@ static fractus_status fractus_app_run_main_menu_view(
         || ui == NULL
         || view == NULL
         || running == NULL
-        || legacy_config == NULL
+        || config == NULL
         || config_draft == NULL
         || mandelbrot_params == NULL
         || mandelbrot_dem_params == NULL
@@ -166,6 +172,7 @@ static fractus_status fractus_app_run_main_menu_view(
         || biomorph_pending == NULL
         || plasma_rectangular_params == NULL
         || plasma_circular_params == NULL
+        || plasma_fractint_params == NULL
         || lorenz_params == NULL
         || attractor_selected_method == NULL
         || biomorph_fields == NULL
@@ -175,7 +182,12 @@ static fractus_status fractus_app_run_main_menu_view(
         || biomorph_radius_field == NULL
         || biomorph_cutoff_field == NULL
         || plasma_rect_seed_field == NULL
+        || plasma_fractint_seed_field == NULL
+        || plasma_fractint_grain_field == NULL
         || plasma_circ_seed_field == NULL
+        || plasma_rect_dispersion_field == NULL
+        || plasma_circ_count_field == NULL
+        || plasma_circ_radius_field == NULL
         || graphic_files == NULL
         || graphic_file_count == NULL
         || graphic_file_page == NULL
@@ -237,22 +249,29 @@ static fractus_status fractus_app_run_main_menu_view(
             *attractor_selected_method = FRACTUS_APP_ATTRACTOR_METHOD_NONE;
             *view = FRACTUS_APP_VIEW_ATTRACTORS_MENU;
         } else if (selected_menu == FRACTUS_APP_MENU_VIDEO_INDEX) {
-            *config_draft = *legacy_config;
+            *config_draft = *config;
             *view = FRACTUS_APP_VIEW_VIDEO_CONFIG;
         } else if (selected_menu == FRACTUS_APP_MENU_GRAPHIC_FORMAT_INDEX) {
-            *config_draft = *legacy_config;
+            *config_draft = *config;
             *view = FRACTUS_APP_VIEW_GRAPHIC_FORMAT_CONFIG;
         } else if (selected_menu == FRACTUS_APP_MENU_FRACTALS_CONFIG_INDEX) {
-            *config_draft = *legacy_config;
+            *config_draft = *config;
             fractus_app_init_fractals_default_config_fields(
                 config_draft,
                 iterations_field,
                 escape_radius_field,
                 biomorph_iterations_field,
                 biomorph_radius_field,
-                biomorph_cutoff_field,
+                biomorph_cutoff_field);
+            fractus_app_init_fractals_plasma_config_fields(
+                config_draft,
                 plasma_rect_seed_field,
-                plasma_circ_seed_field);
+                plasma_rect_dispersion_field,
+                plasma_fractint_seed_field,
+                plasma_fractint_grain_field,
+                plasma_circ_seed_field,
+                plasma_circ_count_field,
+                plasma_circ_radius_field);
             *view = FRACTUS_APP_VIEW_FRACTALS_DEFAULT_CONFIG;
         } else if (selected_menu == FRACTUS_APP_MENU_LOAD_GRAPHIC_INDEX) {
             *graphic_file_count = fractus_app_list_graphic_files(platform, graphic_files, FRACTUS_APP_GRAPHIC_FILE_CAPACITY);
@@ -266,7 +285,7 @@ static fractus_status fractus_app_run_main_menu_view(
             *palette_file_page = 0u;
             *view = FRACTUS_APP_VIEW_LOAD_PALETTE;
         } else if (selected_menu == FRACTUS_APP_MENU_SAVE_PALETTE_INDEX) {
-            fractus_status save_status = fractus_app_save_current_palette_file(platform, drawing_framebuffer, legacy_config, cfg_path);
+            fractus_status save_status = fractus_app_save_current_palette_file(platform, drawing_framebuffer, config, cfg_path);
             if (save_status != FRACTUS_STATUS_OK) {
                 fractus_app_log("runtime: saving current palette failed");
                 if (save_status == FRACTUS_STATUS_UNSUPPORTED) {
@@ -294,7 +313,7 @@ static fractus_status fractus_app_run_main_menu_view(
         } else if (selected_menu == FRACTUS_APP_MENU_GRADIENT_PALETTE_INDEX) {
             *view = FRACTUS_APP_VIEW_PALETTE_GRADIENT_FIRST;
         } else if (selected_menu == FRACTUS_APP_MENU_RESTORE_PALETTE_INDEX) {
-            if (fractus_app_restore_default_palette(platform, drawing_framebuffer, legacy_config, cfg_path) != FRACTUS_STATUS_OK) {
+            if (fractus_app_restore_default_palette(platform, drawing_framebuffer, config, cfg_path) != FRACTUS_STATUS_OK) {
                 fractus_app_log("runtime: restoring default palette failed");
             }
         } else if (selected_menu == FRACTUS_APP_MENU_RESTORE_FRACTALS_CONFIG_INDEX) {
@@ -306,8 +325,9 @@ static fractus_status fractus_app_run_main_menu_view(
                 biomorph_params,
                 plasma_rectangular_params,
                 plasma_circular_params,
+                plasma_fractint_params,
                 lorenz_params,
-                legacy_config);
+                config);
             fractus_app_log("runtime: default fractal parameters restored");
         } else if (selected_menu == FRACTUS_APP_MENU_ABOUT_INDEX) {
             *view = FRACTUS_APP_VIEW_ABOUT;
@@ -387,6 +407,75 @@ static fractus_status fractus_app_run_error_view(
         (void)selected_menu;
         (void)cancelled;
         error_message[0] = '\0';
+        *view = FRACTUS_APP_VIEW_MAIN_MENU;
+    }
+
+    return FRACTUS_STATUS_OK;
+}
+
+static const int32_t cfg_notice_x0 = 150;
+static const int32_t cfg_notice_y0 = 181;
+
+static fractus_status fractus_app_render_config_format_notice(
+    fractus_framebuffer *framebuffer,
+    const fractus_font_library *fonts,
+    const fractus_app_menu_entry *entries,
+    size_t entry_count,
+    int active_index)
+{
+    const int32_t x0 = cfg_notice_x0;
+    const int32_t y0 = cfg_notice_y0;
+
+    if (framebuffer == NULL || fonts == NULL || entries == NULL) {
+        return FRACTUS_STATUS_INVALID_ARGUMENT;
+    }
+
+    if (fractus_app_render_main_menu(framebuffer, fonts, -1) != FRACTUS_STATUS_OK ||
+        fractus_ui_draw_window(framebuffer, x0, y0, x0 + 339, y0 + 116) != FRACTUS_STATUS_OK ||
+        fractus_ui_draw_text_centered(framebuffer, fonts, FRACTUS_FONT_ARIAL, x0 + 170, y0 + 4, 15u, "Error al leer el fichero de configuración") != FRACTUS_STATUS_OK ||
+        fractus_ui_draw_text_centered(framebuffer, fonts, FRACTUS_FONT_SMALL, x0 + 170, y0 + 36, 0u, "El archivo fractus.cfg no tiene un formato válido.") != FRACTUS_STATUS_OK ||
+        fractus_ui_draw_text_centered(framebuffer, fonts, FRACTUS_FONT_SMALL, x0 + 170, y0 + 50, 0u, "Se ha renombrado a fractus.cfg.bak.") != FRACTUS_STATUS_OK ||
+        fractus_ui_draw_text_centered(framebuffer, fonts, FRACTUS_FONT_SMALL, x0 + 170, y0 + 64, 0u, "Se ha creado un archivo nuevo con los valores por defecto.") != FRACTUS_STATUS_OK ||
+        fractus_ui_draw_button_list(framebuffer, fonts, entries, entry_count, active_index) != FRACTUS_STATUS_OK) {
+        return FRACTUS_STATUS_ERROR;
+    }
+
+    return FRACTUS_STATUS_OK;
+}
+
+static fractus_status fractus_app_run_config_format_notice_view(
+    fractus_framebuffer *framebuffer,
+    const fractus_font_library *fonts,
+    fractus_ui_context *ui,
+    fractus_app_view *view)
+{
+    const int32_t x0 = cfg_notice_x0;
+    const int32_t y0 = cfg_notice_y0;
+    const fractus_app_menu_entry dialog_entries[] = {
+        {FRACTUS_APP_RECT(x0 + 120, y0 + 86, x0 + 220, y0 + 106), 8u, 0u, "Aceptar"}
+    };
+    fractus_ui_menu_option dialog_options[FRACTUS_APP_ARRAY_COUNT(dialog_entries)];
+    int selected_menu = -1;
+    int cancelled = 0;
+
+    if (framebuffer == NULL || fonts == NULL || ui == NULL || view == NULL) {
+        return FRACTUS_STATUS_INVALID_ARGUMENT;
+    }
+
+    fractus_app_build_options_from_entries(dialog_options, dialog_entries, FRACTUS_APP_ARRAY_COUNT(dialog_entries));
+
+    if (fractus_app_render_config_format_notice(
+            framebuffer,
+            fonts,
+            dialog_entries,
+            FRACTUS_APP_ARRAY_COUNT(dialog_entries),
+            fractus_ui_active_menu_index(ui, dialog_options, FRACTUS_APP_ARRAY_COUNT(dialog_options))) != FRACTUS_STATUS_OK) {
+        return FRACTUS_STATUS_ERROR;
+    }
+
+    if (fractus_ui_menu(ui, dialog_options, FRACTUS_APP_ARRAY_COUNT(dialog_options), &selected_menu, &cancelled)) {
+        (void)selected_menu;
+        (void)cancelled;
         *view = FRACTUS_APP_VIEW_MAIN_MENU;
     }
 
@@ -504,9 +593,9 @@ static void fractus_app_install_ui_system_palette(fractus_framebuffer *ui)
 static void fractus_app_restore_active_palette(
     fractus_framebuffer *drawing,
     fractus_framebuffer *ui,
-    const fractus_legacy_config *config)
+    const fractus_config *config)
 {
-    (void)fractus_app_apply_legacy_config(drawing, config);
+    (void)fractus_app_apply_config(drawing, config);
     fractus_app_install_ui_system_palette(ui);
 }
 
@@ -802,6 +891,7 @@ static void fractus_app_fill_drawing_hud(
         }
         break;
     case FRACTUS_APP_VIEW_PLASMA_RECTANGULAR:
+    case FRACTUS_APP_VIEW_PLASMA_FRACTINT:
     case FRACTUS_APP_VIEW_PLASMA_CIRCULAR:
     case FRACTUS_APP_VIEW_LORENZ:
         break;
@@ -864,6 +954,7 @@ static void fractus_app_fill_drawing_hud(
                     &loaded_metadata->params.biomorph.precise);
                 break;
             case FRACTUS_GRAPHIC_KIND_PLASMA_RECTANGULAR:
+            case FRACTUS_GRAPHIC_KIND_PLASMA_FRACTINT:
             case FRACTUS_GRAPHIC_KIND_PLASMA_CIRCULAR:
             case FRACTUS_GRAPHIC_KIND_LORENZ:
             case FRACTUS_GRAPHIC_KIND_UNKNOWN:
@@ -1410,7 +1501,7 @@ static int fractus_app_handle_plane_pointer(
 
 typedef struct fractus_app_render_feedback {
     fractus_platform_context *platform;
-    const fractus_legacy_config *config;
+    const fractus_config *config;
     fractus_framebuffer *source;
     fractus_framebuffer *scratch;
     const fractus_font_library *fonts;
@@ -1422,7 +1513,7 @@ typedef struct fractus_app_render_feedback {
 
 static void fractus_app_present_drawing_now(
     fractus_platform_context *platform,
-    const fractus_legacy_config *config,
+    const fractus_config *config,
     fractus_framebuffer *framebuffer)
 {
     fractus_platform_surface surface;
@@ -1493,7 +1584,7 @@ static void fractus_app_begin_render_feedback(
     fractus_app_render_feedback *feedback,
     fractus_render_progress *progress,
     fractus_platform_context *platform,
-    const fractus_legacy_config *config,
+    const fractus_config *config,
     fractus_framebuffer *source,
     fractus_framebuffer *scratch,
     const fractus_font_library *fonts,
@@ -1566,8 +1657,8 @@ int fractus_app_run(void)
     fractus_app_graphic_file graphic_files[FRACTUS_APP_GRAPHIC_FILE_CAPACITY];
     fractus_app_palette_file palette_files[FRACTUS_APP_PALETTE_FILE_CAPACITY];
     fractus_font_library fonts;
-    fractus_legacy_config legacy_config;
-    fractus_legacy_config config_draft;
+    fractus_config config;
+    fractus_config config_draft;
     fractus_mandelbrot_params mandelbrot_params;
     fractus_mandelbrot_params mandelbrot_pending;
     fractus_mandelbrot_dem_params mandelbrot_dem_params;
@@ -1580,6 +1671,8 @@ int fractus_app_run(void)
     fractus_biomorph_params biomorph_pending;
     fractus_plasma_params plasma_rectangular_params;
     fractus_plasma_params plasma_rectangular_pending;
+    fractus_plasma_params plasma_fractint_params;
+    fractus_plasma_params plasma_fractint_pending;
     fractus_plasma_circular_params plasma_circular_params;
     fractus_plasma_circular_params plasma_circular_pending;
     fractus_app_zone_selection zone_selection;
@@ -1597,7 +1690,12 @@ int fractus_app_run(void)
     fractus_ui_numeric_field biomorph_radius_field;
     fractus_ui_numeric_field biomorph_cutoff_field;
     fractus_ui_numeric_field plasma_rect_seed_field;
+    fractus_ui_numeric_field plasma_fractint_seed_field;
+    fractus_ui_numeric_field plasma_fractint_grain_field;
     fractus_ui_numeric_field plasma_circ_seed_field;
+    fractus_ui_numeric_field plasma_rect_dispersion_field;
+    fractus_ui_numeric_field plasma_circ_count_field;
+    fractus_ui_numeric_field plasma_circ_radius_field;
     fractus_ui_numeric_field palette_red_field;
     fractus_ui_numeric_field palette_green_field;
     fractus_ui_numeric_field palette_blue_field;
@@ -1614,6 +1712,7 @@ int fractus_app_run(void)
     char selected_graphic_path[512];
     char last_saved_filename[64];
     int running;
+    int config_notice;
     int has_event;
     int save_next_graphic;
     int swallow_escape;
@@ -1624,6 +1723,7 @@ int fractus_app_run(void)
     int julia_dem_needs_render;
     int biomorph_needs_render;
     int plasma_rectangular_needs_render;
+    int plasma_fractint_needs_render;
     int plasma_circular_needs_render;
     int lorenz_needs_render;
     int palette_flow_active;
@@ -1653,7 +1753,7 @@ int fractus_app_run(void)
     size_t graphic_file_page;
     size_t palette_file_count;
     size_t palette_file_page;
-    const fractus_platform_config config = {
+    const fractus_platform_config platform_config = {
         "Fractus x64",
         "Fractus",
         {640u, 480u}
@@ -1661,7 +1761,7 @@ int fractus_app_run(void)
 
     memset(&fonts, 0, sizeof(fonts));
     memset(&zone_overlay_framebuffer, 0, sizeof(zone_overlay_framebuffer));
-    memset(&legacy_config, 0, sizeof(legacy_config));
+    memset(&config, 0, sizeof(config));
     memset(&config_draft, 0, sizeof(config_draft));
     memset(&iterations_field, 0, sizeof(iterations_field));
     memset(&escape_radius_field, 0, sizeof(escape_radius_field));
@@ -1669,7 +1769,12 @@ int fractus_app_run(void)
     memset(&biomorph_radius_field, 0, sizeof(biomorph_radius_field));
     memset(&biomorph_cutoff_field, 0, sizeof(biomorph_cutoff_field));
     memset(&plasma_rect_seed_field, 0, sizeof(plasma_rect_seed_field));
+    memset(&plasma_fractint_seed_field, 0, sizeof(plasma_fractint_seed_field));
+    memset(&plasma_fractint_grain_field, 0, sizeof(plasma_fractint_grain_field));
     memset(&plasma_circ_seed_field, 0, sizeof(plasma_circ_seed_field));
+    memset(&plasma_rect_dispersion_field, 0, sizeof(plasma_rect_dispersion_field));
+    memset(&plasma_circ_count_field, 0, sizeof(plasma_circ_count_field));
+    memset(&plasma_circ_radius_field, 0, sizeof(plasma_circ_radius_field));
     memset(&palette_red_field, 0, sizeof(palette_red_field));
     memset(&palette_green_field, 0, sizeof(palette_green_field));
     memset(&palette_blue_field, 0, sizeof(palette_blue_field));
@@ -1713,6 +1818,7 @@ int fractus_app_run(void)
     julia_dem_needs_render = 1;
     biomorph_needs_render = 1;
     plasma_rectangular_needs_render = 1;
+    plasma_fractint_needs_render = 1;
     plasma_circular_needs_render = 1;
     lorenz_needs_render = 1;
     fractus_app_clear_palette_flow(
@@ -1727,35 +1833,36 @@ int fractus_app_run(void)
     previous_frame_ms = 0u;
     render_started_ms = 0u;
     save_feedback_frames = 0u;
+    config_notice = 0;
     fractus_app_log("startup: begin");
 
-    if (fractus_platform_init(&platform, &config) != FRACTUS_STATUS_OK) {
+    if (fractus_platform_init(&platform, &platform_config) != FRACTUS_STATUS_OK) {
         fractus_app_log("startup: platform init failed");
         return 1;
     }
 
-    if (fractus_core_init(&core, config.logical_size) != FRACTUS_STATUS_OK) {
+    if (fractus_core_init(&core, platform_config.logical_size) != FRACTUS_STATUS_OK) {
         fractus_app_log("startup: core init failed");
         fractus_platform_shutdown(&platform);
         return 1;
     }
 
-    if (fractus_ui_init(&ui, config.logical_size) != FRACTUS_STATUS_OK) {
+    if (fractus_ui_init(&ui, platform_config.logical_size) != FRACTUS_STATUS_OK) {
         fractus_app_log("startup: ui init failed");
         fractus_core_shutdown(&core);
         fractus_platform_shutdown(&platform);
         return 1;
     }
 
-    if (fractus_formats_resolve_legacy_path(&platform, "fractus.fon", font_path, sizeof(font_path)) != FRACTUS_STATUS_OK) {
-        fractus_app_log("startup: fractus.fon not found, continuing without legacy fonts");
+    if (fractus_formats_resolve_path(&platform, "fractus.fon", font_path, sizeof(font_path)) != FRACTUS_STATUS_OK) {
+        fractus_app_log("startup: fractus.fon not found, continuing without fonts");
     } else if (fractus_font_library_load_archive(&fonts, font_path) != FRACTUS_STATUS_OK) {
-        fractus_app_log("startup: failed loading fractus.fon, continuing without legacy fonts");
+        fractus_app_log("startup: failed loading fractus.fon, continuing without fonts");
     } else {
-        fractus_app_log("startup: legacy fonts loaded");
+        fractus_app_log("startup: fonts loaded");
     }
 
-    if (fractus_app_load_legacy_assets(
+    if (fractus_app_load_assets(
             &platform,
             &core.drawing_framebuffer,
             &mandelbrot_params,
@@ -1763,14 +1870,16 @@ int fractus_app_run(void)
             &biomorph_params,
             &plasma_rectangular_params,
             &plasma_circular_params,
-            &legacy_config,
+            &plasma_fractint_params,
+            &config,
             cfg_path,
-            sizeof(cfg_path)) != FRACTUS_STATUS_OK) {
-        fractus_app_log("startup: failed loading legacy config/palette, using defaults");
-        if (fractus_legacy_config_init_default(&legacy_config) == FRACTUS_STATUS_OK) {
-            (void)fractus_app_apply_legacy_config(&core.drawing_framebuffer, &legacy_config);
+            sizeof(cfg_path),
+            &config_notice) != FRACTUS_STATUS_OK) {
+        fractus_app_log("startup: failed loading config, using defaults");
+        if (fractus_config_init_default(&config) == FRACTUS_STATUS_OK) {
+            (void)fractus_app_apply_config(&core.drawing_framebuffer, &config);
         }
-        if (fractus_formats_resolve_legacy_write_path(&platform, "fractus.cfg", cfg_path, sizeof(cfg_path)) != FRACTUS_STATUS_OK) {
+        if (fractus_formats_resolve_write_path(&platform, "fractus.cfg", cfg_path, sizeof(cfg_path)) != FRACTUS_STATUS_OK) {
             cfg_path[0] = '\0';
         }
     }
@@ -1782,11 +1891,24 @@ int fractus_app_run(void)
         &biomorph_params,
         &plasma_rectangular_params,
         &plasma_circular_params,
+        &plasma_fractint_params,
         &lorenz_params,
-        &legacy_config);
+        &config);
     fractus_app_install_ui_system_palette(&core.ui_framebuffer);
 
-    view = FRACTUS_APP_VIEW_MAIN_MENU;
+    if (config_notice == 1) {
+        view = FRACTUS_APP_VIEW_CONFIG_FORMAT_NOTICE;
+    } else if (config_notice < 0) {
+        (void)fractus_app_set_message(
+            runtime_error_message,
+            sizeof(runtime_error_message),
+            (config_notice == -2)
+                ? "No se ha podido crear fractus.cfg."
+                : "No se ha podido renombrar fractus.cfg.");
+        view = FRACTUS_APP_VIEW_ERROR;
+    } else {
+        view = FRACTUS_APP_VIEW_MAIN_MENU;
+    }
     running = 1;
     graphic_file_count = 0u;
     graphic_file_page = 0u;
@@ -1854,7 +1976,7 @@ int fractus_app_run(void)
                         &ui,
                         &view,
                         &running,
-                        &legacy_config,
+                        &config,
                         &config_draft,
                         &mandelbrot_params,
                         &mandelbrot_dem_params,
@@ -1864,6 +1986,7 @@ int fractus_app_run(void)
                         &biomorph_pending,
                         &plasma_rectangular_params,
                         &plasma_circular_params,
+                        &plasma_fractint_params,
                         &lorenz_params,
                         &attractor_selected_method,
                         &biomorph_fields,
@@ -1873,7 +1996,12 @@ int fractus_app_run(void)
                         &biomorph_radius_field,
                         &biomorph_cutoff_field,
                         &plasma_rect_seed_field,
+                        &plasma_fractint_seed_field,
+                        &plasma_fractint_grain_field,
                         &plasma_circ_seed_field,
+                        &plasma_rect_dispersion_field,
+                        &plasma_circ_count_field,
+                        &plasma_circ_radius_field,
                         graphic_files,
                         &graphic_file_count,
                         &graphic_file_page,
@@ -1984,6 +2112,8 @@ int fractus_app_run(void)
                         &ui,
                         &plasma_rectangular_params,
                         &plasma_rectangular_pending,
+                        &plasma_fractint_params,
+                        &plasma_fractint_pending,
                         &plasma_circular_params,
                         &plasma_circular_pending,
                         &plasma_fields,
@@ -2001,6 +2131,18 @@ int fractus_app_run(void)
                         &plasma_fields,
                         &view) != FRACTUS_STATUS_OK) {
                     fractus_app_log("runtime: plasma rectangular config failed");
+                    running = 0;
+                }
+            } else if (view == FRACTUS_APP_VIEW_PLASMA_FRACTINT_CONFIG) {
+                if (fractus_app_run_plasma_fractint_config_view(
+                        &core.ui_framebuffer,
+                        &fonts,
+                        &ui,
+                        &plasma_fractint_params,
+                        &plasma_fractint_pending,
+                        &plasma_fields,
+                        &view) != FRACTUS_STATUS_OK) {
+                    fractus_app_log("runtime: plasma fractint config failed");
                     running = 0;
                 }
             } else if (view == FRACTUS_APP_VIEW_PLASMA_CIRCULAR_CONFIG) {
@@ -2047,7 +2189,7 @@ int fractus_app_run(void)
                         &core.drawing_framebuffer,
                         &fonts,
                         &ui,
-                        &legacy_config,
+                        &config,
                         &config_draft,
                         &mandelbrot_params,
                         &julia_params,
@@ -2063,7 +2205,7 @@ int fractus_app_run(void)
                         &core.drawing_framebuffer,
                         &fonts,
                         &ui,
-                        &legacy_config,
+                        &config,
                         &config_draft,
                         cfg_path,
                         &view) != FRACTUS_STATUS_OK) {
@@ -2076,7 +2218,7 @@ int fractus_app_run(void)
                         &core.drawing_framebuffer,
                         &fonts,
                         &ui,
-                        &legacy_config,
+                        &config,
                         &config_draft,
                         &mandelbrot_params,
                         &mandelbrot_dem_params,
@@ -2085,20 +2227,47 @@ int fractus_app_run(void)
                         &biomorph_params,
                         &plasma_rectangular_params,
                         &plasma_circular_params,
+                        &plasma_fractint_params,
                         cfg_path,
                         &iterations_field,
                         &escape_radius_field,
                         &biomorph_iterations_field,
                         &biomorph_radius_field,
                         &biomorph_cutoff_field,
-                        &plasma_rect_seed_field,
-                        &plasma_circ_seed_field,
                         &view) != FRACTUS_STATUS_OK) {
                     fractus_app_log("runtime: fractals default config failed");
                     running = 0;
                 }
+            } else if (view == FRACTUS_APP_VIEW_FRACTALS_PLASMA_CONFIG) {
+                if (fractus_app_run_fractals_plasma_config_view(
+                        &core.ui_framebuffer,
+                        &core.drawing_framebuffer,
+                        &fonts,
+                        &ui,
+                        &config,
+                        &config_draft,
+                        &mandelbrot_params,
+                        &mandelbrot_dem_params,
+                        &julia_params,
+                        &julia_dem_params,
+                        &biomorph_params,
+                        &plasma_rectangular_params,
+                        &plasma_circular_params,
+                        &plasma_fractint_params,
+                        cfg_path,
+                        &plasma_rect_seed_field,
+                        &plasma_rect_dispersion_field,
+                        &plasma_fractint_seed_field,
+                        &plasma_fractint_grain_field,
+                        &plasma_circ_seed_field,
+                        &plasma_circ_count_field,
+                        &plasma_circ_radius_field,
+                        &view) != FRACTUS_STATUS_OK) {
+                    fractus_app_log("runtime: fractals plasma config failed");
+                    running = 0;
+                }
             } else if (view == FRACTUS_APP_VIEW_LOAD_GRAPHIC) {
-                if (fractus_app_ensure_drawing_framebuffer_size(&legacy_config, &core.drawing_framebuffer, &core.drawing_framebuffer) != FRACTUS_STATUS_OK) {
+                if (fractus_app_ensure_drawing_framebuffer_size(&config, &core.drawing_framebuffer, &core.drawing_framebuffer) != FRACTUS_STATUS_OK) {
                     fractus_app_log("runtime: drawing framebuffer resize failed");
                     running = 0;
                 } else if (fractus_app_run_load_graphic_view(
@@ -2109,7 +2278,7 @@ int fractus_app_run(void)
                         graphic_files,
                         graphic_file_count,
                         &graphic_file_page,
-                        &legacy_config,
+                        &config,
                         cfg_path,
                         &loaded_graphic_metadata,
                         &has_loaded_graphic_metadata,
@@ -2126,7 +2295,7 @@ int fractus_app_run(void)
                         palette_files,
                         palette_file_count,
                         &palette_file_page,
-                        &legacy_config,
+                        &config,
                         cfg_path,
                         &view) != FRACTUS_STATUS_OK) {
                     fractus_app_log("runtime: palette load failed");
@@ -2141,14 +2310,14 @@ int fractus_app_run(void)
                         graphic_files,
                         graphic_file_count,
                         &graphic_file_page,
-                        &legacy_config,
+                        &config,
                         cfg_path,
                         &view) != FRACTUS_STATUS_OK) {
                     fractus_app_log("runtime: graphic palette load failed");
                     running = 0;
                 }
             } else if (view == FRACTUS_APP_VIEW_CHANGE_GRAPHIC_PALETTE_GRAPHIC) {
-                if (fractus_app_ensure_drawing_framebuffer_size(&legacy_config, &core.drawing_framebuffer, &core.drawing_framebuffer) != FRACTUS_STATUS_OK) {
+                if (fractus_app_ensure_drawing_framebuffer_size(&config, &core.drawing_framebuffer, &core.drawing_framebuffer) != FRACTUS_STATUS_OK) {
                     fractus_app_log("runtime: drawing framebuffer resize failed");
                     running = 0;
                 } else if (fractus_app_run_change_graphic_palette_graphic_view(
@@ -2165,7 +2334,7 @@ int fractus_app_run(void)
                         &palette_file_page,
                         selected_graphic_path,
                         sizeof(selected_graphic_path),
-                        &legacy_config,
+                        &config,
                         cfg_path,
                         &view) != FRACTUS_STATUS_OK) {
                     fractus_app_log("runtime: change graphic palette graphic failed");
@@ -2182,7 +2351,7 @@ int fractus_app_run(void)
                         palette_file_count,
                         &palette_file_page,
                         selected_graphic_path,
-                        &legacy_config,
+                        &config,
                         cfg_path,
                         runtime_error_message,
                         sizeof(runtime_error_message),
@@ -2215,7 +2384,7 @@ int fractus_app_run(void)
                         &fonts,
                         &ui,
                         cfg_path,
-                        &legacy_config,
+                        &config,
                         palette_selected_index,
                         palette_original_color,
                         &palette_pending_color,
@@ -2245,7 +2414,7 @@ int fractus_app_run(void)
                         &fonts,
                         &ui,
                         cfg_path,
-                        &legacy_config,
+                        &config,
                         palette_copy_source_index,
                         palette_copy_color,
                         &view) != FRACTUS_STATUS_OK) {
@@ -2270,7 +2439,7 @@ int fractus_app_run(void)
                         &fonts,
                         &ui,
                         cfg_path,
-                        &legacy_config,
+                        &config,
                         palette_gradient_first_index,
                         &view) != FRACTUS_STATUS_OK) {
                     fractus_app_log("runtime: palette gradient second failed");
@@ -2284,6 +2453,15 @@ int fractus_app_run(void)
                         runtime_error_message,
                         &view) != FRACTUS_STATUS_OK) {
                     fractus_app_log("runtime: error dialog failed");
+                    running = 0;
+                }
+            } else if (view == FRACTUS_APP_VIEW_CONFIG_FORMAT_NOTICE) {
+                if (fractus_app_run_config_format_notice_view(
+                        &core.ui_framebuffer,
+                        &fonts,
+                        &ui,
+                        &view) != FRACTUS_STATUS_OK) {
+                    fractus_app_log("runtime: config format notice failed");
                     running = 0;
                 }
             } else if (view == FRACTUS_APP_VIEW_ABOUT) {
@@ -2332,7 +2510,7 @@ int fractus_app_run(void)
 
                     if (fractus_app_view_supports_zone_selection(view)) {
                         if (fractus_app_ensure_drawing_framebuffer_size(
-                                &legacy_config,
+                                &config,
                                 &core.drawing_framebuffer,
                                 &core.drawing_framebuffer) != FRACTUS_STATUS_OK) {
                             fractus_app_log("runtime: drawing framebuffer resize failed");
@@ -2516,7 +2694,7 @@ int fractus_app_run(void)
                     fractus_size_u32 previous_drawing_size = core.drawing_framebuffer.size;
                     present_framebuffer = &core.drawing_framebuffer;
                     present_is_drawing = 1;
-                    if (fractus_app_ensure_drawing_framebuffer_size(&legacy_config, &core.drawing_framebuffer, &core.drawing_framebuffer) != FRACTUS_STATUS_OK) {
+                    if (fractus_app_ensure_drawing_framebuffer_size(&config, &core.drawing_framebuffer, &core.drawing_framebuffer) != FRACTUS_STATUS_OK) {
                         fractus_app_log("runtime: drawing framebuffer resize failed");
                         running = 0;
                     } else {
@@ -2554,7 +2732,7 @@ int fractus_app_run(void)
                                 &render_feedback,
                                 &render_progress,
                                 &platform,
-                                &legacy_config,
+                                &config,
                                 &core.drawing_framebuffer,
                                 &zone_overlay_framebuffer,
                                 &fonts,
@@ -2571,7 +2749,7 @@ int fractus_app_run(void)
                                         last_saved_filename,
                                         sizeof(last_saved_filename),
                                         &render_progress,
-                                        legacy_config.graphic_output_format),
+                                        config.graphic_output_format),
                                     &render_feedback,
                                     FRACTUS_APP_VIEW_MANDELBROT_CONFIG,
                                     &mandelbrot_needs_render,
@@ -2616,7 +2794,7 @@ int fractus_app_run(void)
                                     sizeof(runtime_error_message),
                                     last_saved_filename,
                                     sizeof(last_saved_filename),
-                                    legacy_config.graphic_output_format) != FRACTUS_STATUS_OK) {
+                                    config.graphic_output_format) != FRACTUS_STATUS_OK) {
                                 fractus_app_log("runtime: mandelbrot save failed");
                                 running = 0;
                             }
@@ -2653,7 +2831,7 @@ int fractus_app_run(void)
                     fractus_size_u32 previous_drawing_size = core.drawing_framebuffer.size;
                     present_framebuffer = &core.drawing_framebuffer;
                     present_is_drawing = 1;
-                    if (fractus_app_ensure_drawing_framebuffer_size(&legacy_config, &core.drawing_framebuffer, &core.drawing_framebuffer) != FRACTUS_STATUS_OK) {
+                    if (fractus_app_ensure_drawing_framebuffer_size(&config, &core.drawing_framebuffer, &core.drawing_framebuffer) != FRACTUS_STATUS_OK) {
                         fractus_app_log("runtime: drawing framebuffer resize failed");
                         running = 0;
                     } else {
@@ -2691,7 +2869,7 @@ int fractus_app_run(void)
                                 &render_feedback,
                                 &render_progress,
                                 &platform,
-                                &legacy_config,
+                                &config,
                                 &core.drawing_framebuffer,
                                 &zone_overlay_framebuffer,
                                 &fonts,
@@ -2708,7 +2886,7 @@ int fractus_app_run(void)
                                         last_saved_filename,
                                         sizeof(last_saved_filename),
                                         &render_progress,
-                                        legacy_config.graphic_output_format),
+                                        config.graphic_output_format),
                                     &render_feedback,
                                     FRACTUS_APP_VIEW_MANDELBROT_DEM_CONFIG,
                                     &mandelbrot_dem_needs_render,
@@ -2753,7 +2931,7 @@ int fractus_app_run(void)
                                     sizeof(runtime_error_message),
                                     last_saved_filename,
                                     sizeof(last_saved_filename),
-                                    legacy_config.graphic_output_format) != FRACTUS_STATUS_OK) {
+                                    config.graphic_output_format) != FRACTUS_STATUS_OK) {
                                 fractus_app_log("runtime: mandelbrot dem save failed");
                                 running = 0;
                             }
@@ -2790,7 +2968,7 @@ int fractus_app_run(void)
                     fractus_size_u32 previous_drawing_size = core.drawing_framebuffer.size;
                     present_framebuffer = &core.drawing_framebuffer;
                     present_is_drawing = 1;
-                    if (fractus_app_ensure_drawing_framebuffer_size(&legacy_config, &core.drawing_framebuffer, &core.drawing_framebuffer) != FRACTUS_STATUS_OK) {
+                    if (fractus_app_ensure_drawing_framebuffer_size(&config, &core.drawing_framebuffer, &core.drawing_framebuffer) != FRACTUS_STATUS_OK) {
                         fractus_app_log("runtime: drawing framebuffer resize failed");
                         running = 0;
                     } else {
@@ -2828,7 +3006,7 @@ int fractus_app_run(void)
                                 &render_feedback,
                                 &render_progress,
                                 &platform,
-                                &legacy_config,
+                                &config,
                                 &core.drawing_framebuffer,
                                 &zone_overlay_framebuffer,
                                 &fonts,
@@ -2845,7 +3023,7 @@ int fractus_app_run(void)
                                         last_saved_filename,
                                         sizeof(last_saved_filename),
                                         &render_progress,
-                                        legacy_config.graphic_output_format),
+                                        config.graphic_output_format),
                                     &render_feedback,
                                     FRACTUS_APP_VIEW_JULIA_CONFIG,
                                     &julia_needs_render,
@@ -2892,7 +3070,7 @@ int fractus_app_run(void)
                                     sizeof(runtime_error_message),
                                     last_saved_filename,
                                     sizeof(last_saved_filename),
-                                    legacy_config.graphic_output_format) != FRACTUS_STATUS_OK) {
+                                    config.graphic_output_format) != FRACTUS_STATUS_OK) {
                                 fractus_app_log("runtime: julia save failed");
                                 running = 0;
                             }
@@ -2929,7 +3107,7 @@ int fractus_app_run(void)
                     fractus_size_u32 previous_drawing_size = core.drawing_framebuffer.size;
                     present_framebuffer = &core.drawing_framebuffer;
                     present_is_drawing = 1;
-                    if (fractus_app_ensure_drawing_framebuffer_size(&legacy_config, &core.drawing_framebuffer, &core.drawing_framebuffer) != FRACTUS_STATUS_OK) {
+                    if (fractus_app_ensure_drawing_framebuffer_size(&config, &core.drawing_framebuffer, &core.drawing_framebuffer) != FRACTUS_STATUS_OK) {
                         fractus_app_log("runtime: drawing framebuffer resize failed");
                         running = 0;
                     } else {
@@ -2967,7 +3145,7 @@ int fractus_app_run(void)
                                 &render_feedback,
                                 &render_progress,
                                 &platform,
-                                &legacy_config,
+                                &config,
                                 &core.drawing_framebuffer,
                                 &zone_overlay_framebuffer,
                                 &fonts,
@@ -2984,7 +3162,7 @@ int fractus_app_run(void)
                                         last_saved_filename,
                                         sizeof(last_saved_filename),
                                         &render_progress,
-                                        legacy_config.graphic_output_format),
+                                        config.graphic_output_format),
                                     &render_feedback,
                                     FRACTUS_APP_VIEW_JULIA_DEM_CONFIG,
                                     &julia_dem_needs_render,
@@ -3031,7 +3209,7 @@ int fractus_app_run(void)
                                     sizeof(runtime_error_message),
                                     last_saved_filename,
                                     sizeof(last_saved_filename),
-                                    legacy_config.graphic_output_format) != FRACTUS_STATUS_OK) {
+                                    config.graphic_output_format) != FRACTUS_STATUS_OK) {
                                 fractus_app_log("runtime: julia dem save failed");
                                 running = 0;
                             }
@@ -3068,7 +3246,7 @@ int fractus_app_run(void)
                     fractus_size_u32 previous_drawing_size = core.drawing_framebuffer.size;
                     present_framebuffer = &core.drawing_framebuffer;
                     present_is_drawing = 1;
-                    if (fractus_app_ensure_drawing_framebuffer_size(&legacy_config, &core.drawing_framebuffer, &core.drawing_framebuffer) != FRACTUS_STATUS_OK) {
+                    if (fractus_app_ensure_drawing_framebuffer_size(&config, &core.drawing_framebuffer, &core.drawing_framebuffer) != FRACTUS_STATUS_OK) {
                         fractus_app_log("runtime: drawing framebuffer resize failed");
                         running = 0;
                     } else {
@@ -3106,7 +3284,7 @@ int fractus_app_run(void)
                                 &render_feedback,
                                 &render_progress,
                                 &platform,
-                                &legacy_config,
+                                &config,
                                 &core.drawing_framebuffer,
                                 &zone_overlay_framebuffer,
                                 &fonts,
@@ -3123,7 +3301,7 @@ int fractus_app_run(void)
                                         last_saved_filename,
                                         sizeof(last_saved_filename),
                                         &render_progress,
-                                        legacy_config.graphic_output_format),
+                                        config.graphic_output_format),
                                     &render_feedback,
                                     FRACTUS_APP_VIEW_BIOMORPH_CONFIG,
                                     &biomorph_needs_render,
@@ -3171,7 +3349,7 @@ int fractus_app_run(void)
                                     sizeof(runtime_error_message),
                                     last_saved_filename,
                                     sizeof(last_saved_filename),
-                                    legacy_config.graphic_output_format) != FRACTUS_STATUS_OK) {
+                                    config.graphic_output_format) != FRACTUS_STATUS_OK) {
                                 fractus_app_log("runtime: biomorph save failed");
                                 running = 0;
                             }
@@ -3210,7 +3388,7 @@ int fractus_app_run(void)
                     zone_selection.has_first_corner = 0;
                     present_framebuffer = &core.drawing_framebuffer;
                     present_is_drawing = 1;
-                    if (fractus_app_ensure_drawing_framebuffer_size(&legacy_config, &core.drawing_framebuffer, &core.drawing_framebuffer) != FRACTUS_STATUS_OK) {
+                    if (fractus_app_ensure_drawing_framebuffer_size(&config, &core.drawing_framebuffer, &core.drawing_framebuffer) != FRACTUS_STATUS_OK) {
                         fractus_app_log("runtime: drawing framebuffer resize failed");
                         running = 0;
                     } else {
@@ -3232,7 +3410,7 @@ int fractus_app_run(void)
                                     sizeof(runtime_error_message),
                                     last_saved_filename,
                                     sizeof(last_saved_filename),
-                                    legacy_config.graphic_output_format) != FRACTUS_STATUS_OK) {
+                                    config.graphic_output_format) != FRACTUS_STATUS_OK) {
                                 fractus_app_log("runtime: plasma rectangular render failed");
                                 running = 0;
                             } else {
@@ -3253,7 +3431,7 @@ int fractus_app_run(void)
                                     sizeof(runtime_error_message),
                                     last_saved_filename,
                                     sizeof(last_saved_filename),
-                                    legacy_config.graphic_output_format) != FRACTUS_STATUS_OK) {
+                                    config.graphic_output_format) != FRACTUS_STATUS_OK) {
                                 fractus_app_log("runtime: plasma rectangular save failed");
                                 running = 0;
                             }
@@ -3283,13 +3461,92 @@ int fractus_app_run(void)
                             present_is_drawing = 1;
                         }
                     }
+                } else if (view == FRACTUS_APP_VIEW_PLASMA_FRACTINT) {
+                    fractus_size_u32 previous_drawing_size = core.drawing_framebuffer.size;
+                    zone_selection.active = 0;
+                    zone_selection.has_first_corner = 0;
+                    present_framebuffer = &core.drawing_framebuffer;
+                    present_is_drawing = 1;
+                    if (fractus_app_ensure_drawing_framebuffer_size(&config, &core.drawing_framebuffer, &core.drawing_framebuffer) != FRACTUS_STATUS_OK) {
+                        fractus_app_log("runtime: drawing framebuffer resize failed");
+                        running = 0;
+                    } else {
+                        if (previous_drawing_size.width != core.drawing_framebuffer.size.width ||
+                            previous_drawing_size.height != core.drawing_framebuffer.size.height) {
+                            plasma_fractint_needs_render = 1;
+                        }
+                    }
+                    if (running) {
+                        if (plasma_fractint_needs_render) {
+                            render_started_ms = fractus_platform_get_ticks_ms(&platform);
+                            if (fractus_app_render_plasma_fractint(
+                                    &platform,
+                                    &core.drawing_framebuffer,
+                                    &fonts,
+                                    &plasma_fractint_params,
+                                    &render_save_next_graphic,
+                                    runtime_error_message,
+                                    sizeof(runtime_error_message),
+                                    last_saved_filename,
+                                    sizeof(last_saved_filename),
+                                    config.graphic_output_format) != FRACTUS_STATUS_OK) {
+                                fractus_app_log("runtime: plasma fractint render failed");
+                                running = 0;
+                            } else {
+                                plasma_fractint_needs_render = 0;
+                                fractus_app_note_render_time(&platform, render_started_ms, &last_render_ms, &has_render_time);
+                            }
+                        } else if (render_save_next_graphic) {
+                            fractus_graphic_metadata metadata = fractus_graphic_metadata_from_plasma_fractint(
+                                &plasma_fractint_params,
+                                core.drawing_framebuffer.size.width,
+                                core.drawing_framebuffer.size.height);
+                            if (fractus_app_save_next_graphic_if_requested_ex(
+                                    &platform,
+                                    &core.drawing_framebuffer,
+                                    &metadata,
+                                    &render_save_next_graphic,
+                                    runtime_error_message,
+                                    sizeof(runtime_error_message),
+                                    last_saved_filename,
+                                    sizeof(last_saved_filename),
+                                    config.graphic_output_format) != FRACTUS_STATUS_OK) {
+                                fractus_app_log("runtime: plasma fractint save failed");
+                                running = 0;
+                            }
+                        }
+                    }
+                    if (running && (drawing_footer_visible || graphic_metadata_panel_visible)) {
+                        if (fractus_app_copy_framebuffer_for_overlay(&zone_overlay_framebuffer, &core.drawing_framebuffer) != FRACTUS_STATUS_OK) {
+                            fractus_app_log("runtime: plasma fractint overlay copy failed");
+                            running = 0;
+                        } else {
+                            if (drawing_footer_visible) {
+                                (void)fractus_app_draw_drawing_footer_ex(
+                                    &zone_overlay_framebuffer,
+                                    &fonts,
+                                    "ESC o botón derecho: menú - G: grabar - M: metadatos\nF/Del: flujo paleta - +/-: velocidad flujo - I: información",
+                                    last_saved_filename,
+                                    0);
+                            }
+                            if (graphic_metadata_panel_visible) {
+                                fractus_graphic_metadata metadata = fractus_graphic_metadata_from_plasma_fractint(
+                                    &plasma_fractint_params,
+                                    core.drawing_framebuffer.size.width,
+                                    core.drawing_framebuffer.size.height);
+                                (void)fractus_app_draw_graphic_metadata_panel(&zone_overlay_framebuffer, &fonts, &metadata, drawing_footer_visible);
+                            }
+                            present_framebuffer = &zone_overlay_framebuffer;
+                            present_is_drawing = 1;
+                        }
+                    }
                 } else if (view == FRACTUS_APP_VIEW_PLASMA_CIRCULAR) {
                     fractus_size_u32 previous_drawing_size = core.drawing_framebuffer.size;
                     zone_selection.active = 0;
                     zone_selection.has_first_corner = 0;
                     present_framebuffer = &core.drawing_framebuffer;
                     present_is_drawing = 1;
-                    if (fractus_app_ensure_drawing_framebuffer_size(&legacy_config, &core.drawing_framebuffer, &core.drawing_framebuffer) != FRACTUS_STATUS_OK) {
+                    if (fractus_app_ensure_drawing_framebuffer_size(&config, &core.drawing_framebuffer, &core.drawing_framebuffer) != FRACTUS_STATUS_OK) {
                         fractus_app_log("runtime: drawing framebuffer resize failed");
                         running = 0;
                     } else {
@@ -3311,7 +3568,7 @@ int fractus_app_run(void)
                                     sizeof(runtime_error_message),
                                     last_saved_filename,
                                     sizeof(last_saved_filename),
-                                    legacy_config.graphic_output_format) != FRACTUS_STATUS_OK) {
+                                    config.graphic_output_format) != FRACTUS_STATUS_OK) {
                                 fractus_app_log("runtime: circular plasma render failed");
                                 running = 0;
                             } else {
@@ -3332,7 +3589,7 @@ int fractus_app_run(void)
                                     sizeof(runtime_error_message),
                                     last_saved_filename,
                                     sizeof(last_saved_filename),
-                                    legacy_config.graphic_output_format) != FRACTUS_STATUS_OK) {
+                                    config.graphic_output_format) != FRACTUS_STATUS_OK) {
                                 fractus_app_log("runtime: circular plasma save failed");
                                 running = 0;
                             }
@@ -3368,7 +3625,7 @@ int fractus_app_run(void)
                     zone_selection.has_first_corner = 0;
                     present_framebuffer = &core.drawing_framebuffer;
                     present_is_drawing = 1;
-                    if (fractus_app_ensure_drawing_framebuffer_size(&legacy_config, &core.drawing_framebuffer, &core.drawing_framebuffer) != FRACTUS_STATUS_OK) {
+                    if (fractus_app_ensure_drawing_framebuffer_size(&config, &core.drawing_framebuffer, &core.drawing_framebuffer) != FRACTUS_STATUS_OK) {
                         fractus_app_log("runtime: drawing framebuffer resize failed");
                         running = 0;
                     } else {
@@ -3390,7 +3647,7 @@ int fractus_app_run(void)
                                     sizeof(runtime_error_message),
                                     last_saved_filename,
                                     sizeof(last_saved_filename),
-                                    legacy_config.graphic_output_format) != FRACTUS_STATUS_OK) {
+                                    config.graphic_output_format) != FRACTUS_STATUS_OK) {
                                 fractus_app_log("runtime: lorenz render failed");
                                 running = 0;
                             } else {
@@ -3411,7 +3668,7 @@ int fractus_app_run(void)
                                     sizeof(runtime_error_message),
                                     last_saved_filename,
                                     sizeof(last_saved_filename),
-                                    legacy_config.graphic_output_format) != FRACTUS_STATUS_OK) {
+                                    config.graphic_output_format) != FRACTUS_STATUS_OK) {
                                 fractus_app_log("runtime: lorenz save failed");
                                 running = 0;
                             }
@@ -3454,7 +3711,7 @@ int fractus_app_run(void)
                                 sizeof(runtime_error_message),
                                 last_saved_filename,
                                 sizeof(last_saved_filename),
-                                legacy_config.graphic_output_format) != FRACTUS_STATUS_OK) {
+                                config.graphic_output_format) != FRACTUS_STATUS_OK) {
                             fractus_app_log("runtime: loaded graphic save failed");
                             running = 0;
                         }
@@ -3520,7 +3777,7 @@ int fractus_app_run(void)
                 fractus_app_restore_active_palette(
                     &core.drawing_framebuffer,
                     &core.ui_framebuffer,
-                    &legacy_config);
+                    &config);
             }
 
             if (fractus_app_view_is_generated_drawing(previous_view) &&
@@ -3537,7 +3794,7 @@ int fractus_app_run(void)
                 fractus_app_restore_active_palette(
                     &core.drawing_framebuffer,
                     &core.ui_framebuffer,
-                    &legacy_config);
+                    &config);
             }
 
             if (!fractus_app_view_is_generated_drawing(previous_view) &&
@@ -3573,6 +3830,8 @@ int fractus_app_run(void)
                     biomorph_needs_render = 1;
                 } else if (view == FRACTUS_APP_VIEW_PLASMA_RECTANGULAR) {
                     plasma_rectangular_needs_render = 1;
+                } else if (view == FRACTUS_APP_VIEW_PLASMA_FRACTINT) {
+                    plasma_fractint_needs_render = 1;
                 } else if (view == FRACTUS_APP_VIEW_PLASMA_CIRCULAR) {
                     plasma_circular_needs_render = 1;
                 } else if (view == FRACTUS_APP_VIEW_LORENZ) {
@@ -3672,7 +3931,7 @@ int fractus_app_run(void)
 
         if (fractus_app_configure_platform_for_present(
                 &platform,
-                &legacy_config,
+                &config,
                 present_is_drawing) != FRACTUS_STATUS_OK) {
             fractus_app_log("runtime: video mode change failed");
             running = 0;
@@ -3684,7 +3943,7 @@ int fractus_app_run(void)
             fractus_app_log("runtime: present failed");
             (void)fractus_platform_set_video_mode(
                 &platform,
-                config.logical_size,
+                platform_config.logical_size,
                 0,
                 FRACTUS_PLATFORM_WINDOW_FIT_INTEGER);
             (void)fractus_app_set_message(

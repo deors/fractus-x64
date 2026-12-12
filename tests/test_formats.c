@@ -3,12 +3,12 @@
 #include "platform/framebuffer.h"
 #include <string.h>
 
-static int test_legacy_config_defaults(void)
+static int test_config_defaults(void)
 {
-    fractus_legacy_config config;
+    fractus_config config;
     uint32_t i;
 
-    TEST_ASSERT(fractus_legacy_config_init_default(&config) == FRACTUS_STATUS_OK, "Default config init failed");
+    TEST_ASSERT(fractus_config_init_default(&config) == FRACTUS_STATUS_OK, "Default config init failed");
     TEST_ASSERT_EQUAL_INT(250, config.iterations, "Default iterations mismatch");
     TEST_ASSERT_EQUAL_INT(4, config.escape_radius_squared, "Default escape radius mismatch");
     TEST_ASSERT_EQUAL_INT(250, config.biomorph_iterations, "Default biomorph iterations mismatch");
@@ -16,13 +16,18 @@ static int test_legacy_config_defaults(void)
     TEST_ASSERT_EQUAL_INT(10, config.biomorph_cutoff, "Default biomorph cutoff mismatch");
     TEST_ASSERT_EQUAL_INT(1337, (int)config.plasma_rectangular_seed, "Default rectangular plasma seed mismatch");
     TEST_ASSERT_EQUAL_INT(7331, (int)config.plasma_circular_seed, "Default circular plasma seed mismatch");
+    TEST_ASSERT_EQUAL_INT(2718, (int)config.plasma_fractint_seed, "Default fractint plasma seed mismatch");
+    TEST_ASSERT_EQUAL_INT(2, config.plasma_fractint_grain, "Default fractint plasma grain mismatch");
+    TEST_ASSERT_EQUAL_INT(5, config.plasma_rectangular_dispersion, "Default rectangular dispersion mismatch");
+    TEST_ASSERT_EQUAL_INT(320, config.plasma_circular_count, "Default circular count mismatch");
+    TEST_ASSERT_EQUAL_INT(90, config.plasma_circular_radius, "Default circular radius mismatch");
     TEST_ASSERT_EQUAL_INT(FRACTUS_GRAPHIC_OUTPUT_DRSG, config.graphic_output_format, "Default graphic format mismatch");
 
     TEST_ASSERT_EQUAL_INT(121, config.default_palette[0].r, "Default palette entry 0 R mismatch");
     TEST_ASSERT_EQUAL_INT(61, config.default_palette[0].g, "Default palette entry 0 G mismatch");
     TEST_ASSERT_EQUAL_INT(121, config.default_palette[0].b, "Default palette entry 0 B mismatch");
 
-    for (i = 0; i < FRACTUS_LEGACY_PALETTE_DATA_COUNT; ++i) {
+    for (i = 0; i < FRACTUS_PALETTE_SPAN; ++i) {
         TEST_ASSERT_EQUAL_INT(config.palette[i].r, config.default_palette[i].r, "Palette R mismatch with default");
         TEST_ASSERT_EQUAL_INT(config.palette[i].g, config.default_palette[i].g, "Palette G mismatch with default");
         TEST_ASSERT_EQUAL_INT(config.palette[i].b, config.default_palette[i].b, "Palette B mismatch with default");
@@ -31,14 +36,14 @@ static int test_legacy_config_defaults(void)
     return 1;
 }
 
-static int test_legacy_config_save_and_load(void)
+static int test_config_save_and_load(void)
 {
-    fractus_legacy_config original;
-    fractus_legacy_config loaded;
+    fractus_config original;
+    fractus_config loaded;
     const char *test_path = "test_fractus_temp.cfg";
     uint32_t i;
 
-    TEST_ASSERT(fractus_legacy_config_init_default(&original) == FRACTUS_STATUS_OK, "Default config init failed");
+    TEST_ASSERT(fractus_config_init_default(&original) == FRACTUS_STATUS_OK, "Default config init failed");
     original.iterations = 500;
     original.escape_radius_squared = 250;
     original.biomorph_iterations = 25;
@@ -46,10 +51,15 @@ static int test_legacy_config_save_and_load(void)
     original.biomorph_cutoff = 5;
     original.plasma_rectangular_seed = 4242u;
     original.plasma_circular_seed = 9999u;
+    original.plasma_fractint_seed = 3141u;
+    original.plasma_fractint_grain = 17;
+    original.plasma_rectangular_dispersion = 42;
+    original.plasma_circular_count = 640;
+    original.plasma_circular_radius = 120;
     original.drawing_video_mode = 2;
     original.graphic_output_format = (uint8_t)FRACTUS_GRAPHIC_OUTPUT_PNG;
 
-    for (i = 0; i < FRACTUS_LEGACY_PALETTE_DATA_COUNT; ++i) {
+    for (i = 0; i < FRACTUS_PALETTE_SPAN; ++i) {
         original.palette[i].r = (uint8_t)(i & 0xFF);
         original.palette[i].g = (uint8_t)((i * 2u) & 0xFF);
         original.palette[i].b = (uint8_t)((i * 3u) & 0xFF);
@@ -60,8 +70,8 @@ static int test_legacy_config_save_and_load(void)
         original.default_palette[i].a = 255u;
     }
 
-    TEST_ASSERT(fractus_legacy_config_save(test_path, &original) == FRACTUS_STATUS_OK, "Config save failed");
-    TEST_ASSERT(fractus_legacy_config_load(test_path, &loaded) == FRACTUS_STATUS_OK, "Config load failed");
+    TEST_ASSERT(fractus_config_save(test_path, &original) == FRACTUS_STATUS_OK, "Config save failed");
+    TEST_ASSERT(fractus_config_load(test_path, &loaded) == FRACTUS_STATUS_OK, "Config load failed");
 
     TEST_ASSERT_EQUAL_INT(original.iterations, loaded.iterations, "Saved iterations mismatch");
     TEST_ASSERT_EQUAL_INT(original.escape_radius_squared, loaded.escape_radius_squared, "Saved radius mismatch");
@@ -70,10 +80,15 @@ static int test_legacy_config_save_and_load(void)
     TEST_ASSERT_EQUAL_INT(original.biomorph_cutoff, loaded.biomorph_cutoff, "Saved biomorph cutoff mismatch");
     TEST_ASSERT_EQUAL_INT((int)original.plasma_rectangular_seed, (int)loaded.plasma_rectangular_seed, "Saved rectangular seed mismatch");
     TEST_ASSERT_EQUAL_INT((int)original.plasma_circular_seed, (int)loaded.plasma_circular_seed, "Saved circular seed mismatch");
+    TEST_ASSERT_EQUAL_INT((int)original.plasma_fractint_seed, (int)loaded.plasma_fractint_seed, "Saved fractint seed mismatch");
+    TEST_ASSERT_EQUAL_INT(original.plasma_fractint_grain, loaded.plasma_fractint_grain, "Saved fractint grain mismatch");
+    TEST_ASSERT_EQUAL_INT(42, loaded.plasma_rectangular_dispersion, "Saved rectangular dispersion mismatch");
+    TEST_ASSERT_EQUAL_INT(640, loaded.plasma_circular_count, "Saved circular count mismatch");
+    TEST_ASSERT_EQUAL_INT(120, loaded.plasma_circular_radius, "Saved circular radius mismatch");
     TEST_ASSERT_EQUAL_INT(original.drawing_video_mode, loaded.drawing_video_mode, "Saved video mode mismatch");
     TEST_ASSERT_EQUAL_INT(FRACTUS_GRAPHIC_OUTPUT_PNG, loaded.graphic_output_format, "Saved graphic format mismatch");
 
-    for (i = 0; i < FRACTUS_LEGACY_PALETTE_DATA_COUNT; ++i) {
+    for (i = 0; i < FRACTUS_PALETTE_SPAN; ++i) {
         TEST_ASSERT_EQUAL_INT(original.palette[i].r, loaded.palette[i].r, "Palette R mismatch");
         TEST_ASSERT_EQUAL_INT(original.palette[i].g, loaded.palette[i].g, "Palette G mismatch");
         TEST_ASSERT_EQUAL_INT(original.palette[i].b, loaded.palette[i].b, "Palette B mismatch");
@@ -120,7 +135,7 @@ static int test_bmp_save_and_formats_roundtrip(void)
         img.pixels[i] = (uint8_t)(i % 256u);
     }
 
-    TEST_ASSERT(fractus_legacy_bmp_save(bmp_path, &img, &pal) == FRACTUS_STATUS_OK, "BMP save failed");
+    TEST_ASSERT(fractus_bmp_save(bmp_path, &img, &pal) == FRACTUS_STATUS_OK, "BMP save failed");
 
     f = fopen(bmp_path, "rb");
     TEST_ASSERT(f != NULL, "Failed to open saved BMP");
@@ -267,6 +282,22 @@ static int test_graphic_metadata_json_load(void)
     TEST_ASSERT_EQUAL_INT(FRACTUS_BIOMORPH_EQ_SIN_Z, loaded_meta.params.biomorph.equation, "equation mismatch");
     TEST_ASSERT_EQUAL_INT(FRACTUS_BIOMORPH_TRAP_RE_AND_IM, loaded_meta.params.biomorph.trap_mode, "trap_mode mismatch");
 
+    {
+        fractus_plasma_params plasma = {2718u, 2, FRACTUS_PALETTE_OFFSET, FRACTUS_PALETTE_SPAN};
+
+        saved_meta = fractus_graphic_metadata_from_plasma_fractint(&plasma, 640u, 480u);
+        TEST_ASSERT(fractus_graphic_metadata_save_json(test_json, &saved_meta) == FRACTUS_STATUS_OK, "Plasma fractint JSON save failed");
+        TEST_ASSERT(fractus_graphic_metadata_load_json(test_json, &loaded_meta) == FRACTUS_STATUS_OK, "Plasma fractint JSON load failed");
+        remove(test_json);
+        TEST_ASSERT_EQUAL_INT(FRACTUS_GRAPHIC_KIND_PLASMA_FRACTINT, loaded_meta.kind, "Plasma fractint kind mismatch");
+        TEST_ASSERT_EQUAL_INT(640, (int)loaded_meta.width, "Plasma fractint width mismatch");
+        TEST_ASSERT_EQUAL_INT(480, (int)loaded_meta.height, "Plasma fractint height mismatch");
+        TEST_ASSERT_EQUAL_INT(2718, (int)loaded_meta.params.plasma_fractint.seed, "Plasma fractint seed mismatch");
+        TEST_ASSERT_EQUAL_INT(2, (int)loaded_meta.params.plasma_fractint.dispersion, "Plasma fractint grain mismatch");
+        TEST_ASSERT_EQUAL_INT(FRACTUS_PALETTE_OFFSET, loaded_meta.params.plasma_fractint.palette_offset, "Plasma fractint offset mismatch");
+        TEST_ASSERT_EQUAL_INT(FRACTUS_PALETTE_SPAN, loaded_meta.params.plasma_fractint.palette_span, "Plasma fractint span mismatch");
+    }
+
     return 1;
 }
 
@@ -291,8 +322,8 @@ static int graphic_roundtrip(uint32_t width, uint32_t height, int expected_mode)
     image.pixels[(size_t)(height - 1u) * image.pitch_pixels + (width - 1u)] = 219u;
     image.pixels[((size_t)height / 2u) * image.pitch_pixels + (width / 2u)] = 64u;
 
-    TEST_ASSERT(fractus_legacy_graphic_save(path, &image, &palette) == FRACTUS_STATUS_OK, "Graphic save failed");
-    TEST_ASSERT(fractus_legacy_graphic_load(path, &loaded, &loaded_palette, &video_mode) == FRACTUS_STATUS_OK, "Graphic load failed");
+    TEST_ASSERT(fractus_drsg_save(path, &image, &palette) == FRACTUS_STATUS_OK, "Graphic save failed");
+    TEST_ASSERT(fractus_drsg_load(path, &loaded, &loaded_palette, &video_mode) == FRACTUS_STATUS_OK, "Graphic load failed");
     TEST_ASSERT_EQUAL_INT(expected_mode, (int)video_mode, "Graphic video mode mismatch");
     TEST_ASSERT_EQUAL_INT((int)width, (int)loaded.size.width, "Loaded width mismatch");
     TEST_ASSERT_EQUAL_INT((int)height, (int)loaded.size.height, "Loaded height mismatch");
@@ -326,59 +357,190 @@ static int test_graphic_video_mode_roundtrip(void)
     TEST_ASSERT(fractus_indexed_image_init(&image, unknown_size) == FRACTUS_STATUS_OK, "Unknown image init failed");
     TEST_ASSERT(fractus_palette_init_default(&palette) == FRACTUS_STATUS_OK, "Unknown palette init failed");
     TEST_ASSERT(
-        fractus_legacy_graphic_save(path, &image, &palette) == FRACTUS_STATUS_UNSUPPORTED,
+        fractus_drsg_save(path, &image, &palette) == FRACTUS_STATUS_UNSUPPORTED,
         "Unknown size should stay unsupported");
     fractus_indexed_image_shutdown(&image);
     remove(path);
     return 1;
 }
 
-static int test_legacy_config_format_tail(void)
+static int write_cfg_u8(FILE *file, uint8_t value)
 {
-    fractus_legacy_config original;
-    fractus_legacy_config loaded;
-    const char *full_path = "test_fractus_format_full.cfg";
-    const char *short_path = "test_fractus_format_short.cfg";
-    uint8_t bytes[4096];
+    return fputc((int)value, file) != EOF;
+}
+
+static int write_cfg_u16(FILE *file, uint16_t value)
+{
+    return write_cfg_u8(file, (uint8_t)(value & 0xffu)) &&
+        write_cfg_u8(file, (uint8_t)((value >> 8) & 0xffu));
+}
+
+static int write_cfg_u32(FILE *file, uint32_t value)
+{
+    return write_cfg_u16(file, (uint16_t)(value & 0xffffu)) &&
+        write_cfg_u16(file, (uint16_t)((value >> 16) & 0xffffu));
+}
+
+static int write_cfg_header(FILE *file, uint16_t version, uint16_t header_size)
+{
+    return write_cfg_u8(file, FRACTUS_CONFIG_MAGIC_0) &&
+        write_cfg_u8(file, FRACTUS_CONFIG_MAGIC_1) &&
+        write_cfg_u8(file, FRACTUS_CONFIG_MAGIC_2) &&
+        write_cfg_u8(file, FRACTUS_CONFIG_MAGIC_3) &&
+        write_cfg_u16(file, version) &&
+        write_cfg_u16(file, header_size);
+}
+
+static int write_cfg_u8_record(FILE *file, uint16_t id, uint8_t value)
+{
+    return write_cfg_u16(file, id) && write_cfg_u32(file, 1u) && write_cfg_u8(file, value);
+}
+
+static int write_cfg_i16_record(FILE *file, uint16_t id, int16_t value)
+{
+    return write_cfg_u16(file, id) && write_cfg_u32(file, 2u) && write_cfg_u16(file, (uint16_t)value);
+}
+
+static int write_cfg_u32_record(FILE *file, uint16_t id, uint32_t value)
+{
+    return write_cfg_u16(file, id) && write_cfg_u32(file, 4u) && write_cfg_u32(file, value);
+}
+
+static void preset_rejected_config(fractus_config *config)
+{
+    memset(config, 0, sizeof(*config));
+    config->iterations = 111;
+    config->graphic_output_format = (uint8_t)FRACTUS_GRAPHIC_OUTPUT_PNG;
+    config->plasma_rectangular_seed = 7u;
+}
+
+static int rejected_config_unchanged(const fractus_config *config)
+{
+    return config->iterations == 111 &&
+        config->graphic_output_format == (uint8_t)FRACTUS_GRAPHIC_OUTPUT_PNG &&
+        config->plasma_rectangular_seed == 7u;
+}
+
+static int test_config_records(void)
+{
+    fractus_config original;
+    fractus_config loaded;
+    const char *path = "test_fractus_records.cfg";
     FILE *file;
-    size_t read_count;
-    size_t written;
 
-    TEST_ASSERT(fractus_legacy_config_init_default(&original) == FRACTUS_STATUS_OK, "Format tail init failed");
-    original.iterations = 321;
-    original.plasma_circular_seed = 4242u;
-    original.graphic_output_format = (uint8_t)FRACTUS_GRAPHIC_OUTPUT_BMP;
-    TEST_ASSERT(fractus_legacy_config_save(full_path, &original) == FRACTUS_STATUS_OK, "Format tail save failed");
+    remove(path);
+    TEST_ASSERT(fractus_config_init_default(&original) == FRACTUS_STATUS_OK, "Record init failed");
+    original.plasma_fractint_grain = 0;
+    original.plasma_rectangular_dispersion = 900;
+    original.plasma_circular_count = 2;
+    original.plasma_circular_radius = 0;
+    original.plasma_rectangular_seed = 0u;
+    TEST_ASSERT(fractus_config_save(path, &original) == FRACTUS_STATUS_OK, "Normalize grain 0 save failed");
+    TEST_ASSERT(fractus_config_load(path, &loaded) == FRACTUS_STATUS_OK, "Normalize grain 0 load failed");
+    TEST_ASSERT_EQUAL_INT(2, loaded.plasma_fractint_grain, "Grain 0 should save as 2");
+    TEST_ASSERT_EQUAL_INT(5, loaded.plasma_rectangular_dispersion, "Dispersion 900 should save as 5");
+    TEST_ASSERT_EQUAL_INT(320, loaded.plasma_circular_count, "Count 2 should save as 320");
+    TEST_ASSERT_EQUAL_INT(90, loaded.plasma_circular_radius, "Radius 0 should save as 90");
+    TEST_ASSERT_EQUAL_INT(1337, (int)loaded.plasma_rectangular_seed, "Rectangular seed 0 should save as 1337");
 
-    file = fopen(full_path, "rb");
-    TEST_ASSERT(file != NULL, "Format tail read failed");
-    read_count = fread(bytes, 1u, sizeof(bytes), file);
+    original.plasma_fractint_grain = 99;
+    TEST_ASSERT(fractus_config_save(path, &original) == FRACTUS_STATUS_OK, "Normalize grain 99 save failed");
+    TEST_ASSERT(fractus_config_load(path, &loaded) == FRACTUS_STATUS_OK, "Normalize grain 99 load failed");
+    TEST_ASSERT_EQUAL_INT(2, loaded.plasma_fractint_grain, "Grain 99 should save as 2");
+    TEST_ASSERT_EQUAL_INT(1337, (int)loaded.plasma_rectangular_seed, "Rectangular seed should stay normalized");
+
+    preset_rejected_config(&loaded);
+    file = fopen(path, "wb");
+    TEST_ASSERT(file != NULL, "Foreign file create failed");
+    TEST_ASSERT(fwrite("\x01\x01\x01\x01\x01\x01\x01", 1u, 7u, file) == 7u, "Foreign file write failed");
     fclose(file);
-    TEST_ASSERT(read_count > 1u && read_count < sizeof(bytes), "Format tail size unexpected");
+    TEST_ASSERT(fractus_config_load(path, &loaded) == FRACTUS_STATUS_ERROR, "Foreign file should be rejected");
+    TEST_ASSERT(rejected_config_unchanged(&loaded), "Foreign file mutated the caller");
 
-    file = fopen(short_path, "wb");
-    TEST_ASSERT(file != NULL, "Format tail short create failed");
-    written = fwrite(bytes, 1u, read_count - 1u, file);
+    preset_rejected_config(&loaded);
+    file = fopen(path, "wb");
+    TEST_ASSERT(file != NULL, "Truncated record create failed");
+    TEST_ASSERT(write_cfg_header(file, FRACTUS_CONFIG_VERSION, FRACTUS_CONFIG_HEADER_SIZE), "Truncated header write failed");
+    TEST_ASSERT(write_cfg_u16(file, (uint16_t)FRACTUS_CONFIG_RECORD_PLASMA_FRACTINT_GRAIN), "Truncated id write failed");
+    TEST_ASSERT(write_cfg_u32(file, 2u), "Truncated size write failed");
     fclose(file);
-    TEST_ASSERT(written == read_count - 1u, "Format tail short write failed");
-    TEST_ASSERT(fractus_legacy_config_load(short_path, &loaded) == FRACTUS_STATUS_OK, "Short config load failed");
-    TEST_ASSERT_EQUAL_INT(FRACTUS_GRAPHIC_OUTPUT_DRSG, loaded.graphic_output_format, "Short config should keep drsg");
-    TEST_ASSERT_EQUAL_INT(321, loaded.iterations, "Short config iterations mismatch");
-    TEST_ASSERT_EQUAL_INT(4242, (int)loaded.plasma_circular_seed, "Short config circular seed mismatch");
-    TEST_ASSERT_EQUAL_INT(original.drawing_video_mode, loaded.drawing_video_mode, "Short config video mode mismatch");
+    TEST_ASSERT(fractus_config_load(path, &loaded) == FRACTUS_STATUS_ERROR, "Truncated record should be rejected");
+    TEST_ASSERT(rejected_config_unchanged(&loaded), "Truncated record mutated the caller");
 
-    file = fopen(full_path, "r+b");
-    TEST_ASSERT(file != NULL, "Format tail reopen failed");
-    TEST_ASSERT(fseek(file, -1, SEEK_END) == 0, "Format tail seek failed");
-    TEST_ASSERT(fputc(9, file) == 9, "Format tail unknown byte failed");
+    preset_rejected_config(&loaded);
+    file = fopen(path, "wb");
+    TEST_ASSERT(file != NULL, "Version file create failed");
+    TEST_ASSERT(write_cfg_header(file, 2u, FRACTUS_CONFIG_HEADER_SIZE), "Version header write failed");
+    TEST_ASSERT(write_cfg_i16_record(file, (uint16_t)FRACTUS_CONFIG_RECORD_ITERATIONS, 432), "Version record write failed");
     fclose(file);
-    TEST_ASSERT(fractus_legacy_config_load(full_path, &loaded) == FRACTUS_STATUS_OK, "Unknown format load failed");
-    TEST_ASSERT_EQUAL_INT(FRACTUS_GRAPHIC_OUTPUT_DRSG, loaded.graphic_output_format, "Unknown format should fall back to drsg");
-    TEST_ASSERT_EQUAL_INT(321, loaded.iterations, "Unknown format iterations mismatch");
-    TEST_ASSERT_EQUAL_INT(4242, (int)loaded.plasma_circular_seed, "Unknown format circular seed mismatch");
+    TEST_ASSERT(fractus_config_load(path, &loaded) == FRACTUS_STATUS_ERROR, "Version 2 should be rejected");
+    TEST_ASSERT(rejected_config_unchanged(&loaded), "Version 2 mutated the caller");
 
-    remove(full_path);
-    remove(short_path);
+    preset_rejected_config(&loaded);
+    file = fopen(path, "wb");
+    TEST_ASSERT(file != NULL, "Short header create failed");
+    TEST_ASSERT(write_cfg_header(file, FRACTUS_CONFIG_VERSION, 6u), "Short header write failed");
+    fclose(file);
+    TEST_ASSERT(fractus_config_load(path, &loaded) == FRACTUS_STATUS_ERROR, "Header size 6 should be rejected");
+    TEST_ASSERT(rejected_config_unchanged(&loaded), "Short header mutated the caller");
+
+    file = fopen(path, "wb");
+    TEST_ASSERT(file != NULL, "Padded header create failed");
+    TEST_ASSERT(write_cfg_header(file, FRACTUS_CONFIG_VERSION, 10u), "Padded header write failed");
+    TEST_ASSERT(write_cfg_u16(file, 0u), "Padded header bytes write failed");
+    TEST_ASSERT(write_cfg_i16_record(file, (uint16_t)FRACTUS_CONFIG_RECORD_ITERATIONS, 432), "Padded iterations write failed");
+    fclose(file);
+    TEST_ASSERT(fractus_config_load(path, &loaded) == FRACTUS_STATUS_OK, "Padded header load failed");
+    TEST_ASSERT_EQUAL_INT(432, loaded.iterations, "Padded header iterations mismatch");
+    TEST_ASSERT_EQUAL_INT(2, loaded.plasma_fractint_grain, "Padded header should keep the default grain");
+
+    file = fopen(path, "wb");
+    TEST_ASSERT(file != NULL, "Header-only create failed");
+    TEST_ASSERT(write_cfg_header(file, FRACTUS_CONFIG_VERSION, FRACTUS_CONFIG_HEADER_SIZE), "Header-only write failed");
+    fclose(file);
+    loaded.iterations = 9;
+    TEST_ASSERT(fractus_config_load(path, &loaded) == FRACTUS_STATUS_OK, "Header-only load failed");
+    TEST_ASSERT_EQUAL_INT(250, loaded.iterations, "Header-only iterations mismatch");
+    TEST_ASSERT_EQUAL_INT(5, loaded.plasma_rectangular_dispersion, "Header-only dispersion mismatch");
+    TEST_ASSERT_EQUAL_INT(320, loaded.plasma_circular_count, "Header-only circle count mismatch");
+    TEST_ASSERT_EQUAL_INT(90, loaded.plasma_circular_radius, "Header-only radius mismatch");
+    TEST_ASSERT_EQUAL_INT(121, loaded.palette[0].r, "Header-only palette R mismatch");
+    TEST_ASSERT_EQUAL_INT(61, loaded.palette[0].g, "Header-only palette G mismatch");
+    TEST_ASSERT_EQUAL_INT(121, loaded.palette[0].b, "Header-only palette B mismatch");
+
+    file = fopen(path, "wb");
+    TEST_ASSERT(file != NULL, "Custom record create failed");
+    TEST_ASSERT(write_cfg_header(file, FRACTUS_CONFIG_VERSION, FRACTUS_CONFIG_HEADER_SIZE), "Custom header write failed");
+    TEST_ASSERT(write_cfg_u8_record(file, (uint16_t)FRACTUS_CONFIG_RECORD_DRAWING_VIDEO_MODE, 2u), "Custom video write failed");
+    TEST_ASSERT(write_cfg_u8_record(file, (uint16_t)FRACTUS_CONFIG_RECORD_GRAPHIC_OUTPUT_FORMAT, 9u), "Custom format write failed");
+    TEST_ASSERT(write_cfg_i16_record(file, (uint16_t)FRACTUS_CONFIG_RECORD_ITERATIONS, 111), "Custom iterations write failed");
+    TEST_ASSERT(write_cfg_i16_record(file, (uint16_t)FRACTUS_CONFIG_RECORD_ITERATIONS, 777), "Custom iterations rewrite failed");
+    TEST_ASSERT(write_cfg_i16_record(file, (uint16_t)FRACTUS_CONFIG_RECORD_PLASMA_FRACTINT_GRAIN, 17), "Custom grain write failed");
+    TEST_ASSERT(write_cfg_u16(file, (uint16_t)FRACTUS_CONFIG_RECORD_PLASMA_FRACTINT_GRAIN) && write_cfg_u32(file, 1u) && write_cfg_u8(file, 9u), "Wrong-size grain write failed");
+    TEST_ASSERT(write_cfg_u16(file, 200u) && write_cfg_u32(file, 3u) && write_cfg_u8(file, 0xAAu) && write_cfg_u8(file, 0xBBu) && write_cfg_u8(file, 0xCCu), "Unknown record write failed");
+    TEST_ASSERT(write_cfg_u32_record(file, (uint16_t)FRACTUS_CONFIG_RECORD_PLASMA_FRACTINT_SEED, 31415u), "Custom fractint seed write failed");
+    TEST_ASSERT(write_cfg_u32_record(file, (uint16_t)FRACTUS_CONFIG_RECORD_PLASMA_RECTANGULAR_SEED, 0u), "Custom rectangular seed write failed");
+    TEST_ASSERT(write_cfg_u32_record(file, (uint16_t)FRACTUS_CONFIG_RECORD_PLASMA_CIRCULAR_SEED, 0u), "Custom circular seed write failed");
+    TEST_ASSERT(write_cfg_i16_record(file, (uint16_t)FRACTUS_CONFIG_RECORD_PLASMA_RECTANGULAR_DISPERSION, 900), "Custom dispersion write failed");
+    TEST_ASSERT(write_cfg_i16_record(file, (uint16_t)FRACTUS_CONFIG_RECORD_PLASMA_CIRCULAR_COUNT, 2), "Custom count write failed");
+    TEST_ASSERT(write_cfg_i16_record(file, (uint16_t)FRACTUS_CONFIG_RECORD_PLASMA_CIRCULAR_RADIUS, 0), "Custom radius write failed");
+    fclose(file);
+    TEST_ASSERT(fractus_config_load(path, &loaded) == FRACTUS_STATUS_OK, "Custom record load failed");
+    TEST_ASSERT_EQUAL_INT(2, loaded.drawing_video_mode, "Custom video mode mismatch");
+    TEST_ASSERT_EQUAL_INT(FRACTUS_GRAPHIC_OUTPUT_DRSG, loaded.graphic_output_format, "Format 9 should fall back to drsg");
+    TEST_ASSERT_EQUAL_INT(777, loaded.iterations, "Last iterations record should win");
+    TEST_ASSERT_EQUAL_INT(17, loaded.plasma_fractint_grain, "Wrong-size grain should be skipped");
+    TEST_ASSERT_EQUAL_INT(31415, (int)loaded.plasma_fractint_seed, "Unknown record should not desync the fractint seed");
+    TEST_ASSERT_EQUAL_INT(1337, (int)loaded.plasma_rectangular_seed, "Zero rectangular seed should fall back");
+    TEST_ASSERT_EQUAL_INT(7331, (int)loaded.plasma_circular_seed, "Zero circular seed should fall back");
+    TEST_ASSERT_EQUAL_INT(5, loaded.plasma_rectangular_dispersion, "Dispersion 900 should fall back to 5");
+    TEST_ASSERT_EQUAL_INT(320, loaded.plasma_circular_count, "Count 2 should fall back to 320");
+    TEST_ASSERT_EQUAL_INT(90, loaded.plasma_circular_radius, "Radius 0 should fall back to 90");
+    TEST_ASSERT_EQUAL_INT(121, loaded.palette[0].r, "Missing palette R should stay default");
+    TEST_ASSERT_EQUAL_INT(61, loaded.palette[0].g, "Missing palette G should stay default");
+    TEST_ASSERT_EQUAL_INT(121, loaded.palette[0].b, "Missing palette B should stay default");
+
+    remove(path);
     return 1;
 }
 
@@ -434,9 +596,9 @@ static int test_indexed_graphic_roundtrip(void)
 int main(void)
 {
     printf("=== RUNNING FORMATS & CONFIG TESTS ===\n");
-    TEST_RUN(test_legacy_config_defaults);
-    TEST_RUN(test_legacy_config_save_and_load);
-    TEST_RUN(test_legacy_config_format_tail);
+    TEST_RUN(test_config_defaults);
+    TEST_RUN(test_config_save_and_load);
+    TEST_RUN(test_config_records);
     TEST_RUN(test_indexed_graphic_roundtrip);
     TEST_RUN(test_palette_operations);
     TEST_RUN(test_bmp_save_and_formats_roundtrip);

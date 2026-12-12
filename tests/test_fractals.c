@@ -127,8 +127,8 @@ static int test_plasma_rendering(void)
         }
     }
 
-    /* Legacy circular plasma */
-    TEST_ASSERT(fractus_fractal_render_plasma_circular_legacy(&fb1, &circ_params) == FRACTUS_STATUS_OK, "Plasma circular legacy render failed");
+    /* Overlapping filled circles. */
+    TEST_ASSERT(fractus_fractal_render_plasma_circle_overlap(&fb1, &circ_params) == FRACTUS_STATUS_OK, "Plasma circle overlap render failed");
 
     fractus_framebuffer_shutdown(&fb1);
     fractus_framebuffer_shutdown(&fb2);
@@ -187,6 +187,99 @@ static int test_plasma_rectangular_gradient(void)
     }
 
     fractus_framebuffer_shutdown(&fb);
+    return 1;
+}
+
+/* Fractint plasma: grain is resolution-independent. The first rectangle's
+   edge midpoints and center match across sizes, and the center is the mean
+   of those four midpoints. */
+static int test_plasma_fractint(void)
+{
+    fractus_framebuffer small_a;
+    fractus_framebuffer small_b;
+    fractus_framebuffer wide;
+    fractus_size_u32 small = {80u, 60u};
+    fractus_size_u32 large = {400u, 200u};
+    fractus_plasma_params params = {1337u, 2, FRACTUS_PALETTE_OFFSET, FRACTUS_PALETTE_SPAN};
+    uint32_t x;
+    uint32_t y;
+    uint8_t top_s = 0u;
+    uint8_t right_s = 0u;
+    uint8_t bottom_s = 0u;
+    uint8_t left_s = 0u;
+    uint8_t center_s = 0u;
+    uint8_t top_l = 0u;
+    uint8_t right_l = 0u;
+    uint8_t bottom_l = 0u;
+    uint8_t left_l = 0u;
+    uint8_t center_l = 0u;
+    uint8_t corner_00 = 0u;
+    uint8_t corner_10 = 0u;
+    uint8_t corner_11 = 0u;
+    uint8_t corner_01 = 0u;
+    uint32_t edge_mean;
+    uint32_t corner_mean;
+
+    TEST_ASSERT(fractus_framebuffer_init(&small_a, small) == FRACTUS_STATUS_OK, "Fractint framebuffer init failed");
+    TEST_ASSERT(fractus_framebuffer_init(&small_b, small) == FRACTUS_STATUS_OK, "Fractint framebuffer 2 init failed");
+    TEST_ASSERT(fractus_framebuffer_init(&wide, large) == FRACTUS_STATUS_OK, "Fractint wide framebuffer init failed");
+    TEST_ASSERT(fractus_fractal_render_plasma_fractint(&small_a, &params) == FRACTUS_STATUS_OK, "Fractint plasma render failed");
+    TEST_ASSERT(fractus_fractal_render_plasma_fractint(&small_b, &params) == FRACTUS_STATUS_OK, "Fractint plasma render 2 failed");
+    TEST_ASSERT(fractus_fractal_render_plasma_fractint(&wide, &params) == FRACTUS_STATUS_OK, "Fractint wide plasma render failed");
+
+    for (y = 0u; y < small.height; ++y) {
+        for (x = 0u; x < small.width; ++x) {
+            uint8_t p1 = 0u;
+            uint8_t p2 = 0u;
+            TEST_ASSERT(fractus_framebuffer_get_pixel(&small_a, x, y, &p1) == FRACTUS_STATUS_OK, "Get fractint pixel failed");
+            TEST_ASSERT(fractus_framebuffer_get_pixel(&small_b, x, y, &p2) == FRACTUS_STATUS_OK, "Get fractint pixel 2 failed");
+            TEST_ASSERT_EQUAL_INT(p1, p2, "Fractint plasma deterministic pixel mismatch");
+            TEST_ASSERT(p1 >= 1u, "Fractint plasma wrote the empty index");
+        }
+    }
+
+    TEST_ASSERT(fractus_framebuffer_get_pixel(&small_a, 39u, 0u, &top_s) == FRACTUS_STATUS_OK, "Fractint small top failed");
+    TEST_ASSERT(fractus_framebuffer_get_pixel(&small_a, 79u, 29u, &right_s) == FRACTUS_STATUS_OK, "Fractint small right failed");
+    TEST_ASSERT(fractus_framebuffer_get_pixel(&small_a, 39u, 59u, &bottom_s) == FRACTUS_STATUS_OK, "Fractint small bottom failed");
+    TEST_ASSERT(fractus_framebuffer_get_pixel(&small_a, 0u, 29u, &left_s) == FRACTUS_STATUS_OK, "Fractint small left failed");
+    TEST_ASSERT(fractus_framebuffer_get_pixel(&small_a, 39u, 29u, &center_s) == FRACTUS_STATUS_OK, "Fractint small center failed");
+    TEST_ASSERT(fractus_framebuffer_get_pixel(&wide, 199u, 0u, &top_l) == FRACTUS_STATUS_OK, "Fractint wide top failed");
+    TEST_ASSERT(fractus_framebuffer_get_pixel(&wide, 399u, 99u, &right_l) == FRACTUS_STATUS_OK, "Fractint wide right failed");
+    TEST_ASSERT(fractus_framebuffer_get_pixel(&wide, 199u, 199u, &bottom_l) == FRACTUS_STATUS_OK, "Fractint wide bottom failed");
+    TEST_ASSERT(fractus_framebuffer_get_pixel(&wide, 0u, 99u, &left_l) == FRACTUS_STATUS_OK, "Fractint wide left failed");
+    TEST_ASSERT(fractus_framebuffer_get_pixel(&wide, 199u, 99u, &center_l) == FRACTUS_STATUS_OK, "Fractint wide center failed");
+    TEST_ASSERT_EQUAL_INT(top_s, top_l, "Fractint top midpoint depends on the pixel span");
+    TEST_ASSERT_EQUAL_INT(right_s, right_l, "Fractint right midpoint depends on the pixel span");
+    TEST_ASSERT_EQUAL_INT(bottom_s, bottom_l, "Fractint bottom midpoint depends on the pixel span");
+    TEST_ASSERT_EQUAL_INT(left_s, left_l, "Fractint left midpoint depends on the pixel span");
+    TEST_ASSERT_EQUAL_INT(center_s, center_l, "Fractint center depends on the pixel span");
+
+    edge_mean = ((uint32_t)top_s + (uint32_t)right_s + (uint32_t)bottom_s + (uint32_t)left_s + 2u) >> 2;
+    TEST_ASSERT_EQUAL_INT((int)edge_mean, (int)center_s, "Fractint center is not the edge-midpoint mean");
+
+    TEST_ASSERT(fractus_framebuffer_get_pixel(&small_a, 0u, 0u, &corner_00) == FRACTUS_STATUS_OK, "Fractint corner 00 failed");
+    TEST_ASSERT(fractus_framebuffer_get_pixel(&small_a, 79u, 0u, &corner_10) == FRACTUS_STATUS_OK, "Fractint corner 10 failed");
+    TEST_ASSERT(fractus_framebuffer_get_pixel(&small_a, 79u, 59u, &corner_11) == FRACTUS_STATUS_OK, "Fractint corner 11 failed");
+    TEST_ASSERT(fractus_framebuffer_get_pixel(&small_a, 0u, 59u, &corner_01) == FRACTUS_STATUS_OK, "Fractint corner 01 failed");
+    corner_mean = ((uint32_t)corner_00 + (uint32_t)corner_10 + (uint32_t)corner_11 + (uint32_t)corner_01 + 2u) >> 2;
+    if (center_s == corner_mean) {
+        printf(
+            "  fractint center %u matches the corner mean; edges %u %u %u %u corners %u %u %u %u\n",
+            center_s,
+            top_s,
+            right_s,
+            bottom_s,
+            left_s,
+            corner_00,
+            corner_10,
+            corner_11,
+            corner_01);
+    }
+    TEST_ASSERT(center_s != corner_mean, "Fractint center collapsed to the corner mean");
+
+    fractus_framebuffer_shutdown(&small_a);
+    fractus_framebuffer_shutdown(&small_b);
+    fractus_framebuffer_shutdown(&wide);
     return 1;
 }
 
@@ -620,6 +713,7 @@ int main(void)
     TEST_RUN(test_julia_rendering);
     TEST_RUN(test_plasma_rendering);
     TEST_RUN(test_plasma_rectangular_gradient);
+    TEST_RUN(test_plasma_fractint);
     TEST_RUN(test_palette_cycling);
     TEST_RUN(test_lorenz_rendering);
     TEST_REPORT();

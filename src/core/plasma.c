@@ -183,6 +183,190 @@ fractus_status fractus_fractal_render_plasma(
         (int32_t)framebuffer->size.height - 1);
 }
 
+/* Fractint 18: la amplitud es 320 >> nivel, no el lado en píxeles.
+   El centro es la media de los cuatro puntos medios ya desplazados. */
+static uint8_t fractus_plasma_fractint_corner(const fractus_plasma_params *params)
+{
+    uint32_t min_color;
+    uint32_t max_color;
+    uint32_t pcolors;
+    uint32_t value;
+
+    fractus_plasma_color_limits(params, &min_color, &max_color);
+    pcolors = max_color - min_color + 1u;
+    if (pcolors < 2u) {
+        return (uint8_t)min_color;
+    }
+
+    value = (((uint32_t)(rand() % 32768) / pcolors) * (pcolors - 1u)) >> 7;
+    if (value >= pcolors) {
+        value = pcolors - 1u;
+    }
+
+    return (uint8_t)(min_color + value);
+}
+
+static fractus_status fractus_plasma_fractint_adjust(
+    fractus_framebuffer *framebuffer,
+    const fractus_plasma_params *params,
+    int32_t iparmx,
+    int32_t recur1,
+    int32_t xa,
+    int32_t ya,
+    int32_t x,
+    int32_t y,
+    int32_t xb,
+    int32_t yb,
+    uint8_t *written)
+{
+    uint8_t current;
+    uint8_t a;
+    uint8_t b;
+    int32_t displacement;
+    int32_t value;
+    uint32_t min_color;
+    uint32_t max_color;
+
+    if (fractus_framebuffer_get_pixel(framebuffer, (uint32_t)x, (uint32_t)y, &current) != FRACTUS_STATUS_OK) {
+        return FRACTUS_STATUS_ERROR;
+    }
+
+    if (current != 0u) {
+        *written = current;
+        return FRACTUS_STATUS_OK;
+    }
+
+    if (fractus_framebuffer_get_pixel(framebuffer, (uint32_t)xa, (uint32_t)ya, &a) != FRACTUS_STATUS_OK ||
+        fractus_framebuffer_get_pixel(framebuffer, (uint32_t)xb, (uint32_t)yb, &b) != FRACTUS_STATUS_OK) {
+        return FRACTUS_STATUS_ERROR;
+    }
+
+    displacement = (iparmx * ((rand() % 32768) - 16383) * recur1) >> 18;
+    value = (((int32_t)a + (int32_t)b + 1) >> 1) + displacement;
+    fractus_plasma_color_limits(params, &min_color, &max_color);
+
+    if (value < (int32_t)min_color) {
+        value = (int32_t)min_color;
+    }
+    if (value > (int32_t)max_color) {
+        value = (int32_t)max_color;
+    }
+
+    *written = (uint8_t)value;
+    return fractus_framebuffer_set_pixel(framebuffer, (uint32_t)x, (uint32_t)y, *written);
+}
+
+static fractus_status fractus_plasma_fractint_divide(
+    fractus_framebuffer *framebuffer,
+    const fractus_plasma_params *params,
+    int32_t iparmx,
+    int32_t x1,
+    int32_t y1,
+    int32_t x2,
+    int32_t y2,
+    int32_t recur_level)
+{
+    int32_t x;
+    int32_t y;
+    int32_t recur1;
+    uint8_t edge;
+    uint32_t sum;
+    uint8_t center;
+    uint32_t average;
+    uint32_t min_color;
+    uint32_t max_color;
+
+    if (x2 - x1 < 2 && y2 - y1 < 2) {
+        return FRACTUS_STATUS_OK;
+    }
+
+    ++recur_level;
+    recur1 = (recur_level >= 16) ? 0 : (320 >> recur_level);
+    x = (x1 + x2) >> 1;
+    y = (y1 + y2) >> 1;
+
+    if (fractus_plasma_fractint_adjust(framebuffer, params, iparmx, recur1, x1, y1, x, y1, x2, y1, &edge) != FRACTUS_STATUS_OK) {
+        return FRACTUS_STATUS_ERROR;
+    }
+    sum = edge;
+    if (fractus_plasma_fractint_adjust(framebuffer, params, iparmx, recur1, x2, y1, x2, y, x2, y2, &edge) != FRACTUS_STATUS_OK) {
+        return FRACTUS_STATUS_ERROR;
+    }
+    sum += edge;
+    if (fractus_plasma_fractint_adjust(framebuffer, params, iparmx, recur1, x1, y2, x, y2, x2, y2, &edge) != FRACTUS_STATUS_OK) {
+        return FRACTUS_STATUS_ERROR;
+    }
+    sum += edge;
+    if (fractus_plasma_fractint_adjust(framebuffer, params, iparmx, recur1, x1, y1, x1, y, x1, y2, &edge) != FRACTUS_STATUS_OK) {
+        return FRACTUS_STATUS_ERROR;
+    }
+    sum += edge;
+
+    if (fractus_framebuffer_get_pixel(framebuffer, (uint32_t)x, (uint32_t)y, &center) != FRACTUS_STATUS_OK) {
+        return FRACTUS_STATUS_ERROR;
+    }
+
+    if (center == 0u) {
+        average = (sum + 2u) >> 2;
+        fractus_plasma_color_limits(params, &min_color, &max_color);
+        if (average < min_color) {
+            average = min_color;
+        }
+        if (average > max_color) {
+            average = max_color;
+        }
+        if (fractus_framebuffer_set_pixel(framebuffer, (uint32_t)x, (uint32_t)y, (uint8_t)average) != FRACTUS_STATUS_OK) {
+            return FRACTUS_STATUS_ERROR;
+        }
+    }
+
+    if (fractus_plasma_fractint_divide(framebuffer, params, iparmx, x1, y1, x, y, recur_level) != FRACTUS_STATUS_OK ||
+        fractus_plasma_fractint_divide(framebuffer, params, iparmx, x, y1, x2, y, recur_level) != FRACTUS_STATUS_OK ||
+        fractus_plasma_fractint_divide(framebuffer, params, iparmx, x, y, x2, y2, recur_level) != FRACTUS_STATUS_OK ||
+        fractus_plasma_fractint_divide(framebuffer, params, iparmx, x1, y, x, y2, recur_level) != FRACTUS_STATUS_OK) {
+        return FRACTUS_STATUS_ERROR;
+    }
+
+    return FRACTUS_STATUS_OK;
+}
+
+fractus_status fractus_fractal_render_plasma_fractint(
+    fractus_framebuffer *framebuffer,
+    const fractus_plasma_params *params)
+{
+    int32_t iparmx;
+
+    if (framebuffer == NULL || params == NULL || !framebuffer->initialized ||
+        params->palette_span == 0u || params->dispersion <= 0) {
+        return FRACTUS_STATUS_INVALID_ARGUMENT;
+    }
+
+    iparmx = params->dispersion * 8;
+    if (iparmx > 800) {
+        iparmx = 800;
+    }
+
+    srand(params->seed);
+
+    if (fractus_framebuffer_clear(framebuffer, 0u) != FRACTUS_STATUS_OK ||
+        fractus_framebuffer_set_pixel(framebuffer, 0u, 0u, fractus_plasma_fractint_corner(params)) != FRACTUS_STATUS_OK ||
+        fractus_framebuffer_set_pixel(framebuffer, framebuffer->size.width - 1u, 0u, fractus_plasma_fractint_corner(params)) != FRACTUS_STATUS_OK ||
+        fractus_framebuffer_set_pixel(framebuffer, framebuffer->size.width - 1u, framebuffer->size.height - 1u, fractus_plasma_fractint_corner(params)) != FRACTUS_STATUS_OK ||
+        fractus_framebuffer_set_pixel(framebuffer, 0u, framebuffer->size.height - 1u, fractus_plasma_fractint_corner(params)) != FRACTUS_STATUS_OK) {
+        return FRACTUS_STATUS_ERROR;
+    }
+
+    return fractus_plasma_fractint_divide(
+        framebuffer,
+        params,
+        iparmx,
+        0,
+        0,
+        (int32_t)framebuffer->size.width - 1,
+        (int32_t)framebuffer->size.height - 1,
+        0);
+}
+
 fractus_status fractus_fractal_render_plasma_circular(
     fractus_framebuffer *framebuffer,
     const fractus_plasma_circular_params *params)
@@ -306,7 +490,7 @@ fractus_status fractus_fractal_render_plasma_circular(
     return FRACTUS_STATUS_OK;
 }
 
-fractus_status fractus_fractal_render_plasma_circular_legacy(
+fractus_status fractus_fractal_render_plasma_circle_overlap(
     fractus_framebuffer *framebuffer,
     const fractus_plasma_circular_params *params)
 {

@@ -132,6 +132,7 @@ int fractus_app_view_is_generated_drawing(fractus_app_view view)
            view == FRACTUS_APP_VIEW_JULIA_DEM ||
            view == FRACTUS_APP_VIEW_BIOMORPH ||
            view == FRACTUS_APP_VIEW_PLASMA_RECTANGULAR ||
+           view == FRACTUS_APP_VIEW_PLASMA_FRACTINT ||
            view == FRACTUS_APP_VIEW_PLASMA_CIRCULAR ||
            view == FRACTUS_APP_VIEW_LORENZ;
 }
@@ -161,7 +162,7 @@ fractus_status fractus_app_resolve_numbered_write_path(
         return FRACTUS_STATUS_INVALID_ARGUMENT;
     }
 
-    if (fractus_formats_resolve_legacy_directory(platform, directory_name, directory_path, sizeof(directory_path)) != FRACTUS_STATUS_OK) {
+    if (fractus_formats_resolve_directory(platform, directory_name, directory_path, sizeof(directory_path)) != FRACTUS_STATUS_OK) {
         return FRACTUS_STATUS_ERROR;
     }
 
@@ -204,7 +205,7 @@ fractus_status fractus_app_resolve_graphic_write_path(
     }
 
     chosen = fractus_graphic_output_extension(graphic_output_format);
-    if (fractus_formats_resolve_legacy_directory(platform, "dibujos", directory_path, sizeof(directory_path)) != FRACTUS_STATUS_OK) {
+    if (fractus_formats_resolve_directory(platform, "dibujos", directory_path, sizeof(directory_path)) != FRACTUS_STATUS_OK) {
         return FRACTUS_STATUS_ERROR;
     }
 
@@ -283,7 +284,7 @@ fractus_status fractus_app_sync_framebuffer_palette(
 }
 
 fractus_status fractus_app_resolve_drawing_video_mode(
-    const fractus_legacy_config *config,
+    const fractus_config *config,
     fractus_size_u32 *size,
     int *fullscreen)
 {
@@ -367,7 +368,7 @@ fractus_status fractus_app_resize_drawing_framebuffer(
 }
 
 fractus_status fractus_app_ensure_drawing_framebuffer_size(
-    const fractus_legacy_config *config,
+    const fractus_config *config,
     fractus_framebuffer *framebuffer,
     const fractus_framebuffer *palette_source)
 {
@@ -388,7 +389,7 @@ fractus_status fractus_app_ensure_drawing_framebuffer_size(
 
 fractus_status fractus_app_configure_platform_for_present(
     fractus_platform_context *platform,
-    const fractus_legacy_config *config,
+    const fractus_config *config,
     int drawing)
 {
     fractus_size_u32 size;
@@ -1532,14 +1533,21 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
         break;
 
     case FRACTUS_GRAPHIC_KIND_PLASMA_RECTANGULAR:
-        (void)snprintf(title, sizeof(title), "Plasma Rectangular");
+        (void)snprintf(title, sizeof(title), "Punto medio");
         (void)snprintf(lines[line_count++], sizeof(lines[0]), "Resolucion: %ux%u", (unsigned)metadata->width, (unsigned)metadata->height);
         (void)snprintf(lines[line_count++], sizeof(lines[0]), "Semilla: %u", (unsigned)metadata->params.plasma_rectangular.seed);
         (void)snprintf(lines[line_count++], sizeof(lines[0]), "Dispersion: %d", (int)metadata->params.plasma_rectangular.dispersion);
         break;
 
+    case FRACTUS_GRAPHIC_KIND_PLASMA_FRACTINT:
+        (void)snprintf(title, sizeof(title), "Brent Mulvey");
+        (void)snprintf(lines[line_count++], sizeof(lines[0]), "Resolucion: %ux%u", (unsigned)metadata->width, (unsigned)metadata->height);
+        (void)snprintf(lines[line_count++], sizeof(lines[0]), "Semilla: %u", (unsigned)metadata->params.plasma_fractint.seed);
+        (void)snprintf(lines[line_count++], sizeof(lines[0]), "Grano: %d", (int)metadata->params.plasma_fractint.dispersion);
+        break;
+
     case FRACTUS_GRAPHIC_KIND_PLASMA_CIRCULAR:
-        (void)snprintf(title, sizeof(title), "Plasma Circular");
+        (void)snprintf(title, sizeof(title), "Senoidal");
         (void)snprintf(lines[line_count++], sizeof(lines[0]), "Resolucion: %ux%u", (unsigned)metadata->width, (unsigned)metadata->height);
         (void)snprintf(lines[line_count++], sizeof(lines[0]), "Semilla: %u", (unsigned)metadata->params.plasma_circular.seed);
         (void)snprintf(lines[line_count++], sizeof(lines[0]), "Circulos: %d | Radio max: %d",

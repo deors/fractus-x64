@@ -36,37 +36,37 @@ size_t fractus_app_list_palette_files(
 fractus_status fractus_app_load_palette_into_state(
     const char *palette_path,
     fractus_framebuffer *framebuffer,
-    fractus_legacy_config *config,
+    fractus_config *config,
     const char *cfg_path);
 
 fractus_status fractus_app_load_graphic_palette_into_state(
     const char *graphic_path,
     fractus_framebuffer *framebuffer,
-    fractus_legacy_config *config,
+    fractus_config *config,
     const char *cfg_path);
 
 fractus_status fractus_app_restore_default_palette(
     const fractus_platform_context *platform,
     fractus_framebuffer *framebuffer,
-    fractus_legacy_config *config,
+    fractus_config *config,
     const char *cfg_path);
 
 fractus_status fractus_app_save_current_palette_file(
     const fractus_platform_context *platform,
     const fractus_framebuffer *framebuffer,
-    fractus_legacy_config *config,
+    fractus_config *config,
     const char *cfg_path);
 
 fractus_status fractus_app_load_graphic_into_state(
     const char *graphic_path,
     fractus_framebuffer *framebuffer,
-    fractus_legacy_config *config,
+    fractus_config *config,
     const char *cfg_path);
 
 fractus_status fractus_app_load_graphic_into_state_ex(
     const char *graphic_path,
     fractus_framebuffer *framebuffer,
-    fractus_legacy_config *config,
+    fractus_config *config,
     const char *cfg_path,
     fractus_graphic_metadata *out_metadata,
     int *out_has_metadata);
@@ -76,7 +76,7 @@ fractus_status fractus_app_change_graphic_palette_into_state(
     const char *graphic_path,
     const char *palette_path,
     fractus_framebuffer *framebuffer,
-    fractus_legacy_config *config,
+    fractus_config *config,
     const char *cfg_path);
 
 fractus_status fractus_app_save_current_graphic_file(
@@ -117,7 +117,7 @@ fractus_status fractus_app_run_load_graphic_view(
     const fractus_app_graphic_file *graphic_files,
     size_t graphic_file_count,
     size_t *graphic_file_page,
-    fractus_legacy_config *legacy_config,
+    fractus_config *config,
     const char *cfg_path,
     fractus_graphic_metadata *loaded_metadata,
     int *has_loaded_metadata,
@@ -131,7 +131,7 @@ fractus_status fractus_app_run_load_palette_view(
     const fractus_app_palette_file *palette_files,
     size_t palette_file_count,
     size_t *palette_file_page,
-    fractus_legacy_config *legacy_config,
+    fractus_config *config,
     const char *cfg_path,
     fractus_app_view *view);
 
@@ -143,7 +143,7 @@ fractus_status fractus_app_run_load_graphic_palette_view(
     const fractus_app_graphic_file *graphic_files,
     size_t graphic_file_count,
     size_t *graphic_file_page,
-    fractus_legacy_config *legacy_config,
+    fractus_config *config,
     const char *cfg_path,
     fractus_app_view *view);
 
@@ -161,7 +161,7 @@ fractus_status fractus_app_run_change_graphic_palette_graphic_view(
     size_t *palette_file_page,
     char *selected_graphic_path,
     size_t selected_graphic_path_size,
-    fractus_legacy_config *legacy_config,
+    fractus_config *config,
     const char *cfg_path,
     fractus_app_view *view);
 
@@ -175,7 +175,7 @@ fractus_status fractus_app_run_change_graphic_palette_palette_view(
     size_t palette_file_count,
     size_t *palette_file_page,
     char *selected_graphic_path,
-    fractus_legacy_config *legacy_config,
+    fractus_config *config,
     const char *cfg_path,
     char *error_message,
     size_t error_message_size,
@@ -214,7 +214,7 @@ fractus_status fractus_app_run_palette_edit_color_view(
     const fractus_font_library *fonts,
     fractus_ui_context *ui,
     const char *cfg_path,
-    fractus_legacy_config *legacy_config,
+    fractus_config *config,
     uint32_t palette_selected_index,
     fractus_color_rgba8 palette_original_color,
     fractus_color_rgba8 *palette_pending_color,
@@ -238,7 +238,7 @@ fractus_status fractus_app_run_palette_copy_targets_view(
     const fractus_font_library *fonts,
     fractus_ui_context *ui,
     const char *cfg_path,
-    fractus_legacy_config *legacy_config,
+    fractus_config *config,
     uint32_t palette_copy_source_index,
     fractus_color_rgba8 palette_copy_color,
     fractus_app_view *view);
@@ -257,7 +257,7 @@ fractus_status fractus_app_run_palette_gradient_second_view(
     const fractus_font_library *fonts,
     fractus_ui_context *ui,
     const char *cfg_path,
-    fractus_legacy_config *legacy_config,
+    fractus_config *config,
     uint32_t palette_gradient_first_index,
     fractus_app_view *view);
 

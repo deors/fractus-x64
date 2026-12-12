@@ -23,11 +23,15 @@ fractus_status fractus_fractal_render_plasma(
     fractus_framebuffer *framebuffer,
     const fractus_plasma_params *params);
 
+fractus_status fractus_fractal_render_plasma_fractint(
+    fractus_framebuffer *framebuffer,
+    const fractus_plasma_params *params);
+
 fractus_status fractus_fractal_render_plasma_circular(
     fractus_framebuffer *framebuffer,
     const fractus_plasma_circular_params *params);
 
-fractus_status fractus_fractal_render_plasma_circular_legacy(
+fractus_status fractus_fractal_render_plasma_circle_overlap(
     fractus_framebuffer *framebuffer,
     const fractus_plasma_circular_params *params);
 

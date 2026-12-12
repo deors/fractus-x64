@@ -69,6 +69,8 @@ typedef enum fractus_app_view {
     FRACTUS_APP_VIEW_PLASMA_MENU,
     FRACTUS_APP_VIEW_PLASMA_RECTANGULAR_CONFIG,
     FRACTUS_APP_VIEW_PLASMA_RECTANGULAR,
+    FRACTUS_APP_VIEW_PLASMA_FRACTINT_CONFIG,
+    FRACTUS_APP_VIEW_PLASMA_FRACTINT,
     FRACTUS_APP_VIEW_PLASMA_CIRCULAR_CONFIG,
     FRACTUS_APP_VIEW_PLASMA_CIRCULAR,
     FRACTUS_APP_VIEW_ATTRACTORS_MENU,
@@ -77,6 +79,7 @@ typedef enum fractus_app_view {
     FRACTUS_APP_VIEW_VIDEO_CONFIG,
     FRACTUS_APP_VIEW_GRAPHIC_FORMAT_CONFIG,
     FRACTUS_APP_VIEW_FRACTALS_DEFAULT_CONFIG,
+    FRACTUS_APP_VIEW_FRACTALS_PLASMA_CONFIG,
     FRACTUS_APP_VIEW_LOAD_GRAPHIC,
     FRACTUS_APP_VIEW_LOAD_PALETTE,
     FRACTUS_APP_VIEW_LOAD_GRAPHIC_PALETTE,
@@ -91,7 +94,8 @@ typedef enum fractus_app_view {
     FRACTUS_APP_VIEW_PALETTE_GRADIENT_FIRST,
     FRACTUS_APP_VIEW_PALETTE_GRADIENT_SECOND,
     FRACTUS_APP_VIEW_ERROR,
-    FRACTUS_APP_VIEW_ABOUT
+    FRACTUS_APP_VIEW_ABOUT,
+    FRACTUS_APP_VIEW_CONFIG_FORMAT_NOTICE
 } fractus_app_view;
 
 typedef fractus_ui_button fractus_app_menu_entry;
@@ -181,7 +185,7 @@ fractus_status fractus_app_sync_framebuffer_palette(
     const fractus_framebuffer *source);
 
 fractus_status fractus_app_resolve_drawing_video_mode(
-    const fractus_legacy_config *config,
+    const fractus_config *config,
     fractus_size_u32 *size,
     int *fullscreen);
 
@@ -191,13 +195,13 @@ fractus_status fractus_app_resize_drawing_framebuffer(
     fractus_size_u32 size);
 
 fractus_status fractus_app_ensure_drawing_framebuffer_size(
-    const fractus_legacy_config *config,
+    const fractus_config *config,
     fractus_framebuffer *framebuffer,
     const fractus_framebuffer *palette_source);
 
 fractus_status fractus_app_configure_platform_for_present(
     fractus_platform_context *platform,
-    const fractus_legacy_config *config,
+    const fractus_config *config,
     int drawing);
 
 void fractus_app_build_options_from_entries(

@@ -53,13 +53,13 @@ int main(int argc, char **argv)
     memset(&image, 0, sizeof(image));
     memset(&palette, 0, sizeof(palette));
 
-    status = fractus_legacy_graphic_load(input_path, &image, &palette, &video_mode);
+    status = fractus_drsg_load(input_path, &image, &palette, &video_mode);
     if (status != FRACTUS_STATUS_OK) {
         fprintf(stderr, "Error: No se pudo cargar el archivo DRSG '%s'\n", input_path);
         return 1;
     }
 
-    status = fractus_legacy_palette_save(output_path, &palette);
+    status = fractus_drsp_save(output_path, &palette);
     if (status != FRACTUS_STATUS_OK) {
         fprintf(stderr, "Error: No se pudo guardar la paleta DRSP '%s'\n", output_path);
         fractus_indexed_image_shutdown(&image);

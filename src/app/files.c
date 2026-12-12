@@ -110,7 +110,7 @@ static fractus_status fractus_app_set_palette_entry(
 static fractus_status fractus_app_apply_palette_edit(
     const char *cfg_path,
     fractus_framebuffer *framebuffer,
-    fractus_legacy_config *config,
+    fractus_config *config,
     uint32_t index,
     fractus_color_rgba8 color)
 {
@@ -124,7 +124,7 @@ static fractus_status fractus_app_apply_palette_edit(
 static fractus_status fractus_app_apply_palette_gradient(
     const char *cfg_path,
     fractus_framebuffer *framebuffer,
-    fractus_legacy_config *config,
+    fractus_config *config,
     uint32_t first_index,
     uint32_t second_index)
 {
@@ -183,7 +183,7 @@ static fractus_status fractus_app_apply_palette_gradient(
 fractus_status fractus_app_load_palette_into_state(
     const char *palette_path,
     fractus_framebuffer *framebuffer,
-    fractus_legacy_config *config,
+    fractus_config *config,
     const char *cfg_path)
 {
     fractus_palette palette;
@@ -192,7 +192,7 @@ fractus_status fractus_app_load_palette_into_state(
         return FRACTUS_STATUS_INVALID_ARGUMENT;
     }
 
-    if (fractus_legacy_palette_load(palette_path, &palette) != FRACTUS_STATUS_OK ||
+    if (fractus_drsp_load(palette_path, &palette) != FRACTUS_STATUS_OK ||
         fractus_app_apply_palette(framebuffer, &palette) != FRACTUS_STATUS_OK) {
         return FRACTUS_STATUS_ERROR;
     }
@@ -203,7 +203,7 @@ fractus_status fractus_app_load_palette_into_state(
 fractus_status fractus_app_load_graphic_palette_into_state(
     const char *graphic_path,
     fractus_framebuffer *framebuffer,
-    fractus_legacy_config *config,
+    fractus_config *config,
     const char *cfg_path)
 {
     fractus_indexed_image image;
@@ -232,7 +232,7 @@ fractus_status fractus_app_load_graphic_palette_into_state(
 fractus_status fractus_app_restore_default_palette(
     const fractus_platform_context *platform,
     fractus_framebuffer *framebuffer,
-    fractus_legacy_config *config,
+    fractus_config *config,
     const char *cfg_path)
 {
     uint32_t i;
@@ -243,8 +243,8 @@ fractus_status fractus_app_restore_default_palette(
         return FRACTUS_STATUS_INVALID_ARGUMENT;
     }
 
-    canonical = fractus_legacy_default_palette();
-    for (i = 0u; i < FRACTUS_LEGACY_PALETTE_DATA_COUNT; ++i) {
+    canonical = fractus_default_palette();
+    for (i = 0u; i < FRACTUS_PALETTE_SPAN; ++i) {
         framebuffer->palette.entries[i + FRACTUS_PALETTE_OFFSET] = canonical[i];
         config->default_palette[i] = canonical[i];
     }
@@ -256,7 +256,7 @@ fractus_status fractus_app_restore_default_palette(
 fractus_status fractus_app_save_current_palette_file(
     const fractus_platform_context *platform,
     const fractus_framebuffer *framebuffer,
-    fractus_legacy_config *config,
+    fractus_config *config,
     const char *cfg_path)
 {
     char palette_path[512];
@@ -271,7 +271,7 @@ fractus_status fractus_app_save_current_palette_file(
     }
 
     fractus_app_log(palette_path);
-    if (fractus_legacy_palette_save(palette_path, &framebuffer->palette) != FRACTUS_STATUS_OK) {
+    if (fractus_drsp_save(palette_path, &framebuffer->palette) != FRACTUS_STATUS_OK) {
         fractus_app_log("palette: saving numbered .drsp failed");
         return FRACTUS_STATUS_ERROR;
     }
@@ -282,7 +282,7 @@ fractus_status fractus_app_save_current_palette_file(
 fractus_status fractus_app_load_graphic_into_state_ex(
     const char *graphic_path,
     fractus_framebuffer *framebuffer,
-    fractus_legacy_config *config,
+    fractus_config *config,
     const char *cfg_path,
     fractus_graphic_metadata *out_metadata,
     int *out_has_metadata)
@@ -314,7 +314,7 @@ fractus_status fractus_app_load_graphic_into_state_ex(
         }
     }
 
-    if (fractus_app_apply_legacy_config(framebuffer, config) != FRACTUS_STATUS_OK ||
+    if (fractus_app_apply_config(framebuffer, config) != FRACTUS_STATUS_OK ||
         fractus_framebuffer_clear(framebuffer, 0u) != FRACTUS_STATUS_OK ||
         fractus_graphics_blit(framebuffer, (fractus_point_i32){0, 0}, &image) != FRACTUS_STATUS_OK) {
         fractus_indexed_image_shutdown(&image);
@@ -347,7 +347,7 @@ fractus_status fractus_app_load_graphic_into_state_ex(
 fractus_status fractus_app_load_graphic_into_state(
     const char *graphic_path,
     fractus_framebuffer *framebuffer,
-    fractus_legacy_config *config,
+    fractus_config *config,
     const char *cfg_path)
 {
     return fractus_app_load_graphic_into_state_ex(graphic_path, framebuffer, config, cfg_path, NULL, NULL);
@@ -358,7 +358,7 @@ fractus_status fractus_app_change_graphic_palette_into_state(
     const char *graphic_path,
     const char *palette_path,
     fractus_framebuffer *framebuffer,
-    fractus_legacy_config *config,
+    fractus_config *config,
     const char *cfg_path)
 {
     fractus_indexed_image image;
@@ -379,7 +379,7 @@ fractus_status fractus_app_change_graphic_palette_into_state(
         return status;
     }
 
-    status = fractus_legacy_palette_load(palette_path, &new_palette);
+    status = fractus_drsp_load(palette_path, &new_palette);
     if (status != FRACTUS_STATUS_OK) {
         fractus_indexed_image_shutdown(&image);
         return status;
@@ -591,7 +591,7 @@ size_t fractus_app_list_graphic_files(
         return 0u;
     }
 
-    if (fractus_formats_resolve_legacy_directory(platform, "dibujos", graphic_directory, sizeof(graphic_directory)) != FRACTUS_STATUS_OK) {
+    if (fractus_formats_resolve_directory(platform, "dibujos", graphic_directory, sizeof(graphic_directory)) != FRACTUS_STATUS_OK) {
         fractus_app_log("graphic: dibujos directory not found");
         return 0u;
     }
@@ -697,7 +697,7 @@ size_t fractus_app_list_palette_files(
         return 0u;
     }
 
-    if (fractus_formats_resolve_legacy_directory(platform, "paletas", palette_directory, sizeof(palette_directory)) != FRACTUS_STATUS_OK) {
+    if (fractus_formats_resolve_directory(platform, "paletas", palette_directory, sizeof(palette_directory)) != FRACTUS_STATUS_OK) {
         fractus_app_log("palette: paletas directory not found");
         return 0u;
     }
@@ -970,7 +970,7 @@ fractus_status fractus_app_run_load_graphic_view(
     const fractus_app_graphic_file *graphic_files,
     size_t graphic_file_count,
     size_t *graphic_file_page,
-    fractus_legacy_config *legacy_config,
+    fractus_config *config,
     const char *cfg_path,
     fractus_graphic_metadata *loaded_metadata,
     int *has_loaded_metadata,
@@ -985,7 +985,7 @@ fractus_status fractus_app_run_load_graphic_view(
     int cancelled = 0;
 
     if (ui_framebuffer == NULL || drawing_framebuffer == NULL || fonts == NULL || ui == NULL ||
-        graphic_files == NULL || graphic_file_page == NULL || legacy_config == NULL || view == NULL) {
+        graphic_files == NULL || graphic_file_page == NULL || config == NULL || view == NULL) {
         return FRACTUS_STATUS_INVALID_ARGUMENT;
     }
 
@@ -1037,7 +1037,7 @@ fractus_status fractus_app_run_load_graphic_view(
             if (fractus_app_load_graphic_into_state_ex(
                     graphic_files[first_file + (size_t)selected_menu].path,
                     drawing_framebuffer,
-                    legacy_config,
+                    config,
                     cfg_path,
                     loaded_metadata,
                     has_loaded_metadata) != FRACTUS_STATUS_OK) {
@@ -1060,7 +1060,7 @@ fractus_status fractus_app_run_load_palette_view(
     const fractus_app_palette_file *palette_files,
     size_t palette_file_count,
     size_t *palette_file_page,
-    fractus_legacy_config *legacy_config,
+    fractus_config *config,
     const char *cfg_path,
     fractus_app_view *view)
 {
@@ -1073,7 +1073,7 @@ fractus_status fractus_app_run_load_palette_view(
     int cancelled = 0;
 
     if (ui_framebuffer == NULL || drawing_framebuffer == NULL || fonts == NULL || ui == NULL ||
-        palette_files == NULL || palette_file_page == NULL || legacy_config == NULL || view == NULL) {
+        palette_files == NULL || palette_file_page == NULL || config == NULL || view == NULL) {
         return FRACTUS_STATUS_INVALID_ARGUMENT;
     }
 
@@ -1125,7 +1125,7 @@ fractus_status fractus_app_run_load_palette_view(
             if (fractus_app_load_palette_into_state(
                     palette_files[first_file + (size_t)selected_menu].path,
                     drawing_framebuffer,
-                    legacy_config,
+                    config,
                     cfg_path) != FRACTUS_STATUS_OK) {
                 fractus_app_log("runtime: loading selected palette failed");
             }
@@ -1145,7 +1145,7 @@ fractus_status fractus_app_run_load_graphic_palette_view(
     const fractus_app_graphic_file *graphic_files,
     size_t graphic_file_count,
     size_t *graphic_file_page,
-    fractus_legacy_config *legacy_config,
+    fractus_config *config,
     const char *cfg_path,
     fractus_app_view *view)
 {
@@ -1158,7 +1158,7 @@ fractus_status fractus_app_run_load_graphic_palette_view(
     int cancelled = 0;
 
     if (ui_framebuffer == NULL || drawing_framebuffer == NULL || fonts == NULL || ui == NULL ||
-        graphic_files == NULL || graphic_file_page == NULL || legacy_config == NULL || view == NULL) {
+        graphic_files == NULL || graphic_file_page == NULL || config == NULL || view == NULL) {
         return FRACTUS_STATUS_INVALID_ARGUMENT;
     }
 
@@ -1210,7 +1210,7 @@ fractus_status fractus_app_run_load_graphic_palette_view(
             if (fractus_app_load_graphic_palette_into_state(
                     graphic_files[first_file + (size_t)selected_menu].path,
                     drawing_framebuffer,
-                    legacy_config,
+                    config,
                     cfg_path) != FRACTUS_STATUS_OK) {
                 fractus_app_log("runtime: loading palette from selected graphic failed");
             }
@@ -1236,7 +1236,7 @@ fractus_status fractus_app_run_change_graphic_palette_graphic_view(
     size_t *palette_file_page,
     char *selected_graphic_path,
     size_t selected_graphic_path_size,
-    fractus_legacy_config *legacy_config,
+    fractus_config *config,
     const char *cfg_path,
     fractus_app_view *view)
 {
@@ -1250,7 +1250,7 @@ fractus_status fractus_app_run_change_graphic_palette_graphic_view(
 
     if (platform == NULL || ui_framebuffer == NULL || drawing_framebuffer == NULL ||
         fonts == NULL || ui == NULL || graphic_files == NULL || palette_files == NULL ||
-        graphic_file_page == NULL || palette_file_count == NULL || palette_file_page == NULL || selected_graphic_path == NULL || legacy_config == NULL ||
+        graphic_file_page == NULL || palette_file_count == NULL || palette_file_page == NULL || selected_graphic_path == NULL || config == NULL ||
         view == NULL) {
         return FRACTUS_STATUS_INVALID_ARGUMENT;
     }
@@ -1307,7 +1307,7 @@ fractus_status fractus_app_run_change_graphic_palette_graphic_view(
                 fractus_app_load_graphic_into_state(
                     selected_graphic_path,
                     drawing_framebuffer,
-                    legacy_config,
+                    config,
                     cfg_path) != FRACTUS_STATUS_OK) {
                 fractus_app_log("runtime: loading graphic before palette change failed");
                 selected_graphic_path[0] = '\0';
@@ -1333,7 +1333,7 @@ fractus_status fractus_app_run_change_graphic_palette_palette_view(
     size_t palette_file_count,
     size_t *palette_file_page,
     char *selected_graphic_path,
-    fractus_legacy_config *legacy_config,
+    fractus_config *config,
     const char *cfg_path,
     char *error_message,
     size_t error_message_size,
@@ -1351,7 +1351,7 @@ fractus_status fractus_app_run_change_graphic_palette_palette_view(
 
     if (platform == NULL || ui_framebuffer == NULL || drawing_framebuffer == NULL ||
         fonts == NULL || ui == NULL || palette_files == NULL || selected_graphic_path == NULL ||
-        palette_file_page == NULL || legacy_config == NULL || error_message == NULL || view == NULL) {
+        palette_file_page == NULL || config == NULL || error_message == NULL || view == NULL) {
         return FRACTUS_STATUS_INVALID_ARGUMENT;
     }
 
@@ -1406,7 +1406,7 @@ fractus_status fractus_app_run_change_graphic_palette_palette_view(
                 selected_graphic_path,
                 palette_files[first_file + (size_t)selected_menu].path,
                 drawing_framebuffer,
-                legacy_config,
+                config,
                 cfg_path);
             if (change_status != FRACTUS_STATUS_OK) {
                 fractus_app_log("runtime: changing selected graphic palette failed");
@@ -1880,7 +1880,7 @@ fractus_status fractus_app_run_palette_edit_color_view(
     const fractus_font_library *fonts,
     fractus_ui_context *ui,
     const char *cfg_path,
-    fractus_legacy_config *legacy_config,
+    fractus_config *config,
     uint32_t palette_selected_index,
     fractus_color_rgba8 palette_original_color,
     fractus_color_rgba8 *palette_pending_color,
@@ -1899,7 +1899,7 @@ fractus_status fractus_app_run_palette_edit_color_view(
     int cancelled = 0;
     int skip_palette_color_menu = 0;
 
-    if (framebuffer == NULL || palette_framebuffer == NULL || fonts == NULL || ui == NULL || legacy_config == NULL ||
+    if (framebuffer == NULL || palette_framebuffer == NULL || fonts == NULL || ui == NULL || config == NULL ||
         palette_pending_color == NULL || red_field == NULL || green_field == NULL ||
         blue_field == NULL || view == NULL) {
         return FRACTUS_STATUS_INVALID_ARGUMENT;
@@ -2055,7 +2055,7 @@ fractus_status fractus_app_run_palette_edit_color_view(
             if (fractus_app_apply_palette_edit(
                     cfg_path,
                     palette_framebuffer,
-                    legacy_config,
+                    config,
                     palette_selected_index,
                     *palette_pending_color) != FRACTUS_STATUS_OK) {
                 fractus_app_log("runtime: saving edited palette color failed");
@@ -2147,7 +2147,7 @@ fractus_status fractus_app_run_palette_copy_targets_view(
     const fractus_font_library *fonts,
     fractus_ui_context *ui,
     const char *cfg_path,
-    fractus_legacy_config *legacy_config,
+    fractus_config *config,
     uint32_t palette_copy_source_index,
     fractus_color_rgba8 palette_copy_color,
     fractus_app_view *view)
@@ -2156,7 +2156,7 @@ fractus_status fractus_app_run_palette_copy_targets_view(
     int cancelled = 0;
     char source_text[128];
 
-    if (framebuffer == NULL || palette_framebuffer == NULL || fonts == NULL || ui == NULL || legacy_config == NULL || view == NULL) {
+    if (framebuffer == NULL || palette_framebuffer == NULL || fonts == NULL || ui == NULL || config == NULL || view == NULL) {
         return FRACTUS_STATUS_INVALID_ARGUMENT;
     }
 
@@ -2178,7 +2178,7 @@ fractus_status fractus_app_run_palette_copy_targets_view(
     /* 4. Raton y acciones. */
     if (fractus_app_palette_pick(ui, &picked_index, &cancelled)) {
         if (cancelled) {
-            if (fractus_app_persist_current_palette(cfg_path, palette_framebuffer, legacy_config) != FRACTUS_STATUS_OK) {
+            if (fractus_app_persist_current_palette(cfg_path, palette_framebuffer, config) != FRACTUS_STATUS_OK) {
                 fractus_app_log("runtime: saving copied palette colors failed");
             }
             *view = fractus_app_palette_back_was_clicked(ui) ?
@@ -2242,7 +2242,7 @@ fractus_status fractus_app_run_palette_gradient_second_view(
     const fractus_font_library *fonts,
     fractus_ui_context *ui,
     const char *cfg_path,
-    fractus_legacy_config *legacy_config,
+    fractus_config *config,
     uint32_t palette_gradient_first_index,
     fractus_app_view *view)
 {
@@ -2250,7 +2250,7 @@ fractus_status fractus_app_run_palette_gradient_second_view(
     int cancelled = 0;
     char first_text[160];
 
-    if (framebuffer == NULL || palette_framebuffer == NULL || fonts == NULL || ui == NULL || legacy_config == NULL || view == NULL) {
+    if (framebuffer == NULL || palette_framebuffer == NULL || fonts == NULL || ui == NULL || config == NULL || view == NULL) {
         return FRACTUS_STATUS_INVALID_ARGUMENT;
     }
 
@@ -2279,7 +2279,7 @@ fractus_status fractus_app_run_palette_gradient_second_view(
             if (fractus_app_apply_palette_gradient(
                     cfg_path,
                     palette_framebuffer,
-                    legacy_config,
+                    config,
                     palette_gradient_first_index,
                     picked_index) != FRACTUS_STATUS_OK) {
                 fractus_app_log("runtime: saving palette gradient failed");
