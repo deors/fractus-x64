@@ -107,6 +107,7 @@ static int test_plasma_rendering(void)
             TEST_ASSERT(fractus_framebuffer_get_pixel(&fb1, x, y, &p1) == FRACTUS_STATUS_OK, "Get pixel fb1 failed");
             TEST_ASSERT(fractus_framebuffer_get_pixel(&fb2, x, y, &p2) == FRACTUS_STATUS_OK, "Get pixel fb2 failed");
             TEST_ASSERT_EQUAL_INT(p1, p2, "Plasma deterministic pixel mismatch");
+            TEST_ASSERT(p1 >= 1u, "Plasma rectangular wrote the empty index");
         }
     }
 
@@ -131,6 +132,61 @@ static int test_plasma_rendering(void)
 
     fractus_framebuffer_shutdown(&fb1);
     fractus_framebuffer_shutdown(&fb2);
+    return 1;
+}
+
+/* Same parameters as dibujos/fractus0003.drsg. Index 0 is the unpainted
+   sentinel: a clamped sample must stay in 1..255 and must not be rewritten
+   after its neighbors have been filled. */
+static int test_plasma_rectangular_gradient(void)
+{
+    fractus_framebuffer fb;
+    fractus_size_u32 size = {2880u, 1800u};
+    fractus_plasma_params params = {1337u, 5, FRACTUS_PALETTE_OFFSET, FRACTUS_PALETTE_SPAN};
+    uint32_t x;
+    uint32_t y;
+
+    TEST_ASSERT(fractus_framebuffer_init(&fb, size) == FRACTUS_STATUS_OK, "Large plasma framebuffer init failed");
+    TEST_ASSERT(fractus_fractal_render_plasma(&fb, &params) == FRACTUS_STATUS_OK, "Large plasma rectangular render failed");
+
+    for (y = 0u; y < size.height; ++y) {
+        const uint8_t *row = fb.index_pixels + (size_t)y * fb.pitch_pixels;
+        const uint8_t *above = (y > 0u) ? row - fb.pitch_pixels : NULL;
+        const uint8_t *below = (y + 1u < size.height) ? row + fb.pitch_pixels : NULL;
+
+        for (x = 0u; x < size.width; ++x) {
+            uint8_t color = row[x];
+
+            if (color == 0u) {
+                printf("  empty plasma index at %u,%u\n", x, y);
+                fractus_framebuffer_shutdown(&fb);
+                TEST_ASSERT(0, "Plasma rectangular wrote the empty index");
+            }
+
+            if (above == NULL || below == NULL || x == 0u || x + 1u >= size.width) {
+                continue;
+            }
+
+            if (abs((int)row[x - 1u] - (int)row[x + 1u]) <= 12 &&
+                abs((int)color - (int)row[x - 1u]) >= 20 &&
+                abs((int)color - (int)row[x + 1u]) >= 20 &&
+                (abs((int)color - (int)above[x]) <= 12 || abs((int)color - (int)below[x]) <= 12)) {
+                printf(
+                    "  torn plasma pixel at %u,%u index %u neighbors %u %u %u %u\n",
+                    x,
+                    y,
+                    color,
+                    row[x - 1u],
+                    row[x + 1u],
+                    above[x],
+                    below[x]);
+                fractus_framebuffer_shutdown(&fb);
+                TEST_ASSERT(0, "Plasma rectangular tore the gradient");
+            }
+        }
+    }
+
+    fractus_framebuffer_shutdown(&fb);
     return 1;
 }
 
@@ -563,6 +619,7 @@ int main(void)
     TEST_RUN(test_mandelbrot_rendering);
     TEST_RUN(test_julia_rendering);
     TEST_RUN(test_plasma_rendering);
+    TEST_RUN(test_plasma_rectangular_gradient);
     TEST_RUN(test_palette_cycling);
     TEST_RUN(test_lorenz_rendering);
     TEST_REPORT();

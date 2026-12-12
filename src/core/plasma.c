@@ -7,9 +7,36 @@
 #define M_PI 3.14159265358979323846
 #endif
 
+/* El índice 0 es la marca de «píxel sin calcular». El plasma rectangular usa 1..255. */
+static void fractus_plasma_color_limits(
+    const fractus_plasma_params *params,
+    uint32_t *min_color,
+    uint32_t *max_color)
+{
+    uint32_t low = params->palette_offset;
+    uint32_t high = (uint32_t)params->palette_offset + (uint32_t)params->palette_span - 1u;
+
+    if (low < 1u) {
+        low = 1u;
+    }
+    if (high > 255u) {
+        high = 255u;
+    }
+    if (high < low) {
+        high = low;
+    }
+
+    *min_color = low;
+    *max_color = high;
+}
+
 static uint8_t fractus_plasma_random_color(const fractus_plasma_params *params)
 {
-    return (uint8_t)(params->palette_offset + (rand() % params->palette_span));
+    uint32_t min_color;
+    uint32_t max_color;
+
+    fractus_plasma_color_limits(params, &min_color, &max_color);
+    return (uint8_t)(min_color + (rand() % (max_color - min_color + 1u)));
 }
 
 static fractus_status fractus_plasma_adjust(
@@ -28,6 +55,8 @@ static fractus_status fractus_plasma_adjust(
     int32_t span;
     int32_t displacement;
     int32_t value;
+    uint32_t min_color;
+    uint32_t max_color;
 
     if (fractus_framebuffer_get_pixel(framebuffer, (uint32_t)x, (uint32_t)y, &current) != FRACTUS_STATUS_OK) {
         return FRACTUS_STATUS_ERROR;
@@ -45,13 +74,14 @@ static fractus_status fractus_plasma_adjust(
     span = abs(xa - xb) + abs(ya - yb);
     displacement = (params->dispersion * ((rand() % 32768) - 16383) * span) >> 18;
     value = ((int32_t)a + (int32_t)b + 1) / 2 + displacement;
+    fractus_plasma_color_limits(params, &min_color, &max_color);
 
-    if (value < (int32_t)params->palette_offset) {
-        value = (int32_t)params->palette_offset;
+    if (value < (int32_t)min_color) {
+        value = (int32_t)min_color;
     }
 
-    if (value >= (int32_t)(params->palette_offset + params->palette_span)) {
-        value = (int32_t)(params->palette_offset + params->palette_span - 1u);
+    if (value > (int32_t)max_color) {
+        value = (int32_t)max_color;
     }
 
     return fractus_framebuffer_set_pixel(framebuffer, (uint32_t)x, (uint32_t)y, (uint8_t)value);
@@ -73,6 +103,8 @@ static fractus_status fractus_plasma_divide(
     uint8_t p3;
     uint8_t p4;
     uint8_t average;
+    uint32_t min_color;
+    uint32_t max_color;
 
     if (x2 - x1 < 2 && y2 - y1 < 2) {
         return FRACTUS_STATUS_OK;
@@ -101,6 +133,13 @@ static fractus_status fractus_plasma_divide(
         }
 
         average = (uint8_t)(((uint32_t)p1 + (uint32_t)p2 + (uint32_t)p3 + (uint32_t)p4 + 2u) >> 2);
+        fractus_plasma_color_limits(params, &min_color, &max_color);
+        if (average < min_color) {
+            average = (uint8_t)min_color;
+        }
+        if (average > max_color) {
+            average = (uint8_t)max_color;
+        }
         if (fractus_framebuffer_set_pixel(framebuffer, (uint32_t)x, (uint32_t)y, average) != FRACTUS_STATUS_OK) {
             return FRACTUS_STATUS_ERROR;
         }
