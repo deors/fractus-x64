@@ -1,7 +1,12 @@
 #include "core/plasma.h"
 
 #include <math.h>
+#include <stdatomic.h>
 #include <stdlib.h>
+
+#ifdef _OPENMP
+#include <omp.h>
+#endif
 
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
@@ -368,12 +373,12 @@ fractus_status fractus_fractal_render_plasma_fractint(
 }
 
 static void fractus_plasma_circular_release(
-    double *center_x,
-    double *center_y,
-    double *inv_wavelength,
-    double *phase,
-    double *weight,
-    double *sum_buffer)
+    float *center_x,
+    float *center_y,
+    float *inv_wavelength,
+    float *phase,
+    float *weight,
+    float *sum_buffer)
 {
     free(center_x);
     free(center_y);
@@ -383,47 +388,83 @@ static void fractus_plasma_circular_release(
     free(sum_buffer);
 }
 
+/* libm y una región OpenMP nueva cada pocas filas costaban más que las ondas
+   cuando hay pocos círculos. El polinomio cae en el mismo índice de paleta. */
+static float fractus_plasma_sinf(float x)
+{
+    const float pi = 3.14159265358979323846f;
+    const float inv_pi = 0.31830988618379067154f;
+    float z;
+    int n;
+
+    z = x * inv_pi;
+    n = (int)(z + (z >= 0.0f ? 0.5f : -0.5f));
+    x = x - (float)n * pi;
+    if ((n % 2) != 0) {
+        x = -x;
+    }
+    z = x * x;
+    return x * (1.0f + z * (-1.6666666666666666e-1f + z * (8.333333333333333e-3f + z * (-1.984126984126984e-4f + z * (2.755731922398589e-6f + z * -2.505210838544172e-8f)))));
+}
+
+static float fractus_plasma_circular_sample(
+    float pixel_x,
+    float pixel_y,
+    const float *center_x,
+    const float *center_y,
+    const float *inv_wavelength,
+    const float *phase,
+    const float *weight,
+    int32_t circle_count)
+{
+    float sum = 0.0f;
+    int32_t n;
+
+    for (n = 0; n < circle_count; ++n) {
+        float dx = pixel_x - center_x[n];
+        float dy = pixel_y - center_y[n];
+        sum += weight[n] * fractus_plasma_sinf(sqrtf(dx * dx + dy * dy) * inv_wavelength[n] + phase[n]);
+    }
+    return sum;
+}
+
 fractus_status fractus_fractal_render_plasma_circular_with_progress(
     fractus_framebuffer *framebuffer,
     const fractus_plasma_circular_params *params,
     const fractus_render_progress *progress)
 {
-    int32_t x;
     int32_t y;
     int32_t n;
-    double *center_x;
-    double *center_y;
-    double *inv_wavelength;
-    double *phase;
-    double *weight;
-    double *sum_buffer;
-    double base_radius;
-    double s_min = 1e30;
-    double s_max = -1e30;
-    double range;
+    float *center_x;
+    float *center_y;
+    float *inv_wavelength;
+    float *phase;
+    float *weight;
+    float *sum_buffer;
+    float base_radius;
+    float s_min = 1.0e30f;
+    float s_max = -1.0e30f;
+    float range;
     size_t total_pixels;
-    uint32_t row_count;
-    uint32_t row_band;
-    int row_chunk;
-    uint32_t row_begin = 0u;
+    int report_tick = 0;
+    atomic_uint rows_done;
+    atomic_int stop;
 
     if (framebuffer == NULL || params == NULL || !framebuffer->initialized ||
         params->palette_span == 0u || params->circle_count <= 0 || params->max_radius <= 0) {
         return FRACTUS_STATUS_INVALID_ARGUMENT;
     }
 
-    row_count = framebuffer->size.height;
-    row_band = fractus_render_band_rows(progress, row_count);
-    row_chunk = (progress == NULL || progress->report == NULL) ? 8 : 1;
-    (void)row_chunk;
+    atomic_init(&rows_done, 0u);
+    atomic_init(&stop, 0);
 
     total_pixels = (size_t)framebuffer->size.width * (size_t)framebuffer->size.height;
-    center_x = (double *)malloc((size_t)params->circle_count * sizeof(*center_x));
-    center_y = (double *)malloc((size_t)params->circle_count * sizeof(*center_y));
-    inv_wavelength = (double *)malloc((size_t)params->circle_count * sizeof(*inv_wavelength));
-    phase = (double *)malloc((size_t)params->circle_count * sizeof(*phase));
-    weight = (double *)malloc((size_t)params->circle_count * sizeof(*weight));
-    sum_buffer = (double *)malloc(total_pixels * sizeof(*sum_buffer));
+    center_x = (float *)malloc((size_t)params->circle_count * sizeof(*center_x));
+    center_y = (float *)malloc((size_t)params->circle_count * sizeof(*center_y));
+    inv_wavelength = (float *)malloc((size_t)params->circle_count * sizeof(*inv_wavelength));
+    phase = (float *)malloc((size_t)params->circle_count * sizeof(*phase));
+    weight = (float *)malloc((size_t)params->circle_count * sizeof(*weight));
+    sum_buffer = (float *)malloc(total_pixels * sizeof(*sum_buffer));
 
     if (center_x == NULL || center_y == NULL || inv_wavelength == NULL || phase == NULL || weight == NULL || sum_buffer == NULL) {
         fractus_plasma_circular_release(center_x, center_y, inv_wavelength, phase, weight, sum_buffer);
@@ -431,94 +472,97 @@ fractus_status fractus_fractal_render_plasma_circular_with_progress(
     }
 
     srand(params->seed);
-    base_radius = (double)params->max_radius;
-    if (base_radius < 2.0) {
-        base_radius = 2.0;
+    base_radius = (float)params->max_radius;
+    if (base_radius < 2.0f) {
+        base_radius = 2.0f;
     }
 
     for (n = 0; n < params->circle_count; ++n) {
         double radius_factor;
         double wavelength;
 
-        center_x[n] = ((double)rand() / (double)RAND_MAX) * (double)framebuffer->size.width;
-        center_y[n] = ((double)rand() / (double)RAND_MAX) * (double)framebuffer->size.height;
+        center_x[n] = (float)(((double)rand() / (double)RAND_MAX) * (double)framebuffer->size.width);
+        center_y[n] = (float)(((double)rand() / (double)RAND_MAX) * (double)framebuffer->size.height);
 
         radius_factor = 0.4 + (((double)rand() / (double)RAND_MAX) * 1.2);
-        wavelength = base_radius * radius_factor;
+        wavelength = (double)base_radius * radius_factor;
         if (wavelength < 2.0) {
             wavelength = 2.0;
         }
 
-        inv_wavelength[n] = (2.0 * M_PI) / wavelength;
-        phase[n] = ((double)rand() / (double)RAND_MAX) * 2.0 * M_PI;
-        weight[n] = 0.5 + (((double)rand() / (double)RAND_MAX) * 0.5);
+        inv_wavelength[n] = (float)((2.0 * M_PI) / wavelength);
+        phase[n] = (float)(((double)rand() / (double)RAND_MAX) * 2.0 * M_PI);
+        weight[n] = (float)(0.5 + (((double)rand() / (double)RAND_MAX) * 0.5));
     }
 
-    while (row_begin < row_count) {
-        uint32_t row_end = row_begin + row_band;
-        double band_min = 1e30;
-        double band_max = -1e30;
+    #pragma omp parallel for schedule(dynamic, 8) firstprivate(report_tick) reduction(min:s_min) reduction(max:s_max)
+    for (y = 0; y < (int32_t)framebuffer->size.height; ++y) {
+        int32_t x;
 
-        if (row_end > row_count) {
-            row_end = row_count;
+        if (atomic_load(&stop) != 0) {
+            continue;
         }
+        for (x = 0; x < (int32_t)framebuffer->size.width; ++x) {
+            float sum = fractus_plasma_circular_sample(
+                (float)x,
+                (float)y,
+                center_x,
+                center_y,
+                inv_wavelength,
+                phase,
+                weight,
+                params->circle_count);
+            size_t idx = (size_t)y * (size_t)framebuffer->size.width + (size_t)x;
 
-        #pragma omp parallel for schedule(dynamic, row_chunk) private(x, n) reduction(min:band_min) reduction(max:band_max)
-        for (y = (int32_t)row_begin; y < (int32_t)row_end; ++y) {
-            for (x = 0; x < (int32_t)framebuffer->size.width; ++x) {
-                double sum = 0.0;
-                size_t idx = (size_t)y * (size_t)framebuffer->size.width + (size_t)x;
-
-                for (n = 0; n < params->circle_count; ++n) {
-                    double dx = (double)x - center_x[n];
-                    double dy = (double)y - center_y[n];
-                    double dist = sqrt((dx * dx) + (dy * dy));
-                    sum += weight[n] * sin((dist * inv_wavelength[n]) + phase[n]);
-                }
-
-                sum_buffer[idx] = sum;
-                if (sum < band_min) {
-                    band_min = sum;
-                }
-                if (sum > band_max) {
-                    band_max = sum;
-                }
+            sum_buffer[idx] = sum;
+            if (sum < s_min) {
+                s_min = sum;
+            }
+            if (sum > s_max) {
+                s_max = sum;
             }
         }
+        atomic_fetch_add(&rows_done, 1u);
+        report_tick++;
+        if (progress != NULL && progress->report != NULL &&
+#ifdef _OPENMP
+            omp_get_thread_num() == 0 &&
+#endif
+            ((report_tick & 7) == 0 || y + 1 == (int32_t)framebuffer->size.height) &&
+            fractus_render_progress_report(
+                progress,
+                atomic_load(&rows_done),
+                framebuffer->size.height) != 0) {
+            atomic_store(&stop, 1);
+        }
+    }
 
-        if (band_min < s_min) {
-            s_min = band_min;
-        }
-        if (band_max > s_max) {
-            s_max = band_max;
-        }
-
-        row_begin = row_end;
-        if (fractus_render_progress_report(progress, row_begin, row_count) != 0) {
-            fractus_plasma_circular_release(center_x, center_y, inv_wavelength, phase, weight, sum_buffer);
-            return FRACTUS_STATUS_CANCELLED;
-        }
+    if (atomic_load(&stop) != 0) {
+        fractus_plasma_circular_release(center_x, center_y, inv_wavelength, phase, weight, sum_buffer);
+        return FRACTUS_STATUS_CANCELLED;
     }
 
     range = s_max - s_min;
-    if (range <= 0.0) {
-        range = 1.0;
+    if (range <= 0.0f) {
+        range = 1.0f;
     }
 
-    #pragma omp parallel for schedule(dynamic, 8) private(x)
+    #pragma omp parallel for schedule(dynamic, 8)
     for (y = 0; y < (int32_t)framebuffer->size.height; ++y) {
+        int32_t x;
+
         for (x = 0; x < (int32_t)framebuffer->size.width; ++x) {
             size_t idx = (size_t)y * (size_t)framebuffer->size.width + (size_t)x;
-            double normalized = (sum_buffer[idx] - s_min) / range;
+            float normalized = (sum_buffer[idx] - s_min) / range;
             uint8_t color_index;
 
-            if (normalized < 0.0) {
-                normalized = 0.0;
-            } else if (normalized > 1.0) {
-                normalized = 1.0;
+            if (normalized < 0.0f) {
+                normalized = 0.0f;
+            } else if (normalized > 1.0f) {
+                normalized = 1.0f;
             }
 
-            color_index = (uint8_t)(params->palette_offset + (uint32_t)(normalized * (double)(params->palette_span - 1u)));
+            color_index = (uint8_t)(params->palette_offset + (uint32_t)(normalized * (float)(params->palette_span - 1u)));
             framebuffer->index_pixels[(size_t)y * framebuffer->pitch_pixels + (size_t)x] = color_index;
         }
     }

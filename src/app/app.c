@@ -1509,6 +1509,7 @@ typedef struct fractus_app_render_feedback {
     uint64_t last_present_ms;
     int painted;
     int escape_held;
+    int blank_background;
 } fractus_app_render_feedback;
 
 static void fractus_app_present_drawing_now(
@@ -1565,6 +1566,14 @@ static int fractus_app_report_render_progress(void *user, uint32_t rows_done, ui
         feedback->scratch != NULL &&
         feedback->fonts != NULL &&
         fractus_app_copy_framebuffer_for_overlay(feedback->scratch, feedback->source) == FRACTUS_STATUS_OK) {
+        if (feedback->blank_background) {
+            size_t rgba_bytes = (size_t)feedback->scratch->rgba_pitch_bytes * (size_t)feedback->scratch->size.height;
+
+            memset(feedback->scratch->rgba_pixels, 0, rgba_bytes);
+            feedback->scratch->pixels_dirty = 0;
+            feedback->scratch->palette_dirty = 0;
+            feedback->scratch->chrome_overlay = 0;
+        }
         percent = (uint32_t)(((uint64_t)rows_done * 100ull) / (uint64_t)rows_total);
         (void)fractus_app_draw_render_progress(feedback->scratch, feedback->fonts, percent);
         fractus_app_present_drawing_now(feedback->platform, feedback->config, feedback->scratch);
@@ -1599,6 +1608,7 @@ static void fractus_app_begin_render_feedback(
     feedback->last_present_ms = started_ms;
     feedback->painted = 0;
     feedback->escape_held = 0;
+    feedback->blank_background = 0;
     progress->report = fractus_app_report_render_progress;
     progress->user = feedback;
 }
@@ -3570,6 +3580,7 @@ int fractus_app_run(void)
                                 &zone_overlay_framebuffer,
                                 &fonts,
                                 render_started_ms);
+                            render_feedback.blank_background = 1;
                             if (!fractus_app_finish_render(
                                     fractus_app_render_plasma_circular(
                                         &platform,
