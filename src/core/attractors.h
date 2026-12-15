@@ -1,8 +1,8 @@
 #ifndef FRACTUS_X64_CORE_ATTRACTORS_H
 #define FRACTUS_X64_CORE_ATTRACTORS_H
 
-#include "platform/framebuffer.h"
-#include "platform/types.h"
+#include "base/framebuffer.h"
+#include "base/types.h"
 
 typedef enum fractus_lorenz_projection {
     FRACTUS_LORENZ_PROJECTION_XZ = 0,

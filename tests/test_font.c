@@ -1,6 +1,6 @@
 #include "test_common.h"
 #include "ui/font.h"
-#include "platform/framebuffer.h"
+#include "base/framebuffer.h"
 
 static int test_font_load_and_measure_all_glyphs(void)
 {

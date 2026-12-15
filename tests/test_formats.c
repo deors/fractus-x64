@@ -1,6 +1,6 @@
 #include "test_common.h"
-#include "core/formats.h"
-#include "platform/framebuffer.h"
+#include "io/formats.h"
+#include "base/framebuffer.h"
 #include <string.h>
 
 static int test_config_defaults(void)

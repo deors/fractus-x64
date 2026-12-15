@@ -1,7 +1,7 @@
 #include "test_common.h"
-#include "core/core.h"
+#include "core/plane.h"
 #include "core/fractal.h"
-#include "platform/framebuffer.h"
+#include "base/framebuffer.h"
 
 #include <string.h>
 
@@ -708,6 +708,16 @@ static int test_plasma_circular_progress(void)
     }
 
     fractus_framebuffer_shutdown(&plain);
+    /* Fewer rows than the reporting interval must still allow cancellation. */
+    fractus_framebuffer_shutdown(&reported);
+    size.height = 3u;
+    rows_done = 0u;
+    TEST_ASSERT(fractus_framebuffer_init(&reported, size) == FRACTUS_STATUS_OK, "Small framebuffer init failed");
+    TEST_ASSERT(
+        fractus_fractal_render_plasma_circular_with_progress(&reported, &params, &progress) == FRACTUS_STATUS_CANCELLED,
+        "Small circular render skipped cancellation");
+    TEST_ASSERT(rows_done == size.height, "Small circular render missed the final progress report");
+
     fractus_framebuffer_shutdown(&reported);
     return 1;
 }

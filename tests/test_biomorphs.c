@@ -1,6 +1,6 @@
 #include "test_common.h"
 #include "core/fractal.h"
-#include "platform/framebuffer.h"
+#include "base/framebuffer.h"
 
 static int test_biomorph_validation(void)
 {

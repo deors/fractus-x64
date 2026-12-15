@@ -1,8 +1,8 @@
 #ifndef FRACTUS_X64_GRAPHICS_H
 #define FRACTUS_X64_GRAPHICS_H
 
-#include "platform/framebuffer.h"
-#include "platform/types.h"
+#include "base/framebuffer.h"
+#include "base/types.h"
 
 typedef struct fractus_indexed_image {
     fractus_size_u32 size;

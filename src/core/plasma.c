@@ -447,6 +447,7 @@ fractus_status fractus_fractal_render_plasma_circular_with_progress(
     float range;
     size_t total_pixels;
     int report_tick = 0;
+    uint32_t last_report = 0u;
     atomic_uint rows_done;
     atomic_int stop;
 
@@ -528,16 +529,19 @@ fractus_status fractus_fractal_render_plasma_circular_with_progress(
 #ifdef _OPENMP
             omp_get_thread_num() == 0 &&
 #endif
-            ((report_tick & 7) == 0 || y + 1 == (int32_t)framebuffer->size.height) &&
-            fractus_render_progress_report(
-                progress,
-                atomic_load(&rows_done),
-                framebuffer->size.height) != 0) {
-            atomic_store(&stop, 1);
+            (report_tick & 7) == 0) {
+            last_report = atomic_load(&rows_done);
+            if (fractus_render_progress_report(progress, last_report, framebuffer->size.height) != 0) {
+                atomic_store(&stop, 1);
+            }
         }
     }
 
-    if (atomic_load(&stop) != 0) {
+    /* The primary thread may receive fewer than eight rows. Report completion
+       on the calling thread before committing any pixels. */
+    if (atomic_load(&stop) != 0 ||
+        (last_report < framebuffer->size.height &&
+         fractus_render_progress_report(progress, framebuffer->size.height, framebuffer->size.height) != 0)) {
         fractus_plasma_circular_release(center_x, center_y, inv_wavelength, phase, weight, sum_buffer);
         return FRACTUS_STATUS_CANCELLED;
     }

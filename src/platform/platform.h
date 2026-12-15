@@ -1,7 +1,7 @@
 #ifndef FRACTUS_X64_PLATFORM_H
 #define FRACTUS_X64_PLATFORM_H
 
-#include "platform/types.h"
+#include "base/types.h"
 
 typedef enum fractus_platform_event_type {
     FRACTUS_PLATFORM_EVENT_NONE = 0,

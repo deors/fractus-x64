@@ -1,19 +1,7 @@
-#ifndef FRACTUS_X64_CORE_H
-#define FRACTUS_X64_CORE_H
+#ifndef FRACTUS_CORE_PLANE_H
+#define FRACTUS_CORE_PLANE_H
 
-#include "core/fractal.h"
-#include "core/formats.h"
-#include "platform/framebuffer.h"
-#include "platform/types.h"
-
-typedef struct fractus_core {
-    fractus_framebuffer ui_framebuffer;
-    fractus_framebuffer drawing_framebuffer;
-    int initialized;
-} fractus_core;
-
-fractus_status fractus_core_init(fractus_core *core, fractus_size_u32 logical_size);
-void fractus_core_shutdown(fractus_core *core);
+#include "base/types.h"
 
 /* Same pixel mapping as the complex-plane renderers: x grows right, y grows down. */
 #define FRACTUS_PLANE_MANDELBROT_REFERENCE_SPAN (1.2 - (-2.4))

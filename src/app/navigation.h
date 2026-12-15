@@ -1,0 +1,51 @@
+#ifndef FRACTUS_APP_NAVIGATION_H
+#define FRACTUS_APP_NAVIGATION_H
+
+#include "app/app.h"
+
+fractus_status fractus_app_run_main_menu_view(
+    const fractus_platform_context *platform,
+    fractus_framebuffer *framebuffer,
+    fractus_framebuffer *drawing_framebuffer,
+    const fractus_font_library *fonts,
+    fractus_ui_context *ui,
+    fractus_app_view *view,
+    int *running,
+    fractus_config *config,
+    fractus_config *config_draft,
+    fractus_mandelbrot_params *mandelbrot_params,
+    fractus_mandelbrot_dem_params *mandelbrot_dem_params,
+    fractus_julia_params *julia_params,
+    fractus_julia_dem_params *julia_dem_params,
+    fractus_biomorph_params *biomorph_params,
+    fractus_biomorph_params *biomorph_pending,
+    fractus_plasma_params *plasma_rectangular_params,
+    fractus_plasma_circular_params *plasma_circular_params,
+    fractus_plasma_params *plasma_fractint_params,
+    fractus_lorenz_params *lorenz_params,
+    fractus_app_attractor_method *attractor_selected_method,
+    fractus_app_biomorph_fields *biomorph_fields,
+    fractus_ui_numeric_field *iterations_field,
+    fractus_ui_numeric_field *escape_radius_field,
+    fractus_ui_numeric_field *biomorph_iterations_field,
+    fractus_ui_numeric_field *biomorph_radius_field,
+    fractus_ui_numeric_field *biomorph_cutoff_field,
+    fractus_ui_numeric_field *plasma_rect_seed_field,
+    fractus_ui_numeric_field *plasma_fractint_seed_field,
+    fractus_ui_numeric_field *plasma_fractint_grain_field,
+    fractus_ui_numeric_field *plasma_circ_seed_field,
+    fractus_ui_numeric_field *plasma_rect_dispersion_field,
+    fractus_ui_numeric_field *plasma_circ_count_field,
+    fractus_ui_numeric_field *plasma_circ_radius_field,
+    fractus_app_graphic_file *graphic_files,
+    size_t *graphic_file_count,
+    size_t *graphic_file_page,
+    fractus_app_palette_file *palette_files,
+    size_t *palette_file_count,
+    size_t *palette_file_page,
+    char *runtime_error_message,
+    size_t runtime_error_message_size,
+    char *cfg_path,
+    int *save_next_graphic);
+
+#endif

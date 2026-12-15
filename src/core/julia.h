@@ -3,8 +3,8 @@
 
 #include "core/precision.h"
 #include "core/progress.h"
-#include "platform/framebuffer.h"
-#include "platform/types.h"
+#include "base/framebuffer.h"
+#include "base/types.h"
 
 typedef enum fractus_julia_color_mode {
     FRACTUS_JULIA_COLOR_ESCAPE = 0,

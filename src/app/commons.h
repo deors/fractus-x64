@@ -1,7 +1,8 @@
 #ifndef FRACTUS_X64_APP_COMMONS_H
 #define FRACTUS_X64_APP_COMMONS_H
 
-#include "core/core.h"
+#include "core/plane.h"
+#include "io/formats.h"
 #include "core/fractal.h"
 #include "platform/graphics.h"
 #include "platform/platform.h"
@@ -176,30 +177,6 @@ fractus_status fractus_app_resolve_graphic_write_path(
     char *buffer,
     size_t buffer_size);
 
-fractus_status fractus_app_apply_palette(
-    fractus_framebuffer *framebuffer,
-    const fractus_palette *palette);
-
-fractus_status fractus_app_resolve_drawing_video_mode(
-    const fractus_config *config,
-    fractus_size_u32 *size,
-    int *fullscreen);
-
-fractus_status fractus_app_resize_drawing_framebuffer(
-    fractus_framebuffer *framebuffer,
-    const fractus_framebuffer *palette_source,
-    fractus_size_u32 size);
-
-fractus_status fractus_app_ensure_drawing_framebuffer_size(
-    const fractus_config *config,
-    fractus_framebuffer *framebuffer,
-    const fractus_framebuffer *palette_source);
-
-fractus_status fractus_app_configure_platform_for_present(
-    fractus_platform_context *platform,
-    const fractus_config *config,
-    int drawing);
-
 void fractus_app_build_options_from_entries(
     fractus_ui_menu_option *options,
     const fractus_app_menu_entry *entries,
@@ -210,10 +187,6 @@ size_t fractus_app_copy_control_entries(
     size_t capacity,
     const fractus_app_menu_entry *controls,
     size_t control_count);
-
-fractus_status fractus_app_copy_framebuffer_for_overlay(
-    fractus_framebuffer *target,
-    const fractus_framebuffer *source);
 
 typedef struct fractus_app_drawing_hud {
     int has_plane_point;
@@ -232,111 +205,5 @@ typedef struct fractus_app_drawing_hud {
     uint8_t color_g;
     uint8_t color_b;
 } fractus_app_drawing_hud;
-
-fractus_status fractus_app_draw_drawing_footer(
-    fractus_framebuffer *framebuffer,
-    const fractus_font_library *fonts,
-    const char *text);
-
-fractus_status fractus_app_draw_drawing_hud(
-    fractus_framebuffer *framebuffer,
-    const fractus_font_library *fonts,
-    const fractus_app_drawing_hud *hud);
-
-fractus_status fractus_app_draw_render_progress(
-    fractus_framebuffer *framebuffer,
-    const fractus_font_library *fonts,
-    uint32_t percent);
-
-fractus_status fractus_app_draw_drawing_footer_ex(
-    fractus_framebuffer *framebuffer,
-    const fractus_font_library *fonts,
-    const char *default_text,
-    const char *saved_filename,
-    int allow_selection);
-
-fractus_status fractus_app_draw_save_feedback(
-    fractus_framebuffer *framebuffer,
-    uint32_t frame);
-
-int fractus_app_map_drawing_window_point(
-    const fractus_platform_context *platform,
-    const fractus_framebuffer *framebuffer,
-    fractus_point_i32 window_point,
-    fractus_point_i32 *framebuffer_point);
-int fractus_app_map_drawing_window_point_unclamped(
-    const fractus_platform_context *platform,
-    const fractus_framebuffer *framebuffer,
-    fractus_point_i32 window_point,
-    fractus_point_i32 *framebuffer_point);
-
-fractus_point_i32 fractus_app_constrain_selection_aspect_ratio(
-    const fractus_framebuffer *framebuffer,
-    fractus_point_i32 first,
-    fractus_point_i32 current);
-
-fractus_status fractus_app_draw_zone_selection_overlay(
-    const fractus_platform_context *platform,
-    fractus_framebuffer *framebuffer,
-    const fractus_ui_context *ui,
-    const fractus_app_zone_selection *selection);
-
-int fractus_app_apply_complex_selection(
-    const fractus_framebuffer *framebuffer,
-    double *xmin,
-    double *xmax,
-    double *ymin,
-    double *ymax,
-    fractus_hp_window *precise,
-    fractus_point_i32 first,
-    fractus_point_i32 second);
-
-int fractus_app_handle_zone_selection_input(
-    const fractus_platform_context *platform,
-    const fractus_framebuffer *framebuffer,
-    const fractus_ui_context *ui,
-    double *xmin,
-    double *xmax,
-    double *ymin,
-    double *ymax,
-    fractus_hp_window *precise,
-    fractus_app_zone_selection *selection,
-    fractus_app_zoom_history *zoom_history);
-
-void fractus_app_zoom_history_clear(fractus_app_zoom_history *history);
-void fractus_app_zoom_history_reset(
-    fractus_app_zoom_history *history,
-    double xmin,
-    double xmax,
-    double ymin,
-    double ymax,
-    const fractus_hp_window *precise);
-int fractus_app_zoom_history_push(
-    fractus_app_zoom_history *history,
-    double xmin,
-    double xmax,
-    double ymin,
-    double ymax,
-    const fractus_hp_window *precise);
-int fractus_app_zoom_history_back(
-    fractus_app_zoom_history *history,
-    double *xmin,
-    double *xmax,
-    double *ymin,
-    double *ymax,
-    fractus_hp_window *precise);
-int fractus_app_zoom_history_forward(
-    fractus_app_zoom_history *history,
-    double *xmin,
-    double *xmax,
-    double *ymin,
-    double *ymax,
-    fractus_hp_window *precise);
-
-fractus_status fractus_app_draw_graphic_metadata_panel(
-    fractus_framebuffer *framebuffer,
-    const fractus_font_library *fonts,
-    const fractus_graphic_metadata *metadata,
-    int above_footer);
 
 #endif

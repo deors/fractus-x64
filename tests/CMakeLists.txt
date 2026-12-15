@@ -1,9 +1,10 @@
 set(TEST_TARGETS
     test_biomorphs
     test_fractals
-    test_formats
-    test_font
 )
+if(NOT FRACTUS_CORE_ONLY)
+    list(APPEND TEST_TARGETS test_formats test_font test_graphic_palette)
+endif()
 
 foreach(test_name ${TEST_TARGETS})
     add_executable(${test_name}
@@ -18,6 +19,14 @@ foreach(test_name ${TEST_TARGETS})
     target_link_libraries(${test_name} PRIVATE
         fractus_core
     )
+
+    if(test_name STREQUAL "test_graphic_palette")
+        target_link_libraries(test_graphic_palette PRIVATE fractus_app)
+    elseif(test_name STREQUAL "test_formats")
+        target_link_libraries(test_formats PRIVATE fractus_io)
+    elseif(test_name STREQUAL "test_font")
+        target_link_libraries(test_font PRIVATE fractus_ui)
+    endif()
 
     if(MSVC)
         target_compile_options(${test_name} PRIVATE /W4)

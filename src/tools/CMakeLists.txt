@@ -1,0 +1,5 @@
+foreach(tool_name IN ITEMS drsg2bmp drsg2drsp drsp2drsg)
+    add_executable(${tool_name} ${tool_name}.c)
+    fractus_enable_warnings(${tool_name})
+    target_link_libraries(${tool_name} PRIVATE fractus_io)
+endforeach()

@@ -3,8 +3,8 @@
 
 #include "core/precision.h"
 #include "core/progress.h"
-#include "platform/framebuffer.h"
-#include "platform/types.h"
+#include "base/framebuffer.h"
+#include "base/types.h"
 
 typedef enum fractus_biomorph_equation {
     FRACTUS_BIOMORPH_EQ_Z2 = 0,

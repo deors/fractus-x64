@@ -1,7 +1,7 @@
 #ifndef FRACTUS_X64_FRAMEBUFFER_H
 #define FRACTUS_X64_FRAMEBUFFER_H
 
-#include "platform/types.h"
+#include "base/types.h"
 
 #define FRACTUS_PALETTE_SIZE 256u
 #define FRACTUS_PALETTE_OFFSET 0u

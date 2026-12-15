@@ -1,0 +1,126 @@
+#ifndef FRACTUS_APP_STATE_H
+#define FRACTUS_APP_STATE_H
+
+#include "app/buffers.h"
+#include "app/app.h"
+#include "app/commons.h"
+#include "app/config.h"
+#include "app/files.h"
+#include "app/fractal.h"
+
+typedef struct fractus_app_state {
+    fractus_app_buffers core;
+    fractus_ui_context ui;
+    fractus_platform_context platform;
+    fractus_platform_event event;
+    fractus_platform_surface surface;
+    fractus_framebuffer *present_framebuffer;
+    fractus_framebuffer zone_overlay_framebuffer;
+    fractus_app_graphic_file graphic_files[FRACTUS_APP_GRAPHIC_FILE_CAPACITY];
+    fractus_app_palette_file palette_files[FRACTUS_APP_PALETTE_FILE_CAPACITY];
+    fractus_font_library fonts;
+    fractus_config config;
+    fractus_config config_draft;
+    fractus_mandelbrot_params mandelbrot_params;
+    fractus_mandelbrot_params mandelbrot_pending;
+    fractus_mandelbrot_dem_params mandelbrot_dem_params;
+    fractus_mandelbrot_dem_params mandelbrot_dem_pending;
+    fractus_julia_params julia_params;
+    fractus_julia_params julia_pending;
+    fractus_julia_dem_params julia_dem_params;
+    fractus_julia_dem_params julia_dem_pending;
+    fractus_biomorph_params biomorph_params;
+    fractus_biomorph_params biomorph_pending;
+    fractus_plasma_params plasma_rectangular_params;
+    fractus_plasma_params plasma_rectangular_pending;
+    fractus_plasma_params plasma_fractint_params;
+    fractus_plasma_params plasma_fractint_pending;
+    fractus_plasma_circular_params plasma_circular_params;
+    fractus_plasma_circular_params plasma_circular_pending;
+    fractus_app_zone_selection zone_selection;
+    fractus_app_zoom_history zoom_history;
+    int plane_drag_active;
+    int plane_drag_moved;
+    fractus_app_view plane_drag_view;
+    fractus_point_i32 plane_drag_pixel;
+    fractus_color_rgba8 palette_original_color;
+    fractus_color_rgba8 palette_pending_color;
+    fractus_color_rgba8 palette_copy_color;
+    fractus_ui_numeric_field iterations_field;
+    fractus_ui_numeric_field escape_radius_field;
+    fractus_ui_numeric_field biomorph_iterations_field;
+    fractus_ui_numeric_field biomorph_radius_field;
+    fractus_ui_numeric_field biomorph_cutoff_field;
+    fractus_ui_numeric_field plasma_rect_seed_field;
+    fractus_ui_numeric_field plasma_fractint_seed_field;
+    fractus_ui_numeric_field plasma_fractint_grain_field;
+    fractus_ui_numeric_field plasma_circ_seed_field;
+    fractus_ui_numeric_field plasma_rect_dispersion_field;
+    fractus_ui_numeric_field plasma_circ_count_field;
+    fractus_ui_numeric_field plasma_circ_radius_field;
+    fractus_ui_numeric_field palette_red_field;
+    fractus_ui_numeric_field palette_green_field;
+    fractus_ui_numeric_field palette_blue_field;
+    fractus_app_mandelbrot_fields mandelbrot_fields;
+    fractus_app_mandelbrot_fields mandelbrot_dem_fields;
+    fractus_app_julia_fields julia_fields;
+    fractus_app_julia_fields julia_dem_fields;
+    fractus_app_biomorph_fields biomorph_fields;
+    fractus_app_plasma_fields plasma_fields;
+    fractus_app_view view;
+    char font_path[512];
+    char cfg_path[512];
+    char runtime_error_message[160];
+    char selected_graphic_path[512];
+    char last_saved_filename[64];
+    int running;
+    int config_notice;
+    int has_event;
+    int save_next_graphic;
+    int swallow_escape;
+    int drawing_presented_once;
+    int mandelbrot_needs_render;
+    int mandelbrot_dem_needs_render;
+    int julia_needs_render;
+    int julia_dem_needs_render;
+    int biomorph_needs_render;
+    int plasma_rectangular_needs_render;
+    int plasma_fractint_needs_render;
+    int plasma_circular_needs_render;
+    int lorenz_needs_render;
+    int palette_flow_active;
+    int palette_flow_rate;
+    int palette_flow_forward;
+    uint32_t palette_flow_wait;
+    int drawing_hud_visible;
+    int has_render_time;
+    uint32_t last_render_ms;
+    double frame_fps;
+    uint64_t previous_frame_ms;
+    uint64_t render_started_ms;
+    int present_is_drawing;
+    fractus_lorenz_params lorenz_params;
+    fractus_lorenz_params lorenz_pending;
+    fractus_app_attractor_fields attractor_fields;
+    fractus_app_attractor_method attractor_selected_method;
+    fractus_graphic_metadata loaded_graphic_metadata;
+    int has_loaded_graphic_metadata;
+    int graphic_metadata_panel_visible;
+    int drawing_footer_visible;
+    uint32_t save_feedback_frames;
+    uint32_t palette_selected_index;
+    uint32_t palette_copy_source_index;
+    uint32_t palette_gradient_first_index;
+    size_t graphic_file_count;
+    size_t graphic_file_page;
+    size_t palette_file_count;
+    size_t palette_file_page;
+} fractus_app_state;
+
+typedef struct fractus_drawing_frame {
+    int save_requested_this_frame;
+    int render_save_next_graphic;
+    int render_aborted;
+} fractus_drawing_frame;
+
+#endif

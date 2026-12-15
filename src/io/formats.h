@@ -1,10 +1,10 @@
 #ifndef FRACTUS_X64_FORMATS_H
 #define FRACTUS_X64_FORMATS_H
 
-#include "platform/framebuffer.h"
+#include "base/framebuffer.h"
 #include "platform/graphics.h"
 #include "platform/platform.h"
-#include "platform/types.h"
+#include "base/types.h"
 
 #define FRACTUS_DRAWING_VIDEO_MODE_COUNT 11u
 #define FRACTUS_DRSG_HEADER_WORD_COUNT 121u

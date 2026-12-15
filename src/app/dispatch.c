@@ -1,0 +1,873 @@
+#include "app/file_browser.h"
+#include "app/palette_editor.h"
+#include "app/display.h"
+#include "app/dispatch.h"
+#include <stdio.h>
+#include <string.h>
+#include "app/navigation.h"
+#include "app/dialogs.h"
+#include "app/palette_flow.h"
+#include "app/render.h"
+#include "app/hud.h"
+#include "app/zoom.h"
+
+static void fractus_app_dispatch_drawing(fractus_app_state *state)
+{
+    fractus_drawing_frame current = {state->save_next_graphic, state->save_next_graphic, 0};
+    fractus_drawing_frame *frame = &current;
+
+    if (fractus_app_view_is_generated_drawing(state->view) &&
+        state->save_next_graphic &&
+        !state->drawing_presented_once) {
+        frame->render_save_next_graphic = 0;
+        frame->save_requested_this_frame = 0;
+    }
+
+    {
+        int right_click = state->ui.press_pending && state->ui.press_event.buttons.right;
+        int escape_pressed = state->ui.key_press_pending && state->ui.key_pressed == 27u;
+        int selection_cancelled = 0;
+
+        if (fractus_app_view_supports_zone_selection(state->view) &&
+            state->zone_selection.active &&
+            (escape_pressed || right_click)) {
+            state->zone_selection.active = 0;
+            state->zone_selection.has_first_corner = 0;
+            selection_cancelled = 1;
+        } else if (escape_pressed ||
+            (right_click && !fractus_app_view_supports_zone_selection(state->view))) {
+            state->zone_selection.active = 0;
+            state->zone_selection.has_first_corner = 0;
+            fractus_app_clear_palette_flow(
+                &state->palette_flow_active,
+                &state->palette_flow_rate,
+                &state->palette_flow_forward,
+                &state->palette_flow_wait);
+            state->view = FRACTUS_APP_VIEW_MAIN_MENU;
+        }
+
+        if (fractus_app_view_supports_zone_selection(state->view)) {
+            if (fractus_app_ensure_drawing_framebuffer_size(
+                    &state->config,
+                    &state->core.drawing_framebuffer,
+                    &state->core.drawing_framebuffer) != FRACTUS_STATUS_OK) {
+                fractus_app_log("runtime: drawing framebuffer resize failed");
+                state->running = 0;
+            } else if (fractus_app_handle_plane_pointer(
+                    state->view,
+                    &state->platform,
+                    &state->core.drawing_framebuffer,
+                    &state->ui,
+                    &state->zone_selection,
+                    selection_cancelled,
+                    &state->zoom_history,
+                    &state->plane_drag_active,
+                    &state->plane_drag_moved,
+                    &state->plane_drag_view,
+                    &state->plane_drag_pixel,
+                    &state->mandelbrot_params,
+                    &state->mandelbrot_dem_params,
+                    &state->julia_params,
+                    &state->julia_dem_params,
+                    &state->biomorph_params,
+                    &state->mandelbrot_needs_render,
+                    &state->mandelbrot_dem_needs_render,
+                    &state->julia_needs_render,
+                    &state->julia_dem_needs_render,
+                    &state->biomorph_needs_render)) {
+                state->drawing_presented_once = 0;
+                state->save_next_graphic = 0;
+                frame->render_save_next_graphic = 0;
+                frame->save_requested_this_frame = 0;
+            }
+        } else if (state->plane_drag_active) {
+            fractus_app_commit_plane_drag(
+                &state->plane_drag_active,
+                &state->plane_drag_moved,
+                state->plane_drag_view,
+                &state->zoom_history,
+                &state->mandelbrot_params,
+                &state->mandelbrot_dem_params,
+                &state->julia_params,
+                &state->julia_dem_params,
+                &state->biomorph_params);
+        }
+    }
+
+    if (state->ui.key_press_pending &&
+        (fractus_app_view_is_generated_drawing(state->view) || state->view == FRACTUS_APP_VIEW_GRAPHIC)) {
+        int has_assigned_action = 0;
+        uint32_t k = state->ui.key_pressed;
+
+        if (k == 27u) {
+            has_assigned_action = 1;
+        } else if (k == 'f' || k == 'F') {
+            has_assigned_action = 1;
+        } else if (k == 'g' || k == 'G') {
+            has_assigned_action = 1;
+        } else if (k == 'm' || k == 'M') {
+            if (fractus_app_view_is_generated_drawing(state->view) ||
+                (state->view == FRACTUS_APP_VIEW_GRAPHIC && state->has_loaded_graphic_metadata)) {
+                has_assigned_action = 1;
+            }
+        } else if (k == 's' || k == 'S') {
+            if (fractus_app_view_supports_zone_selection(state->view)) {
+                has_assigned_action = 1;
+            }
+        } else if (k == 'i' || k == 'I') {
+            has_assigned_action = 1;
+        } else if (k == 'h' || k == 'H') {
+            has_assigned_action = 1;
+        } else if (fractus_app_key_adjusts_palette_flow(k)) {
+            has_assigned_action = 1;
+        } else if ((k == 'x' || k == 'X' || k == 'z' || k == 'Z') &&
+                   fractus_app_view_supports_zone_selection(state->view)) {
+            has_assigned_action = 1;
+        }
+
+        if (!has_assigned_action) {
+            state->drawing_footer_visible = 1;
+        }
+    }
+
+    if (state->ui.key_press_pending &&
+        (state->ui.key_pressed == 'f' || state->ui.key_pressed == 'F') &&
+        (fractus_app_view_is_generated_drawing(state->view) || state->view == FRACTUS_APP_VIEW_GRAPHIC)) {
+        state->palette_flow_active = !state->palette_flow_active;
+    }
+
+    if (state->ui.key_press_pending &&
+        !state->ui.key_press_repeat &&
+        (fractus_app_view_is_generated_drawing(state->view) || state->view == FRACTUS_APP_VIEW_GRAPHIC)) {
+        if (fractus_app_key_is_palette_faster(state->ui.key_pressed)) {
+            if (state->palette_flow_rate < FRACTUS_APP_PALETTE_FLOW_RATE_MAX) {
+                ++state->palette_flow_rate;
+                state->palette_flow_wait = 0u;
+            }
+        } else if (fractus_app_key_is_palette_slower(state->ui.key_pressed)) {
+            if (state->palette_flow_rate > FRACTUS_APP_PALETTE_FLOW_RATE_MIN) {
+                --state->palette_flow_rate;
+                state->palette_flow_wait = 0u;
+            }
+        } else if (state->ui.key_pressed == (uint32_t)FRACTUS_PLATFORM_KEY_BACKSPACE) {
+            state->palette_flow_forward = !state->palette_flow_forward;
+            state->palette_flow_wait = 0u;
+        }
+    }
+
+    if (state->ui.key_press_pending &&
+        (state->ui.key_pressed == 'm' || state->ui.key_pressed == 'M') &&
+        (fractus_app_view_is_generated_drawing(state->view) ||
+         (state->view == FRACTUS_APP_VIEW_GRAPHIC && state->has_loaded_graphic_metadata))) {
+        state->graphic_metadata_panel_visible = !state->graphic_metadata_panel_visible;
+    }
+
+    if (state->ui.key_press_pending &&
+        (state->ui.key_pressed == 'g' || state->ui.key_pressed == 'G') &&
+        (fractus_app_view_is_generated_drawing(state->view) || state->view == FRACTUS_APP_VIEW_GRAPHIC)) {
+        state->save_next_graphic = 1;
+        frame->render_save_next_graphic = 1;
+        frame->save_requested_this_frame = 1;
+    }
+
+    if (state->ui.key_press_pending &&
+        (state->ui.key_pressed == 'i' || state->ui.key_pressed == 'I') &&
+        (fractus_app_view_is_generated_drawing(state->view) || state->view == FRACTUS_APP_VIEW_GRAPHIC)) {
+        state->drawing_hud_visible = !state->drawing_hud_visible;
+    }
+
+    if (state->ui.key_press_pending &&
+        (state->ui.key_pressed == 'h' || state->ui.key_pressed == 'H') &&
+        (fractus_app_view_is_generated_drawing(state->view) || state->view == FRACTUS_APP_VIEW_GRAPHIC)) {
+        state->drawing_footer_visible = !state->drawing_footer_visible;
+    }
+
+    if (state->ui.key_press_pending &&
+        (state->ui.key_pressed == 'x' || state->ui.key_pressed == 'X' ||
+         state->ui.key_pressed == 'z' || state->ui.key_pressed == 'Z') &&
+        fractus_app_view_supports_zone_selection(state->view)) {
+        if (state->plane_drag_active) {
+            fractus_app_commit_plane_drag(
+                &state->plane_drag_active,
+                &state->plane_drag_moved,
+                state->plane_drag_view,
+                &state->zoom_history,
+                &state->mandelbrot_params,
+                &state->mandelbrot_dem_params,
+                &state->julia_params,
+                &state->julia_dem_params,
+                &state->biomorph_params);
+        }
+    }
+
+    if (state->ui.key_press_pending &&
+        (state->ui.key_pressed == 'x' || state->ui.key_pressed == 'X' ||
+         state->ui.key_pressed == 'z' || state->ui.key_pressed == 'Z') &&
+        fractus_app_view_supports_zone_selection(state->view) &&
+        fractus_app_recall_zoom_history(
+            &state->zoom_history,
+            state->ui.key_pressed == 'z' || state->ui.key_pressed == 'Z',
+            state->view,
+            &state->mandelbrot_params,
+            &state->mandelbrot_dem_params,
+            &state->julia_params,
+            &state->julia_dem_params,
+            &state->biomorph_params,
+            &state->mandelbrot_needs_render,
+            &state->mandelbrot_dem_needs_render,
+            &state->julia_needs_render,
+            &state->julia_dem_needs_render,
+            &state->biomorph_needs_render)) {
+        state->zone_selection.active = 0;
+        state->zone_selection.has_first_corner = 0;
+        state->drawing_presented_once = 0;
+        state->save_next_graphic = 0;
+        frame->render_save_next_graphic = 0;
+        frame->save_requested_this_frame = 0;
+        state->drawing_footer_visible = 0;
+        state->graphic_metadata_panel_visible = 0;
+    }
+
+    if (state->view == FRACTUS_APP_VIEW_MANDELBROT) {
+        fractus_app_draw_mandelbrot(state, frame);
+    } else if (state->view == FRACTUS_APP_VIEW_MANDELBROT_DEM) {
+        fractus_app_draw_mandelbrot_dem(state, frame);
+    } else if (state->view == FRACTUS_APP_VIEW_JULIA) {
+        fractus_app_draw_julia(state, frame);
+    } else if (state->view == FRACTUS_APP_VIEW_JULIA_DEM) {
+        fractus_app_draw_julia_dem(state, frame);
+    } else if (state->view == FRACTUS_APP_VIEW_BIOMORPH) {
+        fractus_app_draw_biomorph(state, frame);
+    } else if (state->view == FRACTUS_APP_VIEW_PLASMA_RECTANGULAR) {
+        fractus_app_draw_rectangular(state, frame);
+    } else if (state->view == FRACTUS_APP_VIEW_PLASMA_FRACTINT) {
+        fractus_app_draw_fractint(state, frame);
+    } else if (state->view == FRACTUS_APP_VIEW_PLASMA_CIRCULAR) {
+        fractus_app_draw_circular(state, frame);
+    } else if (state->view == FRACTUS_APP_VIEW_LORENZ) {
+        fractus_app_draw_lorenz(state, frame);
+    } else if (state->view == FRACTUS_APP_VIEW_GRAPHIC) {
+        fractus_app_draw_graphic(state, frame);
+    } else if (state->view == FRACTUS_APP_VIEW_PALETTE) {
+        fractus_app_draw_palette(state);
+    }
+
+    if (state->runtime_error_message[0] != '\0') {
+        state->view = FRACTUS_APP_VIEW_ERROR;
+    } else if (frame->save_requested_this_frame && frame->render_save_next_graphic == 0) {
+        state->save_next_graphic = 0;
+        state->save_feedback_frames = 8u;
+    }
+}
+
+static void fractus_app_transition(fractus_app_state *state, fractus_app_view previous_view)
+{
+    if ((previous_view == FRACTUS_APP_VIEW_GRAPHIC ||
+         previous_view == FRACTUS_APP_VIEW_CHANGE_GRAPHIC_PALETTE_PALETTE) &&
+        state->view != FRACTUS_APP_VIEW_GRAPHIC &&
+        state->view != FRACTUS_APP_VIEW_CHANGE_GRAPHIC_PALETTE_PALETTE) {
+        state->graphic_metadata_panel_visible = 0;
+        state->drawing_footer_visible = 0;
+        state->drawing_hud_visible = 0;
+        fractus_app_restore_active_palette(
+            &state->core.drawing_framebuffer,
+            &state->core.ui_framebuffer,
+            &state->config);
+    }
+
+    if (fractus_app_view_is_generated_drawing(previous_view) &&
+        !fractus_app_view_is_generated_drawing(state->view)) {
+        fractus_app_clear_palette_flow(
+            &state->palette_flow_active,
+            &state->palette_flow_rate,
+            &state->palette_flow_forward,
+            &state->palette_flow_wait);
+        state->last_saved_filename[0] = '\0';
+        state->graphic_metadata_panel_visible = 0;
+        state->drawing_footer_visible = 0;
+        state->drawing_hud_visible = 0;
+        fractus_app_restore_active_palette(
+            &state->core.drawing_framebuffer,
+            &state->core.ui_framebuffer,
+            &state->config);
+    }
+
+    if (!fractus_app_view_is_generated_drawing(previous_view) &&
+        fractus_app_view_is_generated_drawing(state->view)) {
+        state->drawing_presented_once = 0;
+        state->has_render_time = 0;
+        fractus_app_clear_palette_flow(
+            &state->palette_flow_active,
+            &state->palette_flow_rate,
+            &state->palette_flow_forward,
+            &state->palette_flow_wait);
+        state->last_saved_filename[0] = '\0';
+        state->graphic_metadata_panel_visible = 0;
+        state->drawing_footer_visible = 0;
+        state->drawing_hud_visible = 0;
+        fractus_app_seed_zoom_history(
+            &state->zoom_history,
+            state->view,
+            &state->mandelbrot_params,
+            &state->mandelbrot_dem_params,
+            &state->julia_params,
+            &state->julia_dem_params,
+            &state->biomorph_params);
+        if (state->view == FRACTUS_APP_VIEW_MANDELBROT) {
+            state->mandelbrot_needs_render = 1;
+        } else if (state->view == FRACTUS_APP_VIEW_MANDELBROT_DEM) {
+            state->mandelbrot_dem_needs_render = 1;
+        } else if (state->view == FRACTUS_APP_VIEW_JULIA) {
+            state->julia_needs_render = 1;
+        } else if (state->view == FRACTUS_APP_VIEW_JULIA_DEM) {
+            state->julia_dem_needs_render = 1;
+        } else if (state->view == FRACTUS_APP_VIEW_BIOMORPH) {
+            state->biomorph_needs_render = 1;
+        } else if (state->view == FRACTUS_APP_VIEW_PLASMA_RECTANGULAR) {
+            state->plasma_rectangular_needs_render = 1;
+        } else if (state->view == FRACTUS_APP_VIEW_PLASMA_FRACTINT) {
+            state->plasma_fractint_needs_render = 1;
+        } else if (state->view == FRACTUS_APP_VIEW_PLASMA_CIRCULAR) {
+            state->plasma_circular_needs_render = 1;
+        } else if (state->view == FRACTUS_APP_VIEW_LORENZ) {
+            state->lorenz_needs_render = 1;
+        }
+    } else if (state->view == FRACTUS_APP_VIEW_GRAPHIC && previous_view != FRACTUS_APP_VIEW_GRAPHIC) {
+        state->drawing_presented_once = 1;
+        state->has_render_time = 0;
+        fractus_app_clear_palette_flow(
+            &state->palette_flow_active,
+            &state->palette_flow_rate,
+            &state->palette_flow_forward,
+            &state->palette_flow_wait);
+        state->last_saved_filename[0] = '\0';
+        state->graphic_metadata_panel_visible = 0;
+        state->drawing_footer_visible = 0;
+        state->drawing_hud_visible = 0;
+    }
+}
+
+void fractus_app_dispatch(fractus_app_state *state)
+{
+    fractus_app_view previous_view = state->view;
+
+    if ((fractus_app_view_is_generated_drawing(state->view) || state->view == FRACTUS_APP_VIEW_GRAPHIC) &&
+        state->palette_flow_active) {
+        fractus_app_step_palette_flow(
+            &state->core.drawing_framebuffer,
+            state->palette_flow_rate,
+            state->palette_flow_forward,
+            &state->palette_flow_wait);
+    }
+
+    if (state->view == FRACTUS_APP_VIEW_MAIN_MENU) {
+        if (fractus_app_run_main_menu_view(
+                &state->platform,
+                &state->core.ui_framebuffer,
+                &state->core.drawing_framebuffer,
+                &state->fonts,
+                &state->ui,
+                &state->view,
+                &state->running,
+                &state->config,
+                &state->config_draft,
+                &state->mandelbrot_params,
+                &state->mandelbrot_dem_params,
+                &state->julia_params,
+                &state->julia_dem_params,
+                &state->biomorph_params,
+                &state->biomorph_pending,
+                &state->plasma_rectangular_params,
+                &state->plasma_circular_params,
+                &state->plasma_fractint_params,
+                &state->lorenz_params,
+                &state->attractor_selected_method,
+                &state->biomorph_fields,
+                &state->iterations_field,
+                &state->escape_radius_field,
+                &state->biomorph_iterations_field,
+                &state->biomorph_radius_field,
+                &state->biomorph_cutoff_field,
+                &state->plasma_rect_seed_field,
+                &state->plasma_fractint_seed_field,
+                &state->plasma_fractint_grain_field,
+                &state->plasma_circ_seed_field,
+                &state->plasma_rect_dispersion_field,
+                &state->plasma_circ_count_field,
+                &state->plasma_circ_radius_field,
+                state->graphic_files,
+                &state->graphic_file_count,
+                &state->graphic_file_page,
+                state->palette_files,
+                &state->palette_file_count,
+                &state->palette_file_page,
+                state->runtime_error_message,
+                sizeof(state->runtime_error_message),
+                state->cfg_path,
+                &state->save_next_graphic) != FRACTUS_STATUS_OK) {
+            fractus_app_log("runtime: main menu failed");
+            state->running = 0;
+        }
+    } else if (state->view == FRACTUS_APP_VIEW_MANDELBROT_MENU) {
+        if (fractus_app_run_mandelbrot_menu_view(
+                &state->core.ui_framebuffer,
+                &state->fonts,
+                &state->ui,
+                &state->mandelbrot_params,
+                &state->mandelbrot_pending,
+                &state->mandelbrot_fields,
+                &state->mandelbrot_dem_params,
+                &state->mandelbrot_dem_pending,
+                &state->mandelbrot_dem_fields,
+                &state->view) != FRACTUS_STATUS_OK) {
+            fractus_app_log("runtime: mandelbrot menu failed");
+            state->running = 0;
+        }
+    } else if (state->view == FRACTUS_APP_VIEW_MANDELBROT_CONFIG) {
+        if (fractus_app_run_mandelbrot_config_view(
+                &state->core.ui_framebuffer,
+                &state->fonts,
+                &state->ui,
+                &state->mandelbrot_params,
+                &state->mandelbrot_pending,
+                &state->mandelbrot_fields,
+                &state->view) != FRACTUS_STATUS_OK) {
+            fractus_app_log("runtime: mandelbrot config failed");
+            state->running = 0;
+        }
+    } else if (state->view == FRACTUS_APP_VIEW_MANDELBROT_DEM_CONFIG) {
+        if (fractus_app_run_mandelbrot_dem_config_view(
+                &state->core.ui_framebuffer,
+                &state->fonts,
+                &state->ui,
+                &state->mandelbrot_dem_params,
+                &state->mandelbrot_dem_pending,
+                &state->mandelbrot_dem_fields,
+                &state->view) != FRACTUS_STATUS_OK) {
+            fractus_app_log("runtime: mandelbrot dem config failed");
+            state->running = 0;
+        }
+    } else if (state->view == FRACTUS_APP_VIEW_JULIA_MENU) {
+        if (fractus_app_run_julia_menu_view(
+                &state->core.ui_framebuffer,
+                &state->fonts,
+                &state->ui,
+                &state->julia_params,
+                &state->julia_pending,
+                &state->julia_fields,
+                &state->julia_dem_params,
+                &state->julia_dem_pending,
+                &state->julia_dem_fields,
+                &state->view) != FRACTUS_STATUS_OK) {
+            fractus_app_log("runtime: julia menu failed");
+            state->running = 0;
+        }
+    } else if (state->view == FRACTUS_APP_VIEW_JULIA_CONFIG) {
+        if (fractus_app_run_julia_config_view(
+                &state->core.ui_framebuffer,
+                &state->fonts,
+                &state->ui,
+                &state->julia_params,
+                &state->julia_pending,
+                &state->julia_fields,
+                &state->view) != FRACTUS_STATUS_OK) {
+            fractus_app_log("runtime: julia config failed");
+            state->running = 0;
+        }
+    } else if (state->view == FRACTUS_APP_VIEW_JULIA_DEM_CONFIG) {
+        if (fractus_app_run_julia_dem_config_view(
+                &state->core.ui_framebuffer,
+                &state->fonts,
+                &state->ui,
+                &state->julia_dem_params,
+                &state->julia_dem_pending,
+                &state->julia_dem_fields,
+                &state->view) != FRACTUS_STATUS_OK) {
+            fractus_app_log("runtime: julia dem config failed");
+            state->running = 0;
+        }
+    } else if (state->view == FRACTUS_APP_VIEW_BIOMORPH_CONFIG) {
+        if (fractus_app_run_biomorph_config_view(
+                &state->core.ui_framebuffer,
+                &state->fonts,
+                &state->ui,
+                &state->biomorph_params,
+                &state->biomorph_pending,
+                &state->biomorph_fields,
+                &state->view) != FRACTUS_STATUS_OK) {
+            fractus_app_log("runtime: biomorph config failed");
+            state->running = 0;
+        }
+    } else if (state->view == FRACTUS_APP_VIEW_PLASMA_MENU) {
+        if (fractus_app_run_plasma_menu_view(
+                &state->core.ui_framebuffer,
+                &state->fonts,
+                &state->ui,
+                &state->plasma_rectangular_params,
+                &state->plasma_rectangular_pending,
+                &state->plasma_fractint_params,
+                &state->plasma_fractint_pending,
+                &state->plasma_circular_params,
+                &state->plasma_circular_pending,
+                &state->plasma_fields,
+                &state->view) != FRACTUS_STATUS_OK) {
+            fractus_app_log("runtime: plasma menu failed");
+            state->running = 0;
+        }
+    } else if (state->view == FRACTUS_APP_VIEW_PLASMA_RECTANGULAR_CONFIG) {
+        if (fractus_app_run_plasma_rectangular_config_view(
+                &state->core.ui_framebuffer,
+                &state->fonts,
+                &state->ui,
+                &state->plasma_rectangular_params,
+                &state->plasma_rectangular_pending,
+                &state->plasma_fields,
+                &state->view) != FRACTUS_STATUS_OK) {
+            fractus_app_log("runtime: plasma rectangular config failed");
+            state->running = 0;
+        }
+    } else if (state->view == FRACTUS_APP_VIEW_PLASMA_FRACTINT_CONFIG) {
+        if (fractus_app_run_plasma_fractint_config_view(
+                &state->core.ui_framebuffer,
+                &state->fonts,
+                &state->ui,
+                &state->plasma_fractint_params,
+                &state->plasma_fractint_pending,
+                &state->plasma_fields,
+                &state->view) != FRACTUS_STATUS_OK) {
+            fractus_app_log("runtime: plasma fractint config failed");
+            state->running = 0;
+        }
+    } else if (state->view == FRACTUS_APP_VIEW_PLASMA_CIRCULAR_CONFIG) {
+        if (fractus_app_run_plasma_circular_config_view(
+                &state->core.ui_framebuffer,
+                &state->fonts,
+                &state->ui,
+                &state->plasma_circular_params,
+                &state->plasma_circular_pending,
+                &state->plasma_fields,
+                &state->view) != FRACTUS_STATUS_OK) {
+            fractus_app_log("runtime: plasma circular config failed");
+            state->running = 0;
+        }
+    } else if (state->view == FRACTUS_APP_VIEW_ATTRACTORS_MENU) {
+        if (fractus_app_run_attractors_menu_view(
+                &state->core.ui_framebuffer,
+                &state->fonts,
+                &state->ui,
+                &state->lorenz_params,
+                &state->lorenz_pending,
+                &state->attractor_fields,
+                &state->attractor_selected_method,
+                &state->view) != FRACTUS_STATUS_OK) {
+            fractus_app_log("runtime: attractors menu failed");
+            state->running = 0;
+        }
+    } else if (state->view == FRACTUS_APP_VIEW_ATTRACTORS_CONFIG) {
+        if (fractus_app_run_attractors_config_view(
+                &state->core.ui_framebuffer,
+                &state->fonts,
+                &state->ui,
+                &state->lorenz_params,
+                &state->lorenz_pending,
+                &state->attractor_fields,
+                &state->attractor_selected_method,
+                &state->view) != FRACTUS_STATUS_OK) {
+            fractus_app_log("runtime: attractors config failed");
+            state->running = 0;
+        }
+    } else if (state->view == FRACTUS_APP_VIEW_VIDEO_CONFIG) {
+        if (fractus_app_run_video_config_view(
+                &state->core.ui_framebuffer,
+                &state->core.drawing_framebuffer,
+                &state->fonts,
+                &state->ui,
+                &state->config,
+                &state->config_draft,
+                &state->mandelbrot_params,
+                &state->julia_params,
+                &state->biomorph_params,
+                state->cfg_path,
+                &state->view) != FRACTUS_STATUS_OK) {
+            fractus_app_log("runtime: video config failed");
+            state->running = 0;
+        }
+    } else if (state->view == FRACTUS_APP_VIEW_GRAPHIC_FORMAT_CONFIG) {
+        if (fractus_app_run_graphic_format_config_view(
+                &state->core.ui_framebuffer,
+                &state->core.drawing_framebuffer,
+                &state->fonts,
+                &state->ui,
+                &state->config,
+                &state->config_draft,
+                state->cfg_path,
+                &state->view) != FRACTUS_STATUS_OK) {
+            fractus_app_log("runtime: graphic format config failed");
+            state->running = 0;
+        }
+    } else if (state->view == FRACTUS_APP_VIEW_FRACTALS_DEFAULT_CONFIG) {
+        if (fractus_app_run_fractals_default_config_view(
+                &state->core.ui_framebuffer,
+                &state->core.drawing_framebuffer,
+                &state->fonts,
+                &state->ui,
+                &state->config,
+                &state->config_draft,
+                &state->mandelbrot_params,
+                &state->mandelbrot_dem_params,
+                &state->julia_params,
+                &state->julia_dem_params,
+                &state->biomorph_params,
+                &state->plasma_rectangular_params,
+                &state->plasma_circular_params,
+                &state->plasma_fractint_params,
+                state->cfg_path,
+                &state->iterations_field,
+                &state->escape_radius_field,
+                &state->biomorph_iterations_field,
+                &state->biomorph_radius_field,
+                &state->biomorph_cutoff_field,
+                &state->view) != FRACTUS_STATUS_OK) {
+            fractus_app_log("runtime: fractals default config failed");
+            state->running = 0;
+        }
+    } else if (state->view == FRACTUS_APP_VIEW_FRACTALS_PLASMA_CONFIG) {
+        if (fractus_app_run_fractals_plasma_config_view(
+                &state->core.ui_framebuffer,
+                &state->core.drawing_framebuffer,
+                &state->fonts,
+                &state->ui,
+                &state->config,
+                &state->config_draft,
+                &state->mandelbrot_params,
+                &state->mandelbrot_dem_params,
+                &state->julia_params,
+                &state->julia_dem_params,
+                &state->biomorph_params,
+                &state->plasma_rectangular_params,
+                &state->plasma_circular_params,
+                &state->plasma_fractint_params,
+                state->cfg_path,
+                &state->plasma_rect_seed_field,
+                &state->plasma_rect_dispersion_field,
+                &state->plasma_fractint_seed_field,
+                &state->plasma_fractint_grain_field,
+                &state->plasma_circ_seed_field,
+                &state->plasma_circ_count_field,
+                &state->plasma_circ_radius_field,
+                &state->view) != FRACTUS_STATUS_OK) {
+            fractus_app_log("runtime: fractals plasma config failed");
+            state->running = 0;
+        }
+    } else if (state->view == FRACTUS_APP_VIEW_LOAD_GRAPHIC) {
+        if (fractus_app_ensure_drawing_framebuffer_size(&state->config, &state->core.drawing_framebuffer, &state->core.drawing_framebuffer) != FRACTUS_STATUS_OK) {
+            fractus_app_log("runtime: drawing framebuffer resize failed");
+            state->running = 0;
+        } else if (fractus_app_run_load_graphic_view(
+                &state->core.ui_framebuffer,
+                &state->core.drawing_framebuffer,
+                &state->fonts,
+                &state->ui,
+                state->graphic_files,
+                state->graphic_file_count,
+                &state->graphic_file_page,
+                &state->config,
+                state->cfg_path,
+                &state->loaded_graphic_metadata,
+                &state->has_loaded_graphic_metadata,
+                &state->view) != FRACTUS_STATUS_OK) {
+            fractus_app_log("runtime: graphic load failed");
+            state->running = 0;
+        }
+    } else if (state->view == FRACTUS_APP_VIEW_LOAD_PALETTE) {
+        if (fractus_app_run_load_palette_view(
+                &state->core.ui_framebuffer,
+                &state->core.drawing_framebuffer,
+                &state->fonts,
+                &state->ui,
+                state->palette_files,
+                state->palette_file_count,
+                &state->palette_file_page,
+                &state->config,
+                state->cfg_path,
+                &state->view) != FRACTUS_STATUS_OK) {
+            fractus_app_log("runtime: palette load failed");
+            state->running = 0;
+        }
+    } else if (state->view == FRACTUS_APP_VIEW_LOAD_GRAPHIC_PALETTE) {
+        if (fractus_app_run_load_graphic_palette_view(
+                &state->core.ui_framebuffer,
+                &state->core.drawing_framebuffer,
+                &state->fonts,
+                &state->ui,
+                state->graphic_files,
+                state->graphic_file_count,
+                &state->graphic_file_page,
+                &state->config,
+                state->cfg_path,
+                &state->view) != FRACTUS_STATUS_OK) {
+            fractus_app_log("runtime: graphic palette load failed");
+            state->running = 0;
+        }
+    } else if (state->view == FRACTUS_APP_VIEW_CHANGE_GRAPHIC_PALETTE_GRAPHIC) {
+        if (fractus_app_ensure_drawing_framebuffer_size(&state->config, &state->core.drawing_framebuffer, &state->core.drawing_framebuffer) != FRACTUS_STATUS_OK) {
+            fractus_app_log("runtime: drawing framebuffer resize failed");
+            state->running = 0;
+        } else if (fractus_app_run_change_graphic_palette_graphic_view(
+                &state->platform,
+                &state->core.ui_framebuffer,
+                &state->core.drawing_framebuffer,
+                &state->fonts,
+                &state->ui,
+                state->graphic_files,
+                state->graphic_file_count,
+                &state->graphic_file_page,
+                state->palette_files,
+                &state->palette_file_count,
+                &state->palette_file_page,
+                state->selected_graphic_path,
+                sizeof(state->selected_graphic_path),
+                &state->config,
+                state->cfg_path,
+                &state->view) != FRACTUS_STATUS_OK) {
+            fractus_app_log("runtime: change graphic palette graphic failed");
+            state->running = 0;
+        }
+    } else if (state->view == FRACTUS_APP_VIEW_CHANGE_GRAPHIC_PALETTE_PALETTE) {
+        if (fractus_app_run_change_graphic_palette_palette_view(
+                &state->platform,
+                &state->core.ui_framebuffer,
+                &state->core.drawing_framebuffer,
+                &state->fonts,
+                &state->ui,
+                state->palette_files,
+                state->palette_file_count,
+                &state->palette_file_page,
+                state->selected_graphic_path,
+                &state->config,
+                state->cfg_path,
+                state->runtime_error_message,
+                sizeof(state->runtime_error_message),
+                &state->loaded_graphic_metadata,
+                &state->has_loaded_graphic_metadata,
+                &state->view) != FRACTUS_STATUS_OK) {
+            fractus_app_log("runtime: change graphic palette palette failed");
+            state->running = 0;
+        }
+    } else if (state->view == FRACTUS_APP_VIEW_PALETTE_EDIT_SELECT) {
+        if (fractus_app_run_palette_edit_select_view(
+                &state->core.ui_framebuffer,
+                &state->core.drawing_framebuffer,
+                &state->fonts,
+                &state->ui,
+                &state->palette_selected_index,
+                &state->palette_original_color,
+                &state->palette_pending_color,
+                &state->palette_red_field,
+                &state->palette_green_field,
+                &state->palette_blue_field,
+                &state->view) != FRACTUS_STATUS_OK) {
+            fractus_app_log("runtime: palette edit selection failed");
+            state->running = 0;
+        }
+    } else if (state->view == FRACTUS_APP_VIEW_PALETTE_EDIT_COLOR) {
+        if (fractus_app_run_palette_edit_color_view(
+                &state->core.ui_framebuffer,
+                &state->core.drawing_framebuffer,
+                &state->fonts,
+                &state->ui,
+                state->cfg_path,
+                &state->config,
+                state->palette_selected_index,
+                state->palette_original_color,
+                &state->palette_pending_color,
+                &state->palette_red_field,
+                &state->palette_green_field,
+                &state->palette_blue_field,
+                &state->view) != FRACTUS_STATUS_OK) {
+            fractus_app_log("runtime: palette color editor failed");
+            state->running = 0;
+        }
+    } else if (state->view == FRACTUS_APP_VIEW_PALETTE_COPY_SOURCE) {
+        if (fractus_app_run_palette_copy_source_view(
+                &state->core.ui_framebuffer,
+                &state->core.drawing_framebuffer,
+                &state->fonts,
+                &state->ui,
+                &state->palette_copy_color,
+                &state->palette_copy_source_index,
+                &state->view) != FRACTUS_STATUS_OK) {
+            fractus_app_log("runtime: palette copy source failed");
+            state->running = 0;
+        }
+    } else if (state->view == FRACTUS_APP_VIEW_PALETTE_COPY_TARGETS) {
+        if (fractus_app_run_palette_copy_targets_view(
+                &state->core.ui_framebuffer,
+                &state->core.drawing_framebuffer,
+                &state->fonts,
+                &state->ui,
+                state->cfg_path,
+                &state->config,
+                state->palette_copy_source_index,
+                state->palette_copy_color,
+                &state->view) != FRACTUS_STATUS_OK) {
+            fractus_app_log("runtime: palette copy target failed");
+            state->running = 0;
+        }
+    } else if (state->view == FRACTUS_APP_VIEW_PALETTE_GRADIENT_FIRST) {
+        if (fractus_app_run_palette_gradient_first_view(
+                &state->core.ui_framebuffer,
+                &state->core.drawing_framebuffer,
+                &state->fonts,
+                &state->ui,
+                &state->palette_gradient_first_index,
+                &state->view) != FRACTUS_STATUS_OK) {
+            fractus_app_log("runtime: palette gradient first failed");
+            state->running = 0;
+        }
+    } else if (state->view == FRACTUS_APP_VIEW_PALETTE_GRADIENT_SECOND) {
+        if (fractus_app_run_palette_gradient_second_view(
+                &state->core.ui_framebuffer,
+                &state->core.drawing_framebuffer,
+                &state->fonts,
+                &state->ui,
+                state->cfg_path,
+                &state->config,
+                state->palette_gradient_first_index,
+                &state->view) != FRACTUS_STATUS_OK) {
+            fractus_app_log("runtime: palette gradient second failed");
+            state->running = 0;
+        }
+    } else if (state->view == FRACTUS_APP_VIEW_ERROR) {
+        if (fractus_app_run_error_view(
+                &state->core.ui_framebuffer,
+                &state->fonts,
+                &state->ui,
+                state->runtime_error_message,
+                &state->view) != FRACTUS_STATUS_OK) {
+            fractus_app_log("runtime: error dialog failed");
+            state->running = 0;
+        }
+    } else if (state->view == FRACTUS_APP_VIEW_CONFIG_FORMAT_NOTICE) {
+        if (fractus_app_run_config_format_notice_view(
+                &state->core.ui_framebuffer,
+                &state->fonts,
+                &state->ui,
+                &state->view) != FRACTUS_STATUS_OK) {
+            fractus_app_log("runtime: config format notice failed");
+            state->running = 0;
+        }
+    } else if (state->view == FRACTUS_APP_VIEW_ABOUT) {
+        if (fractus_app_run_about_view(
+                &state->core.ui_framebuffer,
+                &state->fonts,
+                &state->ui,
+                &state->view) != FRACTUS_STATUS_OK) {
+            fractus_app_log("runtime: about dialog failed");
+            state->running = 0;
+        }
+    } else {
+        fractus_app_dispatch_drawing(state);
+    }
+    fractus_app_transition(state, previous_view);
+}

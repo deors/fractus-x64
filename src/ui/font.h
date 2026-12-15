@@ -1,8 +1,8 @@
 #ifndef FRACTUS_X64_FONT_H
 #define FRACTUS_X64_FONT_H
 
-#include "platform/framebuffer.h"
-#include "platform/types.h"
+#include "base/framebuffer.h"
+#include "base/types.h"
 
 #include <stddef.h>
 

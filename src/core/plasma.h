@@ -2,8 +2,8 @@
 #define FRACTUS_X64_CORE_PLASMA_H
 
 #include "core/progress.h"
-#include "platform/framebuffer.h"
-#include "platform/types.h"
+#include "base/framebuffer.h"
+#include "base/types.h"
 
 typedef struct fractus_plasma_params {
     uint32_t seed;

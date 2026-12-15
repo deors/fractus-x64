@@ -2,7 +2,7 @@
 #define FRACTUS_X64_UI_H
 
 #include "platform/platform.h"
-#include "platform/types.h"
+#include "base/types.h"
 #include "ui/font.h"
 
 typedef struct fractus_ui_buttons {

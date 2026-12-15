@@ -5,7 +5,7 @@
 #include <stddef.h>
 
 #include "core/precision.h"
-#include "platform/framebuffer.h"
+#include "base/framebuffer.h"
 
 /* One algebraic step, instantiated for double and for fractus_hp.
    The macros keep the double parenthesization. Both copies inline into the pixel loop. */
