@@ -443,7 +443,7 @@ static const int32_t gfmt_y0 = 157;
     {FRACTUS_APP_RECT((x0) + 269, (y), (x0) + 309, (y) + 20), 8u, 0u, "-"}, \
     {FRACTUS_APP_RECT((x0) + 314, (y), (x0) + 354, (y) + 20), 8u, 0u, "+"}
 
-static void fractus_app_fill_fractals_page_buttons(
+void fractus_app_fill_fractals_page_buttons(
     fractus_app_menu_entry *entries,
     int32_t x0,
     int32_t y,
@@ -479,7 +479,7 @@ static uint32_t fractus_app_step_seed(uint32_t seed, int32_t delta)
     return (uint32_t)fractus_app_clamp_i32((int32_t)seed + delta, 1, 999999);
 }
 
-static void fractus_app_save_fractals_default_config(
+void fractus_app_save_fractals_default_config(
     fractus_config *config,
     const fractus_config *config_draft,
     fractus_framebuffer *palette_framebuffer,
@@ -551,7 +551,7 @@ static size_t fractus_app_build_fractals_plasma_config_entries(
         FRACTUS_APP_STEPPER_PAIR(x0, y0 + 260)
     };
 
-    fractus_app_fill_fractals_page_buttons(&controls[14], x0, y0 + 316, 1, 0);
+    fractus_app_fill_fractals_page_buttons(&controls[14], x0, y0 + 316, 1, 1);
     return fractus_app_copy_control_entries(
         entries,
         capacity,
@@ -994,7 +994,7 @@ fractus_status fractus_app_run_fractals_default_config_view(
 
     if (fractus_app_render_main_menu(framebuffer, fonts, -1) != FRACTUS_STATUS_OK ||
         fractus_ui_draw_window(framebuffer, x0, y0, x0 + 369, y0 + 266) != FRACTUS_STATUS_OK ||
-        fractus_ui_draw_text_centered(framebuffer, fonts, FRACTUS_FONT_ARIAL, x0 + 185, y0 + 4, 15u, "Parámetros de conjuntos fractales (1/2)") != FRACTUS_STATUS_OK ||
+        fractus_ui_draw_text_centered(framebuffer, fonts, FRACTUS_FONT_ARIAL, x0 + 185, y0 + 4, 15u, "Parámetros de conjuntos fractales (1/3)") != FRACTUS_STATUS_OK ||
         fractus_ui_draw_group_box(framebuffer, fonts, x0 + 5, y0 + 32, x0 + 364, y0 + 104, 8u, 0u, "Mandelbrot y Julia") != FRACTUS_STATUS_OK ||
         fractus_ui_draw_group_box(framebuffer, fonts, x0 + 5, y0 + 112, x0 + 364, y0 + 210, 8u, 0u, "Biomorfos de Pickover") != FRACTUS_STATUS_OK) {
         return FRACTUS_STATUS_ERROR;
@@ -1132,7 +1132,7 @@ fractus_status fractus_app_run_fractals_plasma_config_view(
 
     if (fractus_app_render_main_menu(framebuffer, fonts, -1) != FRACTUS_STATUS_OK ||
         fractus_ui_draw_window(framebuffer, x0, y0, x0 + 369, y0 + 346) != FRACTUS_STATUS_OK ||
-        fractus_ui_draw_text_centered(framebuffer, fonts, FRACTUS_FONT_ARIAL, x0 + 185, y0 + 4, 15u, "Parámetros de conjuntos fractales (2/2)") != FRACTUS_STATUS_OK ||
+        fractus_ui_draw_text_centered(framebuffer, fonts, FRACTUS_FONT_ARIAL, x0 + 185, y0 + 4, 15u, "Parámetros de conjuntos fractales (2/3)") != FRACTUS_STATUS_OK ||
         fractus_ui_draw_group_box(framebuffer, fonts, x0 + 5, y0 + 32, x0 + 364, y0 + 104, 8u, 0u, "Parámetros del plasma de punto medio") != FRACTUS_STATUS_OK ||
         fractus_ui_draw_group_box(framebuffer, fonts, x0 + 5, y0 + 112, x0 + 364, y0 + 184, 8u, 0u, "Parámetros del plasma de Brent Mulvey") != FRACTUS_STATUS_OK ||
         fractus_ui_draw_group_box(framebuffer, fonts, x0 + 5, y0 + 192, x0 + 364, y0 + 290, 8u, 0u, "Parámetros del plasma senoidal") != FRACTUS_STATUS_OK) {
@@ -1195,6 +1195,8 @@ fractus_status fractus_app_run_fractals_plasma_config_view(
             *view = FRACTUS_APP_VIEW_MAIN_MENU;
         } else if (selected_menu == FRACTUS_APP_FRACTALS_PLASMA_PREVIOUS) {
             *view = FRACTUS_APP_VIEW_FRACTALS_DEFAULT_CONFIG;
+        } else if (selected_menu == FRACTUS_APP_FRACTALS_PLASMA_NEXT) {
+            *view = FRACTUS_APP_VIEW_FRACTALS_ANIMATION_CONFIG;
         } else if (fractus_app_step_plasma_config(config_draft, selected_menu)) {
             fractus_app_refresh_plasma_page(config_draft, &page);
         }

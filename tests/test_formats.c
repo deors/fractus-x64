@@ -56,6 +56,10 @@ static int test_config_save_and_load(void)
     original.plasma_rectangular_dispersion = 42;
     original.plasma_circular_count = 640;
     original.plasma_circular_radius = 120;
+    original.julia_animation = (fractus_julia_animation){
+        FRACTUS_JULIA_ELLIPTICAL, 1, 0, 0, 37,
+        {-12500, 525, 8750, -135, -700, 400, 9001, 7012, 1}
+    };
     original.drawing_video_mode = 2;
     original.graphic_output_format = (uint8_t)FRACTUS_GRAPHIC_OUTPUT_PNG;
 
@@ -85,6 +89,12 @@ static int test_config_save_and_load(void)
     TEST_ASSERT_EQUAL_INT(42, loaded.plasma_rectangular_dispersion, "Saved rectangular dispersion mismatch");
     TEST_ASSERT_EQUAL_INT(640, loaded.plasma_circular_count, "Saved circular count mismatch");
     TEST_ASSERT_EQUAL_INT(120, loaded.plasma_circular_radius, "Saved circular radius mismatch");
+    TEST_ASSERT_EQUAL_INT(FRACTUS_JULIA_ELLIPTICAL, loaded.julia_animation.path, "Animation path");
+    TEST_ASSERT_EQUAL_INT(37, loaded.julia_animation.seconds, "Animation duration");
+    TEST_ASSERT(loaded.julia_animation.reverse && !loaded.julia_animation.repeat &&
+                !loaded.julia_animation.ping_pong, "Animation playback flags");
+    TEST_ASSERT(memcmp(loaded.julia_animation.values, original.julia_animation.values,
+                       sizeof(original.julia_animation.values)) == 0, "Animation coordinates");
     TEST_ASSERT_EQUAL_INT(original.drawing_video_mode, loaded.drawing_video_mode, "Saved video mode mismatch");
     TEST_ASSERT_EQUAL_INT(FRACTUS_GRAPHIC_OUTPUT_PNG, loaded.graphic_output_format, "Saved graphic format mismatch");
 
@@ -434,6 +444,9 @@ static int test_config_records(void)
     original.plasma_rectangular_dispersion = 900;
     original.plasma_circular_count = 2;
     original.plasma_circular_radius = 0;
+    original.julia_animation.path = 99u;
+    original.julia_animation.seconds = 0;
+    original.julia_animation.values[FRACTUS_CIRCLE_RADIUS] = -1;
     original.plasma_rectangular_seed = 0u;
     TEST_ASSERT(fractus_config_save(path, &original) == FRACTUS_STATUS_OK, "Normalize grain 0 save failed");
     TEST_ASSERT(fractus_config_load(path, &loaded) == FRACTUS_STATUS_OK, "Normalize grain 0 load failed");
@@ -441,6 +454,9 @@ static int test_config_records(void)
     TEST_ASSERT_EQUAL_INT(5, loaded.plasma_rectangular_dispersion, "Dispersion 900 should save as 5");
     TEST_ASSERT_EQUAL_INT(320, loaded.plasma_circular_count, "Count 2 should save as 320");
     TEST_ASSERT_EQUAL_INT(90, loaded.plasma_circular_radius, "Radius 0 should save as 90");
+    TEST_ASSERT_EQUAL_INT(FRACTUS_JULIA_CIRCULAR, loaded.julia_animation.path, "Default trajectory");
+    TEST_ASSERT_EQUAL_INT(15, loaded.julia_animation.seconds, "Default cycle");
+    TEST_ASSERT_EQUAL_INT(7885, loaded.julia_animation.values[FRACTUS_CIRCLE_RADIUS], "Default radius");
     TEST_ASSERT_EQUAL_INT(1337, (int)loaded.plasma_rectangular_seed, "Rectangular seed 0 should save as 1337");
 
     original.plasma_fractint_grain = 99;
@@ -504,6 +520,9 @@ static int test_config_records(void)
     TEST_ASSERT_EQUAL_INT(5, loaded.plasma_rectangular_dispersion, "Header-only dispersion mismatch");
     TEST_ASSERT_EQUAL_INT(320, loaded.plasma_circular_count, "Header-only circle count mismatch");
     TEST_ASSERT_EQUAL_INT(90, loaded.plasma_circular_radius, "Header-only radius mismatch");
+    TEST_ASSERT_EQUAL_INT(FRACTUS_JULIA_CIRCULAR, loaded.julia_animation.path, "Default trajectory");
+    TEST_ASSERT_EQUAL_INT(15, loaded.julia_animation.seconds, "Default cycle");
+    TEST_ASSERT_EQUAL_INT(7885, loaded.julia_animation.values[FRACTUS_CIRCLE_RADIUS], "Default radius");
     TEST_ASSERT_EQUAL_INT(121, loaded.palette[0].r, "Header-only palette R mismatch");
     TEST_ASSERT_EQUAL_INT(61, loaded.palette[0].g, "Header-only palette G mismatch");
     TEST_ASSERT_EQUAL_INT(121, loaded.palette[0].b, "Header-only palette B mismatch");

@@ -37,7 +37,8 @@ typedef enum fractus_config_record_id {
     FRACTUS_CONFIG_RECORD_PLASMA_CIRCULAR_COUNT = 13,
     FRACTUS_CONFIG_RECORD_PLASMA_CIRCULAR_RADIUS = 14,
     FRACTUS_CONFIG_RECORD_PALETTE = 15,
-    FRACTUS_CONFIG_RECORD_DEFAULT_PALETTE = 16
+    FRACTUS_CONFIG_RECORD_DEFAULT_PALETTE = 16,
+    FRACTUS_CONFIG_RECORD_JULIA_ANIMATION = 17
 } fractus_config_record_id;
 
 typedef enum fractus_graphic_output_format {
@@ -60,7 +61,35 @@ typedef enum fractus_drawing_video_mode {
     FRACTUS_DRAWING_VIDEO_MODE_FULLSCREEN_2880X1800
 } fractus_drawing_video_mode;
 
+typedef enum fractus_julia_path {
+    FRACTUS_JULIA_LINEAR,
+    FRACTUS_JULIA_CIRCULAR,
+    FRACTUS_JULIA_ELLIPTICAL
+} fractus_julia_path;
+
+/* Stable record order. Coordinates and radii use units of 0.0001. */
+#define FRACTUS_ANIMATION_SCALE 10000
+#define FRACTUS_ANIMATION_LIMIT 30000
+#define FRACTUS_ANIMATION_MAX_SECONDS 600
+typedef enum fractus_animation_value {
+    FRACTUS_START_REAL, FRACTUS_START_IMAG,
+    FRACTUS_END_REAL, FRACTUS_END_IMAG,
+    FRACTUS_CENTER_REAL, FRACTUS_CENTER_IMAG,
+    FRACTUS_CIRCLE_RADIUS, FRACTUS_RADIUS_X, FRACTUS_RADIUS_Y,
+    FRACTUS_ANIMATION_VALUE_COUNT
+} fractus_animation_value;
+
+typedef struct fractus_julia_animation {
+    uint8_t path;
+    uint8_t reverse;
+    uint8_t repeat;
+    uint8_t ping_pong;
+    int16_t seconds;
+    int16_t values[FRACTUS_ANIMATION_VALUE_COUNT];
+} fractus_julia_animation;
+
 typedef struct fractus_config {
+    fractus_julia_animation julia_animation;
     uint8_t drawing_video_mode;
     uint8_t graphic_output_format;
     int16_t iterations;

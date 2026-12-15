@@ -76,7 +76,7 @@ static fractus_status fractus_app_render_julia_menu(
                 entry.text_color = 7u;
                 draw_active = 0;
             }
-        } else if (i == 2u && selected_method == FRACTUS_APP_JULIA_METHOD_NONE) {
+        } else if ((i == 2u || i == 3u) && selected_method == FRACTUS_APP_JULIA_METHOD_NONE) {
             entry.fill_color = 8u;
             entry.text_color = 7u;
             draw_active = 0;
@@ -118,8 +118,9 @@ fractus_status fractus_app_run_julia_menu_view(
     const fractus_app_menu_entry julia_menu_controls[] = {
         {FRACTUS_APP_RECT(x0 + 13, y0 + 43, x0 + 179, y0 + 63), 8u, 0u, "Tiempo de escape"},
         {FRACTUS_APP_RECT(x0 + 190, y0 + 43, x0 + 356, y0 + 63), 8u, 0u, "Estimación de distancias"},
-        {FRACTUS_APP_RECT(x0 + 75, y0 + 360, x0 + 175, y0 + 380), 8u, 7u, "Dibujar"},
-        {FRACTUS_APP_RECT(x0 + 195, y0 + 360, x0 + 295, y0 + 380), 0u, 15u, "Cancelar"}
+        {FRACTUS_APP_RECT(x0 + 15, y0 + 360, x0 + 115, y0 + 380), 8u, 7u, "Dibujar"},
+        {FRACTUS_APP_RECT(x0 + 135, y0 + 360, x0 + 235, y0 + 380), 8u, 7u, "Animar"},
+        {FRACTUS_APP_RECT(x0 + 255, y0 + 360, x0 + 355, y0 + 380), 0u, 15u, "Cancelar"}
     };
     fractus_ui_menu_option dialog_options[FRACTUS_APP_ARRAY_COUNT(julia_menu_controls)];
     int selected_menu = -1;
@@ -150,7 +151,7 @@ fractus_status fractus_app_run_julia_menu_view(
 
     /* 4. Raton y acciones de botones. */
     if (fractus_ui_menu(ui, dialog_options, FRACTUS_APP_ARRAY_COUNT(dialog_options), &selected_menu, &cancelled)) {
-        if (cancelled || selected_menu == 3) {
+        if (cancelled || selected_menu == 4) {
             *view = FRACTUS_APP_VIEW_MAIN_MENU;
         } else if (selected_menu == 0) {
             *julia_pending = *julia_params;
@@ -211,8 +212,9 @@ static size_t fractus_app_build_julia_config_entries_generic(
         {FRACTUS_APP_RECT(x0 + 314, y0 + 278, x0 + 354, y0 + 298), 8u, 0u, "+"},
         {FRACTUS_APP_RECT(x0 + 189, y0 + 304, x0 + 261, y0 + 324), 8u, 0u, color_opt0_label},
         {FRACTUS_APP_RECT(x0 + 269, y0 + 304, x0 + 354, y0 + 324), 8u, 0u, color_opt1_label},
-        {FRACTUS_APP_RECT(x0 + 75, y0 + 360, x0 + 175, y0 + 380), 8u, 0u, "Dibujar"},
-        {FRACTUS_APP_RECT(x0 + 195, y0 + 360, x0 + 295, y0 + 380), 0u, 15u, "Cancelar"}
+        {FRACTUS_APP_RECT(x0 + 15, y0 + 360, x0 + 115, y0 + 380), 8u, 0u, "Dibujar"},
+        {FRACTUS_APP_RECT(x0 + 135, y0 + 360, x0 + 235, y0 + 380), 8u, 0u, "Animar"},
+        {FRACTUS_APP_RECT(x0 + 255, y0 + 360, x0 + 355, y0 + 380), 0u, 15u, "Cancelar"}
     };
 
     return fractus_app_copy_control_entries(
@@ -241,7 +243,7 @@ static fractus_status fractus_app_run_julia_generic_config_view(
     int *color_mode,
     fractus_app_julia_fields *fields,
     fractus_app_view draw_view,
-    int *draw_confirmed,
+    int *draw_action,
     fractus_app_view *view)
 {
     const int32_t x0 = julia_x0;
@@ -249,8 +251,9 @@ static fractus_status fractus_app_run_julia_generic_config_view(
     const fractus_app_menu_entry julia_menu_controls[] = {
         {FRACTUS_APP_RECT(x0 + 13, y0 + 43, x0 + 179, y0 + 63), 8u, 0u, "Tiempo de escape"},
         {FRACTUS_APP_RECT(x0 + 190, y0 + 43, x0 + 356, y0 + 63), 8u, 0u, "Estimación de distancias"},
-        {FRACTUS_APP_RECT(x0 + 75, y0 + 360, x0 + 175, y0 + 380), 6u, 8u, "Dibujar"},
-        {FRACTUS_APP_RECT(x0 + 195, y0 + 360, x0 + 295, y0 + 380), 0u, 15u, "Cancelar"}
+        {FRACTUS_APP_RECT(x0 + 15, y0 + 360, x0 + 115, y0 + 380), 6u, 8u, "Dibujar"},
+        {FRACTUS_APP_RECT(x0 + 135, y0 + 360, x0 + 235, y0 + 380), 6u, 8u, "Animar"},
+        {FRACTUS_APP_RECT(x0 + 255, y0 + 360, x0 + 355, y0 + 380), 0u, 15u, "Cancelar"}
     };
     const fractus_ui_radio_option color_options[] = {
         {FRACTUS_APP_RECT(x0 + 189, y0 + 304, x0 + 261, y0 + 324), color_opt0_label},
@@ -268,11 +271,11 @@ static fractus_status fractus_app_run_julia_generic_config_view(
         xmin == NULL || xmax == NULL || ymin == NULL || ymax == NULL ||
         constant_real == NULL || constant_imag == NULL ||
         max_iterations == NULL || escape_radius_squared == NULL ||
-        color_mode == NULL || fields == NULL || draw_confirmed == NULL || view == NULL) {
+        color_mode == NULL || fields == NULL || draw_action == NULL || view == NULL) {
         return FRACTUS_STATUS_INVALID_ARGUMENT;
     }
 
-    *draw_confirmed = 0;
+    *draw_action = 0;
 
     dialog_entry_count = fractus_app_build_julia_config_entries_generic(
         dialog_entries,
@@ -321,13 +324,13 @@ static fractus_status fractus_app_run_julia_generic_config_view(
             *color_mode == 1 ? 1 : 0,
             (active_index == FRACTUS_APP_JULIA_COLOR_MODE_0 || active_index == FRACTUS_APP_JULIA_COLOR_MODE_1) ?
                 active_index - FRACTUS_APP_JULIA_COLOR_MODE_0 : -1) != FRACTUS_STATUS_OK ||
-        fractus_ui_draw_text_centered(framebuffer, fonts, FRACTUS_FONT_SMALL, x0 + 185, y0 + 342, 0u, "Estos valores solo afectan al dibujo actual y no cambian la cfg global.") != FRACTUS_STATUS_OK ||
+        fractus_ui_draw_text_centered(framebuffer, fonts, FRACTUS_FONT_SMALL, x0 + 185, y0 + 342, 0u, "Animar usa la trayectoria guardada en los parámetros por defecto.") != FRACTUS_STATUS_OK ||
         fractus_ui_draw_button_list(framebuffer, fonts, dialog_entries, FRACTUS_APP_JULIA_COLOR_MODE_0, active_index) != FRACTUS_STATUS_OK ||
         fractus_ui_draw_button_list(
             framebuffer,
             fonts,
             &dialog_entries[FRACTUS_APP_JULIA_DRAW],
-            2u,
+            3u,
             (active_index >= FRACTUS_APP_JULIA_DRAW) ? active_index - FRACTUS_APP_JULIA_DRAW : -1) != FRACTUS_STATUS_OK) {
         return FRACTUS_STATUS_ERROR;
     }
@@ -494,8 +497,8 @@ static fractus_status fractus_app_run_julia_generic_config_view(
     if (!skip_mouse_input && fractus_ui_menu(ui, dialog_options, dialog_entry_count, &selected_menu, &cancelled)) {
         if (cancelled || selected_menu == FRACTUS_APP_JULIA_CANCEL) {
             *view = FRACTUS_APP_VIEW_JULIA_MENU;
-        } else if (selected_menu == FRACTUS_APP_JULIA_DRAW) {
-            *draw_confirmed = 1;
+        } else if (selected_menu == FRACTUS_APP_JULIA_DRAW || selected_menu == FRACTUS_APP_JULIA_ANIMATE) {
+            *draw_action = selected_menu;
             *view = draw_view;
         } else if (selected_menu == FRACTUS_APP_JULIA_XMIN_DEC) {
             *xmin = fractus_app_clamp_f64(*xmin - 0.1, -5.0, *xmax - 0.1);
@@ -562,13 +565,14 @@ fractus_status fractus_app_run_julia_config_view(
     fractus_julia_params *params,
     fractus_julia_params *pending,
     fractus_app_julia_fields *fields,
+    int *animate,
     fractus_app_view *view)
 {
     int color_mode;
-    int draw_confirmed = 0;
+    int draw_action = 0;
     fractus_status status;
 
-    if (params == NULL || pending == NULL || fields == NULL) {
+    if (params == NULL || pending == NULL || fields == NULL || animate == NULL) {
         return FRACTUS_STATUS_INVALID_ARGUMENT;
     }
 
@@ -592,12 +596,13 @@ fractus_status fractus_app_run_julia_config_view(
         &color_mode,
         fields,
         FRACTUS_APP_VIEW_JULIA,
-        &draw_confirmed,
+        &draw_action,
         view);
 
     if (status == FRACTUS_STATUS_OK) {
         pending->color_mode = (fractus_julia_color_mode)color_mode;
-        if (draw_confirmed) {
+        if (draw_action) {
+            *animate = draw_action == FRACTUS_APP_JULIA_ANIMATE;
             *params = *pending;
         }
     }
@@ -612,13 +617,14 @@ fractus_status fractus_app_run_julia_dem_config_view(
     fractus_julia_dem_params *params,
     fractus_julia_dem_params *pending,
     fractus_app_julia_fields *fields,
+    int *animate,
     fractus_app_view *view)
 {
     int color_mode;
-    int draw_confirmed = 0;
+    int draw_action = 0;
     fractus_status status;
 
-    if (params == NULL || pending == NULL || fields == NULL) {
+    if (params == NULL || pending == NULL || fields == NULL || animate == NULL) {
         return FRACTUS_STATUS_INVALID_ARGUMENT;
     }
 
@@ -642,12 +648,13 @@ fractus_status fractus_app_run_julia_dem_config_view(
         &color_mode,
         fields,
         FRACTUS_APP_VIEW_JULIA_DEM,
-        &draw_confirmed,
+        &draw_action,
         view);
 
     if (status == FRACTUS_STATUS_OK) {
         pending->color_mode = (fractus_julia_dem_color_mode)color_mode;
-        if (draw_confirmed) {
+        if (draw_action) {
+            *animate = draw_action == FRACTUS_APP_JULIA_ANIMATE;
             *params = *pending;
         }
     }

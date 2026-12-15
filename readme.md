@@ -49,6 +49,14 @@ En el menú principal puedes cambiar la **Resolución de los dibujos** y el **Fo
 | `H` | Mostrar u ocultar la ayuda al pie del dibujo |
 | Esc | Cancelar una selección en curso o volver al menú desde el dibujo |
 
+### Parámetros de animación de Julia
+
+En **Parámetros por defecto de conjuntos fractales**, pulsa **Siguiente** dos veces. En la página 3/3, selecciona una trayectoria para mostrar sus parámetros y habilitar **Guardar**. Pulsa **Esc** para elegir otra trayectoria. Puedes preparar una trayectoria lineal (inicio y final), circular (centro y radio) o elíptica (centro y dos radios). El círculo y la elipse comparten el centro. Puedes ajustar la duración de 1 a 600 segundos, el sentido y la repetición. La opción de ida y vuelta se aplica a la trayectoria lineal.
+
+**Guardar** conserva los cambios de las tres páginas en `fractus.cfg`. **Anterior** mantiene el borrador y **Cancelar** lo descarta. Estos ajustes son comunes a los dos métodos de Julia. En **Conjuntos de Gaston Julia**, elige **Tiempo de escape** o **Estimación de distancias** y pulsa **Animar**. El encuadre, las iteraciones y el color se toman del formulario. La trayectoria guardada determina la constante compleja de cada fotograma. **Dibujar** sigue usando la constante del formulario.
+
+Cada ciclo calcula 30 fotogramas por segundo configurado (450 para 15 segundos). Se muestran en orden, sin almacenar la secuencia completa. Si el cálculo supera el tiempo disponible por fotograma, el ciclo tarda más. Sin repetición, queda visible el último fotograma. Pulsa **Espacio** para pausar o reanudar, **G** para guardar un fotograma y **Esc** para salir.
+
 ### Paletas, configuración y recursos
 
 **Cargar un dibujo** muestra la imagen con su propia paleta. Al volver al menú se recupera la paleta activa. Si quieres utilizar los colores de esa imagen en los siguientes dibujos, elige **Cargar la paleta de un dibujo**.

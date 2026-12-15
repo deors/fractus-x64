@@ -90,6 +90,10 @@ void fractus_app_draw_julia(fractus_app_state *state, fractus_drawing_frame *fra
                 state->running = 0;
             }
             if (frame->render_aborted) {
+                if (state->playback.active) {
+                    state->julia_params.constant_real = state->julia_pending.constant_real;
+                    state->julia_params.constant_imag = state->julia_pending.constant_imag;
+                }
                 state->julia_pending = state->julia_params;
                 fractus_app_init_julia_fields(
                     &state->julia_fields,
@@ -131,6 +135,8 @@ void fractus_app_draw_julia(fractus_app_state *state, fractus_drawing_frame *fra
                 (void)fractus_app_draw_drawing_footer_ex(
                     &state->zone_overlay_framebuffer,
                     &state->fonts,
+                    state->playback.active ?
+                    "ESC: salir - Espacio: pausa/reanudar - G: grabar fotograma\nF: flujo de paleta - M: metadatos - I: información" :
                     "ESC: menú - G: grabar - S: sel. zona - derecho: desplazar - rueda: zoom\nZ/X: avanzar/retroceder nivel zoom - M: metadatos - F/Del: flujo paleta - +/-: velocidad flujo - I: información",
                     state->last_saved_filename,
                     1);
@@ -232,6 +238,10 @@ void fractus_app_draw_julia_dem(fractus_app_state *state, fractus_drawing_frame 
                 state->running = 0;
             }
             if (frame->render_aborted) {
+                if (state->playback.active) {
+                    state->julia_dem_params.constant_real = state->julia_dem_pending.constant_real;
+                    state->julia_dem_params.constant_imag = state->julia_dem_pending.constant_imag;
+                }
                 state->julia_dem_pending = state->julia_dem_params;
                 fractus_app_init_julia_fields(
                     &state->julia_dem_fields,
@@ -273,6 +283,8 @@ void fractus_app_draw_julia_dem(fractus_app_state *state, fractus_drawing_frame 
                 (void)fractus_app_draw_drawing_footer_ex(
                     &state->zone_overlay_framebuffer,
                     &state->fonts,
+                    state->playback.active ?
+                    "ESC: salir - Espacio: pausa/reanudar - G: grabar fotograma\nF: flujo de paleta - M: metadatos - I: información" :
                     "ESC: menú - G: grabar - S: sel. zona - derecho: desplazar - rueda: zoom\nZ/X: avanzar/retroceder nivel zoom - M: metadatos - F/Del: flujo paleta - +/-: velocidad flujo - I: información",
                     state->last_saved_filename,
                     1);

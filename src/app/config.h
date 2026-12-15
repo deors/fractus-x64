@@ -43,6 +43,27 @@ typedef enum fractus_app_fractals_plasma_config_action {
     FRACTUS_APP_FRACTALS_PLASMA_CANCEL
 } fractus_app_fractals_plasma_config_action;
 
+void fractus_app_fill_fractals_page_buttons(
+    fractus_app_menu_entry *entries,
+    int32_t x0,
+    int32_t y,
+    int previous_enabled,
+    int next_enabled);
+
+void fractus_app_save_fractals_default_config(
+    fractus_config *config,
+    const fractus_config *config_draft,
+    fractus_framebuffer *palette_framebuffer,
+    fractus_mandelbrot_params *mandelbrot_params,
+    fractus_mandelbrot_dem_params *mandelbrot_dem_params,
+    fractus_julia_params *julia_params,
+    fractus_julia_dem_params *julia_dem_params,
+    fractus_biomorph_params *biomorph_params,
+    fractus_plasma_params *plasma_rectangular_params,
+    fractus_plasma_circular_params *plasma_circular_params,
+    fractus_plasma_params *plasma_fractint_params,
+    const char *cfg_path);
+
 fractus_status fractus_app_apply_config(
     fractus_framebuffer *framebuffer,
     const fractus_config *config);

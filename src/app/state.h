@@ -8,7 +8,15 @@
 #include "app/files.h"
 #include "app/fractal.h"
 
+typedef struct fractus_julia_playback {
+    int active;
+    int paused;
+    int finished;
+    uint32_t frame;
+} fractus_julia_playback;
+
 typedef struct fractus_app_state {
+    fractus_julia_playback playback;
     fractus_app_buffers core;
     fractus_ui_context ui;
     fractus_platform_context platform;
@@ -21,6 +29,8 @@ typedef struct fractus_app_state {
     fractus_font_library fonts;
     fractus_config config;
     fractus_config config_draft;
+    int animation_path_selected;
+    fractus_ui_numeric_field animation_fields[5];
     fractus_mandelbrot_params mandelbrot_params;
     fractus_mandelbrot_params mandelbrot_pending;
     fractus_mandelbrot_dem_params mandelbrot_dem_params;

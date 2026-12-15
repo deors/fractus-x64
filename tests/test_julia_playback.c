@@ -1,0 +1,116 @@
+#include "app/dispatch.h"
+#include "app/julia_playback.h"
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+
+#define CHECK(expr) do { if (!(expr)) { fprintf(stderr, "Line %d: %s\n", __LINE__, #expr); return 1; } } while (0)
+
+static void click(fractus_app_state *state, int x, int y)
+{
+    fractus_ui_context *ui = &state->ui;
+    fractus_ui_begin_frame(ui);
+    ui->press_pending = 1;
+    ui->press_event.buttons.left = 1;
+    ui->press_event.position = (fractus_point_i32){x, y};
+    fractus_app_dispatch(state);
+    fractus_ui_begin_frame(ui);
+    ui->release_pending = 1;
+    ui->release_event.buttons.left = 1;
+    ui->release_event.position = ui->press_event.position;
+    fractus_app_dispatch(state);
+}
+
+static void escape(fractus_app_state *state)
+{
+    fractus_ui_begin_frame(&state->ui);
+    state->ui.key_press_pending = 1;
+    state->ui.key_pressed = FRACTUS_PLATFORM_KEY_ESCAPE;
+    fractus_app_dispatch(state);
+}
+
+int main(void)
+{
+    static fractus_app_state state;
+    fractus_config loaded;
+    fractus_size_u32 size = {640, 480};
+    CHECK(fractus_app_buffers_init(&state.core, size) == FRACTUS_STATUS_OK);
+    CHECK(fractus_ui_init(&state.ui, size) == FRACTUS_STATUS_OK);
+    CHECK(fractus_font_library_load_archive(&state.fonts, FRACTUS_FONT_PATH) == FRACTUS_STATUS_OK);
+    CHECK(fractus_config_init_default(&state.config) == FRACTUS_STATUS_OK);
+    state.running = 1;
+    state.config.iterations = 20;
+    fractus_app_reset_fractal_parameters(&state.mandelbrot_params, &state.mandelbrot_dem_params,
+        &state.julia_params, &state.julia_dem_params, &state.biomorph_params, &state.plasma_rectangular_params,
+        &state.plasma_circular_params, &state.plasma_fractint_params, &state.lorenz_params, &state.config);
+    fractus_julia_animation *a = &state.config.julia_animation;
+    a->seconds = 1;
+    static uint8_t first[640 * 480];
+    for (int dem = 0; dem <= 1; ++dem) {
+        double *real = dem ? &state.julia_dem_params.constant_real : &state.julia_params.constant_real;
+        double original = *real;
+        state.view = FRACTUS_APP_VIEW_JULIA_MENU;
+        click(&state, dem ? 405 : 205, 97);
+        CHECK(state.view == (dem ? FRACTUS_APP_VIEW_JULIA_DEM_CONFIG : FRACTUS_APP_VIEW_JULIA_CONFIG));
+        click(&state, 320, 414);
+        CHECK(state.playback.active);
+        fractus_ui_begin_frame(&state.ui);
+        fractus_app_dispatch(&state);
+        CHECK(state.running && state.present_is_drawing && fabs(*real - 0.7885) < 1e-10);
+        memcpy(first, state.core.drawing_framebuffer.index_pixels, sizeof(first));
+        state.drawing_presented_once = 1;
+        fractus_app_dispatch(&state);
+        CHECK(state.running && state.playback.frame == 1);
+        CHECK(memcmp(first, state.core.drawing_framebuffer.index_pixels, sizeof(first)) != 0);
+        state.ui.key_press_pending = 1;
+        state.ui.key_pressed = ' ';
+        fractus_app_dispatch(&state);
+        CHECK(state.playback.paused && state.playback.frame == 1);
+        fractus_app_dispatch(&state);
+        CHECK(!state.playback.paused && state.playback.frame == 2);
+        fractus_ui_begin_frame(&state.ui);
+        for (unsigned i = 3; i <= FRACTUS_JULIA_FPS; ++i) {
+            fractus_app_dispatch(&state);
+            CHECK(state.running && state.present_is_drawing);
+            CHECK(state.playback.frame == i % FRACTUS_JULIA_FPS);
+        }
+        CHECK(memcmp(first, state.core.drawing_framebuffer.index_pixels, sizeof(first)) == 0);
+        escape(&state);
+        CHECK(!state.playback.active && *real == original);
+        state.view = FRACTUS_APP_VIEW_JULIA_MENU;
+        click(&state, dem ? 405 : 205, 97);
+        click(&state, 195, 414);
+        CHECK(!state.playback.active && state.view == (dem ? FRACTUS_APP_VIEW_JULIA_DEM : FRACTUS_APP_VIEW_JULIA));
+        escape(&state);
+    }
+
+    state.view = FRACTUS_APP_VIEW_JULIA;
+    state.playback.active = 1;
+    state.drawing_presented_once = 1;
+    fractus_ui_begin_frame(&state.ui);
+    a->path = FRACTUS_JULIA_ELLIPTICAL;
+    a->reverse = 1;
+    state.playback.frame = FRACTUS_JULIA_FPS - 1;
+    fractus_app_update_julia_playback(&state);
+    CHECK(state.playback.frame == 0);
+    fractus_app_update_julia_playback(&state);
+    CHECK(state.julia_params.constant_imag < 0);
+    a->path = FRACTUS_JULIA_LINEAR;
+    a->reverse = 0;
+    state.playback.frame = FRACTUS_JULIA_FPS / 2 - 1;
+    fractus_app_update_julia_playback(&state);
+    CHECK(fabs(state.julia_params.constant_imag - 1.6) < 1e-10);
+    a->ping_pong = 0;
+    a->repeat = 0;
+    state.playback.frame = 0;
+    for (unsigned i = 1; i < FRACTUS_JULIA_FPS; ++i) {
+        fractus_app_update_julia_playback(&state);
+        CHECK(state.playback.frame == i);
+    }
+    fractus_app_update_julia_playback(&state);
+    CHECK(state.playback.finished && fabs(state.julia_params.constant_imag - 1.6) < 1e-10);
+    fractus_font_library_shutdown(&state.fonts);
+    fractus_ui_shutdown(&state.ui);
+    fractus_app_buffers_shutdown(&state.core);
+    return 0;
+}

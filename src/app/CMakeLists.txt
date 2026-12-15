@@ -20,8 +20,10 @@ add_library(fractus_app STATIC
     commons.c
     files.c
     config.c
+    animation_config.c
     mandelbrot.c
     julia.c
+    julia_playback.c
     biomorphs.c
     plasma.c
     attractors.c

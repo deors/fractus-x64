@@ -1,0 +1,11 @@
+#ifndef FRACTUS_APP_JULIA_PLAYBACK_H
+#define FRACTUS_APP_JULIA_PLAYBACK_H
+
+#include "app/state.h"
+
+#define FRACTUS_JULIA_FPS 30u
+
+void fractus_app_update_julia_playback(fractus_app_state *state);
+void fractus_app_stop_julia_playback(fractus_app_state *state, fractus_app_view previous);
+
+#endif

@@ -1,6 +1,7 @@
 #include "app/palette_editor.h"
 #include "app/display.h"
 #include "app/dispatch.h"
+#include "app/julia_playback.h"
 #include <stdio.h>
 #include <string.h>
 #include "app/navigation.h"
@@ -326,7 +327,17 @@ int fractus_app_run(void)
             state->drawing_presented_once = 1;
         }
 
-        fractus_platform_sleep_ms(16u);
+        if (state->playback.active && state->present_is_drawing &&
+            !state->playback.paused && !state->playback.finished) {
+            uint32_t n = state->playback.frame;
+            uint32_t period = (n + 1u) * 1000u / FRACTUS_JULIA_FPS - n * 1000u / FRACTUS_JULIA_FPS;
+            uint64_t elapsed = fractus_platform_get_ticks_ms(&state->platform) - now_ms;
+            if (elapsed < period) {
+                fractus_platform_sleep_ms(period - (uint32_t)elapsed);
+            }
+        } else {
+            fractus_platform_sleep_ms(16u);
+        }
     }
 
     fractus_font_library_shutdown(&state->fonts);

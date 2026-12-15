@@ -31,6 +31,7 @@ typedef enum fractus_app_julia_dialog_action {
     FRACTUS_APP_JULIA_COLOR_MODE_0,
     FRACTUS_APP_JULIA_COLOR_MODE_1,
     FRACTUS_APP_JULIA_DRAW,
+    FRACTUS_APP_JULIA_ANIMATE,
     FRACTUS_APP_JULIA_CANCEL
 } fractus_app_julia_dialog_action;
 
@@ -75,6 +76,7 @@ fractus_status fractus_app_run_julia_config_view(
     fractus_julia_params *params,
     fractus_julia_params *pending,
     fractus_app_julia_fields *fields,
+    int *animate,
     fractus_app_view *view);
 
 fractus_status fractus_app_run_julia_dem_config_view(
@@ -84,6 +86,7 @@ fractus_status fractus_app_run_julia_dem_config_view(
     fractus_julia_dem_params *params,
     fractus_julia_dem_params *pending,
     fractus_app_julia_fields *fields,
+    int *animate,
     fractus_app_view *view);
 
 fractus_status fractus_app_render_julia(

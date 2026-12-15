@@ -206,6 +206,71 @@ static fractus_status fractus_config_write_palette_record(FILE *file, uint16_t i
     return FRACTUS_STATUS_OK;
 }
 
+/* FX64 v1: optional record, independent of struct padding and host byte order. */
+#define JULIA_ANIMATION_BYTES (6u + 2u * FRACTUS_ANIMATION_VALUE_COUNT)
+
+static const fractus_julia_animation animation_defaults = {
+    .path = FRACTUS_JULIA_CIRCULAR, .repeat = 1u, .ping_pong = 1u, .seconds = 15,
+    .values = {
+        [FRACTUS_END_IMAG] = 16000,
+        [FRACTUS_CIRCLE_RADIUS] = 7885,
+        [FRACTUS_RADIUS_X] = 7885,
+        [FRACTUS_RADIUS_Y] = 5000
+    }
+};
+
+static void normalize_animation(fractus_julia_animation *a)
+{
+    if (a->path > FRACTUS_JULIA_ELLIPTICAL) a->path = animation_defaults.path;
+    if (a->reverse > 1u) a->reverse = animation_defaults.reverse;
+    if (a->repeat > 1u) a->repeat = animation_defaults.repeat;
+    if (a->ping_pong > 1u) a->ping_pong = animation_defaults.ping_pong;
+    a->seconds = fractus_config_range_i16(a->seconds, 1, FRACTUS_ANIMATION_MAX_SECONDS, animation_defaults.seconds);
+    for (int i = 0; i < FRACTUS_ANIMATION_VALUE_COUNT; ++i) {
+        int16_t minimum = i >= FRACTUS_CIRCLE_RADIUS ? 1 : -FRACTUS_ANIMATION_LIMIT;
+        a->values[i] = fractus_config_range_i16(a->values[i], minimum, FRACTUS_ANIMATION_LIMIT,
+                                                animation_defaults.values[i]);
+    }
+}
+
+static fractus_status write_animation(FILE *file, fractus_julia_animation a)
+{
+    normalize_animation(&a);
+    if (fractus_write_u16_le(file, FRACTUS_CONFIG_RECORD_JULIA_ANIMATION) != FRACTUS_STATUS_OK ||
+        fractus_write_u32_le(file, JULIA_ANIMATION_BYTES) != FRACTUS_STATUS_OK ||
+        fractus_write_u8(file, a.path) != FRACTUS_STATUS_OK ||
+        fractus_write_u8(file, a.reverse) != FRACTUS_STATUS_OK ||
+        fractus_write_u8(file, a.repeat) != FRACTUS_STATUS_OK ||
+        fractus_write_u8(file, a.ping_pong) != FRACTUS_STATUS_OK ||
+        fractus_write_i16_le(file, a.seconds) != FRACTUS_STATUS_OK) {
+        return FRACTUS_STATUS_ERROR;
+    }
+    for (int i = 0; i < FRACTUS_ANIMATION_VALUE_COUNT; ++i) {
+        if (fractus_write_i16_le(file, a.values[i]) != FRACTUS_STATUS_OK) {
+            return FRACTUS_STATUS_ERROR;
+        }
+    }
+    return FRACTUS_STATUS_OK;
+}
+
+static fractus_status read_animation(FILE *file, fractus_julia_animation *a)
+{
+    if (fractus_read_u8(file, &a->path) != FRACTUS_STATUS_OK ||
+        fractus_read_u8(file, &a->reverse) != FRACTUS_STATUS_OK ||
+        fractus_read_u8(file, &a->repeat) != FRACTUS_STATUS_OK ||
+        fractus_read_u8(file, &a->ping_pong) != FRACTUS_STATUS_OK ||
+        fractus_read_i16_le(file, &a->seconds) != FRACTUS_STATUS_OK) {
+        return FRACTUS_STATUS_ERROR;
+    }
+    for (int i = 0; i < FRACTUS_ANIMATION_VALUE_COUNT; ++i) {
+        if (fractus_read_i16_le(file, &a->values[i]) != FRACTUS_STATUS_OK) {
+            return FRACTUS_STATUS_ERROR;
+        }
+    }
+    normalize_animation(a);
+    return FRACTUS_STATUS_OK;
+}
+
 static fractus_status fractus_config_apply_record(
     FILE *file,
     fractus_config *config,
@@ -217,6 +282,11 @@ static fractus_status fractus_config_apply_record(
     }
 
     switch (id) {
+    case FRACTUS_CONFIG_RECORD_JULIA_ANIMATION:
+        if (size == JULIA_ANIMATION_BYTES) {
+            return read_animation(file, &config->julia_animation);
+        }
+        break;
     case FRACTUS_CONFIG_RECORD_DRAWING_VIDEO_MODE:
         if (size == 1u) {
             uint8_t value;
@@ -385,6 +455,7 @@ fractus_status fractus_config_init_default(fractus_config *config)
     memset(config, 0, sizeof(*config));
     config->drawing_video_mode = (uint8_t)FRACTUS_DRAWING_VIDEO_MODE_WINDOW_640X480;
     config->graphic_output_format = (uint8_t)FRACTUS_GRAPHIC_OUTPUT_DRSG;
+    config->julia_animation = animation_defaults;
     config->iterations = 250;
     config->escape_radius_squared = 4;
     config->biomorph_iterations = 250;
@@ -508,10 +579,10 @@ fractus_status fractus_config_save(
         fractus_config_write_i16_record(file, FRACTUS_CONFIG_RECORD_PLASMA_CIRCULAR_COUNT, fractus_config_range_i16(config->plasma_circular_count, 5, 5000, 320)) != FRACTUS_STATUS_OK ||
         fractus_config_write_i16_record(file, FRACTUS_CONFIG_RECORD_PLASMA_CIRCULAR_RADIUS, fractus_config_range_i16(config->plasma_circular_radius, 1, 500, 90)) != FRACTUS_STATUS_OK ||
         fractus_config_write_palette_record(file, FRACTUS_CONFIG_RECORD_PALETTE, config->palette) != FRACTUS_STATUS_OK ||
-        fractus_config_write_palette_record(file, FRACTUS_CONFIG_RECORD_DEFAULT_PALETTE, config->default_palette) != FRACTUS_STATUS_OK) {
+        fractus_config_write_palette_record(file, FRACTUS_CONFIG_RECORD_DEFAULT_PALETTE, config->default_palette) != FRACTUS_STATUS_OK ||
+        write_animation(file, config->julia_animation) != FRACTUS_STATUS_OK) {
         return fractus_config_fail(file);
     }
 
-    fclose(file);
-    return FRACTUS_STATUS_OK;
+    return fclose(file) == 0 ? FRACTUS_STATUS_OK : FRACTUS_STATUS_ERROR;
 }
