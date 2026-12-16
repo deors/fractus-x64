@@ -1,5 +1,7 @@
 #include "test_common.h"
 #include "core/plane.h"
+#include "core/julia_animation.h"
+#include <math.h>
 #include "core/fractal.h"
 #include "base/framebuffer.h"
 
@@ -751,6 +753,29 @@ static int test_precision_paths_match(void)
     return 1;
 }
 
+static int test_julia_paths(void)
+{
+    fractus_julia_animation a = {0};
+    double x, y;
+    a.values[FRACTUS_END_REAL] = FRACTUS_ANIMATION_SCALE;
+    TEST_ASSERT(fractus_julia_sample_path(FRACTUS_JULIA_LINEAR, &a, 3, 4, &x, &y) == FRACTUS_STATUS_OK
+                && x == 1.0 && y == 0.0, "Linear endpoint");
+    a.repeat = 1;
+    a.values[FRACTUS_CIRCLE_RADIUS] = FRACTUS_ANIMATION_SCALE;
+    TEST_ASSERT(fractus_julia_sample_path(FRACTUS_JULIA_CIRCULAR, &a, 1, 4, &x, &y) == FRACTUS_STATUS_OK
+                && fabs(x) < 1e-12 && fabs(y - 1.0) < 1e-12, "Circular quarter turn");
+    a.reverse = 1;
+    a.values[FRACTUS_RADIUS_X] = FRACTUS_ANIMATION_SCALE;
+    a.values[FRACTUS_RADIUS_Y] = 2 * FRACTUS_ANIMATION_SCALE;
+    TEST_ASSERT(fractus_julia_sample_path(FRACTUS_JULIA_ELLIPTICAL, &a, 1, 4, &x, &y) == FRACTUS_STATUS_OK
+                && fabs(x) < 1e-12 && fabs(y + 2.0) < 1e-12, "Clockwise ellipse");
+    TEST_ASSERT(fractus_julia_sample_path(FRACTUS_JULIA_PATH_COUNT, &a, 0, 4, &x, &y)
+                == FRACTUS_STATUS_INVALID_ARGUMENT, "Missing path");
+    TEST_ASSERT(fractus_julia_sample_path(FRACTUS_JULIA_LINEAR, &a, 4, 4, &x, &y)
+                == FRACTUS_STATUS_INVALID_ARGUMENT, "Frame outside cycle");
+    return 1;
+}
+
 int main(void)
 {
     printf("=== RUNNING FRACTAL TESTS ===\n");
@@ -762,6 +787,7 @@ int main(void)
     TEST_RUN(test_precision_paths_match);
     TEST_RUN(test_mandelbrot_rendering);
     TEST_RUN(test_julia_rendering);
+    TEST_RUN(test_julia_paths);
     TEST_RUN(test_plasma_rendering);
     TEST_RUN(test_plasma_rectangular_gradient);
     TEST_RUN(test_plasma_fractint);

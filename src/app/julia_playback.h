@@ -5,6 +5,7 @@
 
 #define FRACTUS_JULIA_FPS 30u
 
+void fractus_app_start_julia_playback(fractus_app_state *state);
 void fractus_app_update_julia_playback(fractus_app_state *state);
 void fractus_app_stop_julia_playback(fractus_app_state *state, fractus_app_view previous);
 

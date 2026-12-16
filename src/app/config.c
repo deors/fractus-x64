@@ -994,7 +994,7 @@ fractus_status fractus_app_run_fractals_default_config_view(
 
     if (fractus_app_render_main_menu(framebuffer, fonts, -1) != FRACTUS_STATUS_OK ||
         fractus_ui_draw_window(framebuffer, x0, y0, x0 + 369, y0 + 266) != FRACTUS_STATUS_OK ||
-        fractus_ui_draw_text_centered(framebuffer, fonts, FRACTUS_FONT_ARIAL, x0 + 185, y0 + 4, 15u, "Parámetros de conjuntos fractales (1/3)") != FRACTUS_STATUS_OK ||
+        fractus_ui_draw_text_centered(framebuffer, fonts, FRACTUS_FONT_ARIAL, x0 + 185, y0 + 4, 15u, "Parámetros de conjuntos fractales (1/5)") != FRACTUS_STATUS_OK ||
         fractus_ui_draw_group_box(framebuffer, fonts, x0 + 5, y0 + 32, x0 + 364, y0 + 104, 8u, 0u, "Mandelbrot y Julia") != FRACTUS_STATUS_OK ||
         fractus_ui_draw_group_box(framebuffer, fonts, x0 + 5, y0 + 112, x0 + 364, y0 + 210, 8u, 0u, "Biomorfos de Pickover") != FRACTUS_STATUS_OK) {
         return FRACTUS_STATUS_ERROR;
@@ -1132,7 +1132,7 @@ fractus_status fractus_app_run_fractals_plasma_config_view(
 
     if (fractus_app_render_main_menu(framebuffer, fonts, -1) != FRACTUS_STATUS_OK ||
         fractus_ui_draw_window(framebuffer, x0, y0, x0 + 369, y0 + 346) != FRACTUS_STATUS_OK ||
-        fractus_ui_draw_text_centered(framebuffer, fonts, FRACTUS_FONT_ARIAL, x0 + 185, y0 + 4, 15u, "Parámetros de conjuntos fractales (2/3)") != FRACTUS_STATUS_OK ||
+        fractus_ui_draw_text_centered(framebuffer, fonts, FRACTUS_FONT_ARIAL, x0 + 185, y0 + 4, 15u, "Parámetros de conjuntos fractales (2/5)") != FRACTUS_STATUS_OK ||
         fractus_ui_draw_group_box(framebuffer, fonts, x0 + 5, y0 + 32, x0 + 364, y0 + 104, 8u, 0u, "Parámetros del plasma de punto medio") != FRACTUS_STATUS_OK ||
         fractus_ui_draw_group_box(framebuffer, fonts, x0 + 5, y0 + 112, x0 + 364, y0 + 184, 8u, 0u, "Parámetros del plasma de Brent Mulvey") != FRACTUS_STATUS_OK ||
         fractus_ui_draw_group_box(framebuffer, fonts, x0 + 5, y0 + 192, x0 + 364, y0 + 290, 8u, 0u, "Parámetros del plasma senoidal") != FRACTUS_STATUS_OK) {

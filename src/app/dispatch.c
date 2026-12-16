@@ -267,6 +267,20 @@ static void fractus_app_dispatch_drawing(fractus_app_state *state)
 
 static void fractus_app_transition(fractus_app_state *state, fractus_app_view previous_view)
 {
+    if (state->view == FRACTUS_APP_VIEW_FRACTALS_ANIMATION_CONFIG && previous_view != state->view) {
+        state->animation_page = FRACTUS_JULIA_LINEAR;
+    }
+    if (state->view == FRACTUS_APP_VIEW_JULIA_ANIMATION && previous_view != state->view) {
+        state->animation_return_view = previous_view;
+        state->animation_page = FRACTUS_JULIA_PATH_COUNT;
+        memcpy(state->config_draft.julia_animations, state->config.julia_animations,
+               sizeof(state->config.julia_animations));
+    }
+    if (state->playback.active && state->view != FRACTUS_APP_VIEW_JULIA &&
+        state->view != FRACTUS_APP_VIEW_JULIA_DEM) {
+        fractus_app_stop_julia_playback(state, previous_view);
+    }
+
     if ((previous_view == FRACTUS_APP_VIEW_GRAPHIC ||
          previous_view == FRACTUS_APP_VIEW_CHANGE_GRAPHIC_PALETTE_PALETTE) &&
         state->view != FRACTUS_APP_VIEW_GRAPHIC &&
@@ -475,7 +489,6 @@ void fractus_app_dispatch(fractus_app_state *state)
                 &state->julia_params,
                 &state->julia_pending,
                 &state->julia_fields,
-                &state->playback.active,
                 &state->view) != FRACTUS_STATUS_OK) {
             fractus_app_log("runtime: julia config failed");
             state->running = 0;
@@ -488,7 +501,6 @@ void fractus_app_dispatch(fractus_app_state *state)
                 &state->julia_dem_params,
                 &state->julia_dem_pending,
                 &state->julia_dem_fields,
-                &state->playback.active,
                 &state->view) != FRACTUS_STATUS_OK) {
             fractus_app_log("runtime: julia dem config failed");
             state->running = 0;
@@ -638,7 +650,8 @@ void fractus_app_dispatch(fractus_app_state *state)
             fractus_app_log("runtime: fractals default config failed");
             state->running = 0;
         }
-    } else if (state->view == FRACTUS_APP_VIEW_FRACTALS_ANIMATION_CONFIG) {
+    } else if (state->view == FRACTUS_APP_VIEW_FRACTALS_ANIMATION_CONFIG ||
+               state->view == FRACTUS_APP_VIEW_JULIA_ANIMATION) {
         if (fractus_app_animation_config(state) != FRACTUS_STATUS_OK) {
             fractus_app_log("runtime: animation settings failed");
             state->running = 0;
@@ -880,13 +893,6 @@ void fractus_app_dispatch(fractus_app_state *state)
         }
     } else {
         fractus_app_dispatch_drawing(state);
-    }
-    if (state->view == FRACTUS_APP_VIEW_FRACTALS_ANIMATION_CONFIG && previous_view != state->view) {
-        state->animation_path_selected = 0;
-    }
-    if (state->playback.active && state->view != FRACTUS_APP_VIEW_JULIA &&
-        state->view != FRACTUS_APP_VIEW_JULIA_DEM) {
-        fractus_app_stop_julia_playback(state, previous_view);
     }
     fractus_app_transition(state, previous_view);
 }

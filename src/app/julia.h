@@ -76,7 +76,6 @@ fractus_status fractus_app_run_julia_config_view(
     fractus_julia_params *params,
     fractus_julia_params *pending,
     fractus_app_julia_fields *fields,
-    int *animate,
     fractus_app_view *view);
 
 fractus_status fractus_app_run_julia_dem_config_view(
@@ -86,7 +85,6 @@ fractus_status fractus_app_run_julia_dem_config_view(
     fractus_julia_dem_params *params,
     fractus_julia_dem_params *pending,
     fractus_app_julia_fields *fields,
-    int *animate,
     fractus_app_view *view);
 
 fractus_status fractus_app_render_julia(

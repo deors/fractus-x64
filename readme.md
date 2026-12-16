@@ -49,13 +49,24 @@ En el menú principal puedes cambiar la **Resolución de los dibujos** y el **Fo
 | `H` | Mostrar u ocultar la ayuda al pie del dibujo |
 | Esc | Cancelar una selección en curso o volver al menú desde el dibujo |
 
-### Parámetros de animación de Julia
+### Parámetros por defecto de conjuntos fractales
 
-En **Parámetros por defecto de conjuntos fractales**, pulsa **Siguiente** dos veces. En la página 3/3, selecciona una trayectoria para mostrar sus parámetros y habilitar **Guardar**. Pulsa **Esc** para elegir otra trayectoria. Puedes preparar una trayectoria lineal (inicio y final), circular (centro y radio) o elíptica (centro y dos radios). El círculo y la elipse comparten el centro. Puedes ajustar la duración de 1 a 600 segundos, el sentido y la repetición. La opción de ida y vuelta se aplica a la trayectoria lineal.
+Este diálogo define los valores iniciales que encontrarás en las ventanas de dibujo y animación. Al arrancar, Fractus lee `fractus.cfg`. Si el archivo aún no existe, como suele ocurrir en la primera ejecución, usa los valores de fábrica. Puedes empezar a dibujar sin configurar nada.
 
-**Guardar** conserva los cambios de las tres páginas en `fractus.cfg`. **Anterior** mantiene el borrador y **Cancelar** lo descarta. Estos ajustes son comunes a los dos métodos de Julia. En **Conjuntos de Gaston Julia**, elige **Tiempo de escape** o **Estimación de distancias** y pulsa **Animar**. El encuadre, las iteraciones y el color se toman del formulario. La trayectoria guardada determina la constante compleja de cada fotograma. **Dibujar** sigue usando la constante del formulario.
+Usa **Anterior** y **Siguiente** para recorrer las cinco páginas sin perder los cambios.
 
-Cada ciclo calcula 30 fotogramas por segundo configurado (450 para 15 segundos). Se muestran en orden, sin almacenar la secuencia completa. Si el cálculo supera el tiempo disponible por fotograma, el ciclo tarda más. Sin repetición, queda visible el último fotograma. Pulsa **Espacio** para pausar o reanudar, **G** para guardar un fotograma y **Esc** para salir.
+| Página | Ventanas | Valores iniciales |
+|---|---|---|
+| 1/5 | Mandelbrot y Julia | Ambos conjuntos comparten el máximo de iteraciones y el radio de escape al cuadrado, tanto para tiempo de escape como para estimación de distancias. |
+| 1/5 | Biomorfos de Pickover | Máximo de iteraciones, radio de escape al cuadrado y umbral de corte propios. |
+| 2/5 | Plasmas | Cada método tiene su propia semilla. También puedes ajustar la dispersión del plasma de punto medio, el grano del de Brent Mulvey y el número de círculos y el radio máximo del senoidal. |
+| 3/5 a 5/5 | Animación de Julia | Cada trayectoria tiene su propia página y sus propios ajustes de recorrido y reproducción. La 3/5 corresponde a Lineal, la 4/5 a Circular y la 5/5 a Elíptica. |
+
+**Guardar** aplica los cambios de las cinco páginas de inmediato y los escribe en `fractus.cfg` para los próximos arranques. **Cancelar** descarta los cambios pendientes de todas las páginas.
+
+Puedes experimentar en las ventanas de dibujo sin cambiar los valores guardados. Por ejemplo, si modificas las iteraciones al dibujar un conjunto de Julia, la próxima vez que inicies Fractus volverás a tener el valor compartido con Mandelbrot. Cada vez que abras **Animar**, podrás elegir una trayectoria y ajustar sus valores para esa ejecución. Fractus no guarda la trayectoria elegida.
+
+**Restaurar parámetros de los conjuntos** recupera los valores de fábrica de las cinco páginas y los guarda en `fractus.cfg`. La resolución, el formato de imagen y las paletas se mantienen.
 
 ### Paletas, configuración y recursos
 

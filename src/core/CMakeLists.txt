@@ -3,6 +3,7 @@ add_library(fractus_core
     precision.c
     mandelbrot.c
     julia.c
+    julia_animation.c
     biomorphs.c
     plasma.c
     attractors.c

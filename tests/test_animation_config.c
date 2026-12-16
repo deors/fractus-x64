@@ -1,4 +1,5 @@
 #include "app/dispatch.h"
+#include "app/animation_config.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -48,77 +49,84 @@ int main(void)
     CHECK(state.view == FRACTUS_APP_VIEW_FRACTALS_PLASMA_CONFIG);
     click(&state, 360, 392);
     CHECK(state.view == FRACTUS_APP_VIEW_FRACTALS_ANIMATION_CONFIG);
-    CHECK(!state.animation_path_selected);
-    click(&state, 180, 418); /* save disabled */
-    CHECK(state.view == FRACTUS_APP_VIEW_FRACTALS_ANIMATION_CONFIG);
-    CHECK(state.config.iterations != iterations);
-    click(&state, 460, 204); /* hidden controls ignore clicks */
-    CHECK(state.config_draft.julia_animation.values[FRACTUS_CIRCLE_RADIUS] == 7885);
-    click(&state, 310, 98);
-    CHECK(state.animation_path_selected);
-    click(&state, 185, 98); /* locked while editing */
-    CHECK(state.config_draft.julia_animation.path == FRACTUS_JULIA_CIRCULAR);
-    click(&state, 460, 204); /* circular radius +0.01 */
-    CHECK(state.config_draft.julia_animation.values[FRACTUS_CIRCLE_RADIUS] == 7985);
-    escape(&state);
-    CHECK(!state.animation_path_selected && state.view == FRACTUS_APP_VIEW_FRACTALS_ANIMATION_CONFIG);
-    click(&state, 185, 98); /* linear */
-    click(&state, 350, 152);
+    fractus_julia_animation *line = &state.config_draft.julia_animations[FRACTUS_JULIA_LINEAR];
+    fractus_julia_animation *circle = &state.config_draft.julia_animations[FRACTUS_JULIA_CIRCULAR];
+    fractus_julia_animation *ellipse = &state.config_draft.julia_animations[FRACTUS_JULIA_ELLIPTICAL];
+    CHECK(state.animation_page == FRACTUS_JULIA_LINEAR);
+    click(&state, 350, 126);
     CHECK(state.animation_fields[0].editing);
     strcpy(state.animation_fields[0].text, "-0.1234");
-    click(&state, 430, 362); /* one way */
-    CHECK(!state.config_draft.julia_animation.ping_pong);
-    click(&state, 340, 362);
-    CHECK(state.config_draft.julia_animation.ping_pong);
-    click(&state, 430, 362);
-    click(&state, 350, 152);
-    CHECK(state.animation_fields[0].editing);
-    escape(&state);
-    CHECK(!state.animation_fields[0].editing && !state.animation_path_selected);
-    click(&state, 420, 98); /* ellipse */
-    click(&state, 340, 362); /* linear-only option is hidden */
-    CHECK(!state.config_draft.julia_animation.ping_pong);
-    click(&state, 430, 310); /* clockwise */
-    CHECK(state.config_draft.julia_animation.reverse);
-    click(&state, 340, 310); /* counterclockwise */
-    CHECK(!state.config_draft.julia_animation.reverse);
-    click(&state, 430, 310);
-    click(&state, 430, 310); /* selecting again must not toggle */
-    CHECK(state.config_draft.julia_animation.reverse);
-    click(&state, 430, 336); /* repeat off */
-    CHECK(!state.config_draft.julia_animation.repeat);
-    click(&state, 340, 336);
-    CHECK(state.config_draft.julia_animation.repeat);
-    click(&state, 430, 336);
-    click(&state, 340, 284); /* edit duration */
+    click(&state, 430, 336); /* one way */
+    CHECK(!line->ping_pong);
+    click(&state, 360, 392);
+    CHECK(state.animation_page == FRACTUS_JULIA_CIRCULAR);
+    click(&state, 460, 152); /* center real +0.01 */
+    click(&state, 460, 204); /* radius +0.01 */
+    CHECK(circle->values[FRACTUS_CIRCLE_RADIUS] == 7985);
+    click(&state, 360, 366);
+    CHECK(state.animation_page == FRACTUS_JULIA_ELLIPTICAL);
+    CHECK(ellipse->values[FRACTUS_CENTER_REAL] == 0);
+    click(&state, 430, 297); /* clockwise */
+    click(&state, 430, 323); /* repeat off */
+    click(&state, 350, 271);
     CHECK(state.animation_fields[4].editing);
     strcpy(state.animation_fields[4].text, "42");
-    click(&state, 265, 418); /* previous commits the active field */
+    click(&state, 265, 379);
+    CHECK(state.animation_page == FRACTUS_JULIA_CIRCULAR);
+    CHECK(ellipse->reverse && !ellipse->repeat && ellipse->seconds == 42);
+    CHECK(!circle->reverse && circle->repeat && circle->seconds == 15);
+    click(&state, 265, 366);
+    CHECK(state.animation_page == FRACTUS_JULIA_LINEAR);
+    CHECK(!line->reverse && line->repeat && line->seconds == 15);
+    click(&state, 265, 392);
     CHECK(state.view == FRACTUS_APP_VIEW_FRACTALS_PLASMA_CONFIG);
-    CHECK(state.config_draft.julia_animation.seconds == 42);
     click(&state, 360, 392);
-    CHECK(!state.animation_path_selected);
-    click(&state, 420, 98);
-    click(&state, 180, 418); /* save */
+    click(&state, 360, 392);
+    click(&state, 360, 366);
+    click(&state, 360, 379); /* disabled next */
+    CHECK(state.animation_page == FRACTUS_JULIA_ELLIPTICAL);
+    click(&state, 180, 379);
     CHECK(state.running && state.view == FRACTUS_APP_VIEW_MAIN_MENU);
     CHECK(fractus_config_load(state.cfg_path, &loaded) == FRACTUS_STATUS_OK);
     CHECK(loaded.iterations == iterations);
-    CHECK(loaded.julia_animation.values[FRACTUS_START_REAL] == -1234);
-    CHECK(loaded.julia_animation.seconds == 42);
-    CHECK(loaded.julia_animation.path == FRACTUS_JULIA_ELLIPTICAL);
-    CHECK(loaded.julia_animation.values[FRACTUS_CIRCLE_RADIUS] == 7985);
-    CHECK(loaded.julia_animation.reverse && !loaded.julia_animation.repeat && !loaded.julia_animation.ping_pong);
-
+    line = &loaded.julia_animations[FRACTUS_JULIA_LINEAR];
+    circle = &loaded.julia_animations[FRACTUS_JULIA_CIRCULAR];
+    ellipse = &loaded.julia_animations[FRACTUS_JULIA_ELLIPTICAL];
+    CHECK(line->values[FRACTUS_START_REAL] == -1234 && !line->ping_pong);
+    CHECK(!line->reverse && !circle->reverse && ellipse->reverse);
+    CHECK(line->repeat && circle->repeat && !ellipse->repeat);
+    CHECK(line->seconds == 15 && circle->seconds == 15 && ellipse->seconds == 42);
+    CHECK(circle->values[FRACTUS_CENTER_REAL] == 100 && ellipse->values[FRACTUS_CENTER_REAL] == 0);
+    CHECK(circle->values[FRACTUS_CIRCLE_RADIUS] == 7985);
     click(&state, 400, 384);
     click(&state, 360, 352);
     click(&state, 360, 392);
-    click(&state, 185, 98);
-    CHECK(state.config_draft.julia_animation.path == FRACTUS_JULIA_LINEAR);
-    click(&state, 450, 418); /* cancel */
-    CHECK(state.running && state.view == FRACTUS_APP_VIEW_MAIN_MENU);
-    CHECK(state.config.julia_animation.path == FRACTUS_JULIA_ELLIPTICAL);
+    click(&state, 430, 284);
+    CHECK(state.config_draft.julia_animations[FRACTUS_JULIA_LINEAR].reverse);
+    escape(&state);
+    CHECK(state.view == FRACTUS_APP_VIEW_MAIN_MENU);
+    CHECK(!state.config.julia_animations[FRACTUS_JULIA_LINEAR].reverse);
+
+    /* Restore all five pages without changing the display preferences. */
+    state.config.plasma_circular_count = 64;
+    state.config.drawing_video_mode = 2;
+    state.config.graphic_output_format = FRACTUS_GRAPHIC_OUTPUT_PNG;
+    state.config.palette[42].r = 17;
+    state.config.default_palette[42].b = 23;
+    CHECK(fractus_config_save(state.cfg_path, &state.config) == FRACTUS_STATUS_OK);
+    click(&state, 400, 404);
+    CHECK(state.view == FRACTUS_APP_VIEW_MAIN_MENU);
+    CHECK(state.config.julia_animations[FRACTUS_JULIA_LINEAR].values[FRACTUS_START_REAL] == -8350);
+    CHECK(state.julia_params.max_iterations == 250);
     CHECK(fractus_config_load(state.cfg_path, &loaded) == FRACTUS_STATUS_OK);
-    CHECK(loaded.julia_animation.path == FRACTUS_JULIA_ELLIPTICAL);
+    CHECK(loaded.julia_animations[FRACTUS_JULIA_LINEAR].values[FRACTUS_START_REAL] == -8350);
+    CHECK(loaded.julia_animations[FRACTUS_JULIA_LINEAR].values[FRACTUS_START_IMAG] == 2321);
+    CHECK(loaded.julia_animations[FRACTUS_JULIA_LINEAR].values[FRACTUS_END_REAL] == -7450);
+    CHECK(loaded.julia_animations[FRACTUS_JULIA_LINEAR].values[FRACTUS_END_IMAG] == 1130);
+    CHECK(ellipse->seconds == 15 && !ellipse->reverse && circle->values[FRACTUS_CIRCLE_RADIUS] == 7885);
+    CHECK(loaded.iterations == 250 && loaded.plasma_circular_count == 320);
+    CHECK(loaded.drawing_video_mode == 2 && loaded.graphic_output_format == FRACTUS_GRAPHIC_OUTPUT_PNG);
+    CHECK(loaded.palette[42].r == 17 && loaded.default_palette[42].b == 23);
     remove(state.cfg_path);
     fractus_font_library_shutdown(&state.fonts);
     fractus_ui_shutdown(&state.ui);

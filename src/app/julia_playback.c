@@ -1,38 +1,27 @@
 #include "app/julia_playback.h"
 
-#include <math.h>
-
-static void sample(const fractus_julia_animation *a, uint32_t frame, uint32_t count,
-                   double *real, double *imag)
+void fractus_app_start_julia_playback(fractus_app_state *state)
 {
-    const int16_t *v = a->values;
-    const double scale = FRACTUS_ANIMATION_SCALE;
-    /* Closed loops omit the duplicate endpoint. A single pass includes it. */
-    int closed = a->path != FRACTUS_JULIA_LINEAR || a->ping_pong;
-    double t = (double)frame / (a->repeat && closed ? count : count - 1u);
-    if (a->path == FRACTUS_JULIA_LINEAR) {
-        if (a->ping_pong) {
-            uint32_t middle = count / 2u;
-            uint32_t end = a->repeat ? count : count - 1u;
-            t = frame <= middle ? (double)frame / middle : (double)(end - frame) / (end - middle);
-        }
-        if (a->reverse) {
-            t = 1.0 - t;
-        }
-        *real = (v[FRACTUS_START_REAL] + t * (v[FRACTUS_END_REAL] - v[FRACTUS_START_REAL])) / scale;
-        *imag = (v[FRACTUS_START_IMAG] + t * (v[FRACTUS_END_IMAG] - v[FRACTUS_START_IMAG])) / scale;
+    const fractus_julia_path path = state->animation_page;
+    if ((unsigned)path >= FRACTUS_JULIA_PATH_COUNT) {
+        return;
+    }
+    state->playback = (fractus_julia_playback){
+        .path = path, .settings = state->config_draft.julia_animations[path], .active = 1
+    };
+    if (state->animation_return_view == FRACTUS_APP_VIEW_JULIA_DEM_CONFIG) {
+        state->julia_dem_params = state->julia_dem_pending;
+        state->view = FRACTUS_APP_VIEW_JULIA_DEM;
     } else {
-        int circle = a->path == FRACTUS_JULIA_CIRCULAR;
-        double angle = (a->reverse ? -1.0 : 1.0) * 6.283185307179586 * t;
-        *real = (v[FRACTUS_CENTER_REAL] + v[circle ? FRACTUS_CIRCLE_RADIUS : FRACTUS_RADIUS_X] * cos(angle)) / scale;
-        *imag = (v[FRACTUS_CENTER_IMAG] + v[circle ? FRACTUS_CIRCLE_RADIUS : FRACTUS_RADIUS_Y] * sin(angle)) / scale;
+        state->julia_params = state->julia_pending;
+        state->view = FRACTUS_APP_VIEW_JULIA;
     }
 }
 
 void fractus_app_update_julia_playback(fractus_app_state *state)
 {
     fractus_julia_playback *p = &state->playback;
-    const fractus_julia_animation *a = &state->config.julia_animation;
+    const fractus_julia_animation *a = &p->settings;
     uint32_t count = (uint32_t)a->seconds * FRACTUS_JULIA_FPS;
     if (count < 2u || (state->view != FRACTUS_APP_VIEW_JULIA && state->view != FRACTUS_APP_VIEW_JULIA_DEM)) {
         return;
@@ -47,11 +36,17 @@ void fractus_app_update_julia_playback(fractus_app_state *state)
         p->frame = (p->frame + 1u) % count;
     }
     p->finished = !a->repeat && p->frame + 1u == count;
+    double real, imag;
+    if (fractus_julia_sample_path(p->path, a, p->frame, count, &real, &imag) != FRACTUS_STATUS_OK) {
+        return;
+    }
     if (state->view == FRACTUS_APP_VIEW_JULIA) {
-        sample(a, p->frame, count, &state->julia_params.constant_real, &state->julia_params.constant_imag);
+        state->julia_params.constant_real = real;
+        state->julia_params.constant_imag = imag;
         state->julia_needs_render = 1;
     } else {
-        sample(a, p->frame, count, &state->julia_dem_params.constant_real, &state->julia_dem_params.constant_imag);
+        state->julia_dem_params.constant_real = real;
+        state->julia_dem_params.constant_imag = imag;
         state->julia_dem_needs_render = 1;
     }
 }

@@ -9,35 +9,67 @@
 #include <string.h>
 #include "app/navigation.h"
 
-static const fractus_app_menu_entry fractus_app_main_menu_controls[] = {
-    {FRACTUS_APP_RECT(10, 70, 312, 90), 11u, 0u, "Conjunto de Benoit B. Mandelbrot"},
-    {FRACTUS_APP_RECT(10, 90, 312, 110), 11u, 0u, "Conjuntos de Gaston Julia"},
-    {FRACTUS_APP_RECT(10, 110, 312, 130), 11u, 0u, "Biomorfos de Clifford A. Pickover"},
-    {FRACTUS_APP_RECT(10, 130, 312, 150), 11u, 0u, "Fractales por el método de plasma"},
-    {FRACTUS_APP_RECT(10, 150, 312, 170), 11u, 0u, "Atractores dinámicos"},
-    {FRACTUS_APP_RECT(10, 170, 312, 190), 11u, 0u, "Curvas fractales sencillas"},
-    {FRACTUS_APP_RECT(10, 190, 312, 210), 11u, 0u, "Otros conjuntos fractales"},
-    {FRACTUS_APP_RECT(10, 210, 312, 230), 11u, 0u, "Modelos fractales naturales"},
-    {FRACTUS_APP_RECT(10, 230, 312, 250), 11u, 0u, "Lenguajes 0-L"},
-    {FRACTUS_APP_RECT(10, 250, 312, 270), 11u, 0u, "Sistemas de función iterada (IFS)"},
-    {FRACTUS_APP_RECT(327, 70, 629, 90), 3u, 15u, "Cargar un dibujo"},
-    {FRACTUS_APP_RECT(327, 90, 629, 110), 3u, 15u, "Grabar automáticamente el dibujo siguiente"},
-    {FRACTUS_APP_RECT(327, 130, 629, 150), 3u, 15u, "Cargar una paleta"},
-    {FRACTUS_APP_RECT(327, 150, 629, 170), 3u, 15u, "Grabar la paleta actual"},
-    {FRACTUS_APP_RECT(327, 170, 629, 190), 3u, 15u, "Cargar la paleta de un dibujo"},
-    {FRACTUS_APP_RECT(327, 190, 629, 210), 3u, 15u, "Cambiar la paleta de un dibujo"},
-    {FRACTUS_APP_RECT(327, 210, 629, 230), 3u, 15u, "Mostrar la paleta actual"},
-    {FRACTUS_APP_RECT(327, 230, 629, 250), 3u, 15u, "Modificar un color de la paleta"},
-    {FRACTUS_APP_RECT(327, 250, 629, 270), 3u, 15u, "Copiar un color de la paleta"},
-    {FRACTUS_APP_RECT(327, 270, 629, 290), 3u, 15u, "Crear un gradiente"},
-    {FRACTUS_APP_RECT(327, 290, 629, 310), 3u, 15u, "Restaurar la paleta por defecto"},
-    {FRACTUS_APP_RECT(327, 334, 629, 354), 5u, 15u, "Resolución de los dibujos"},
-    {FRACTUS_APP_RECT(327, 354, 629, 374), 5u, 15u, "Formato de los dibujos"},
-    {FRACTUS_APP_RECT(327, 374, 629, 394), 5u, 15u, "Parámetros por defecto de conjuntos fractales"},
-    {FRACTUS_APP_RECT(327, 394, 629, 414), 5u, 15u, "Restaurar parámetros de los conjuntos"},
-    {FRACTUS_APP_RECT(10, 448, 130, 468), 8u, 0u, "Ayuda"},
-    {FRACTUS_APP_RECT(509, 448, 629, 468), 8u, 0u, "Acerca de..."},
-    {FRACTUS_APP_RECT(260, 448, 380, 468), 0u, 15u, "Salir del programa"}
+enum main_menu_index {
+    MENU_MANDELBROT,
+    MENU_JULIA,
+    MENU_BIOMORPH,
+    MENU_PLASMA,
+    MENU_ATTRACTORS,
+    MENU_SIMPLE_CURVES,
+    MENU_OTHER_FRACTALS,
+    MENU_NATURAL_MODELS,
+    MENU_L_SYSTEMS,
+    MENU_IFS,
+    MENU_LOAD_GRAPHIC,
+    MENU_SAVE_NEXT_GRAPHIC,
+    MENU_LOAD_PALETTE,
+    MENU_SAVE_PALETTE,
+    MENU_LOAD_GRAPHIC_PALETTE,
+    MENU_CHANGE_GRAPHIC_PALETTE,
+    MENU_PALETTE,
+    MENU_EDIT_PALETTE_COLOR,
+    MENU_COPY_PALETTE_COLOR,
+    MENU_GRADIENT_PALETTE,
+    MENU_RESTORE_PALETTE,
+    MENU_VIDEO,
+    MENU_GRAPHIC_FORMAT,
+    MENU_FRACTALS_CONFIG,
+    MENU_RESTORE_FRACTALS_CONFIG,
+    MENU_HELP,
+    MENU_ABOUT,
+    MENU_EXIT,
+    MENU_COUNT
+};
+
+static const fractus_app_menu_entry fractus_app_main_menu_controls[MENU_COUNT] = {
+    [MENU_MANDELBROT] = {FRACTUS_APP_RECT(10, 70, 312, 90), 11u, 0u, "Conjunto de Benoit B. Mandelbrot"},
+    [MENU_JULIA] = {FRACTUS_APP_RECT(10, 90, 312, 110), 11u, 0u, "Conjuntos de Gaston Julia"},
+    [MENU_BIOMORPH] = {FRACTUS_APP_RECT(10, 110, 312, 130), 11u, 0u, "Biomorfos de Clifford A. Pickover"},
+    [MENU_PLASMA] = {FRACTUS_APP_RECT(10, 130, 312, 150), 11u, 0u, "Fractales por el método de plasma"},
+    [MENU_ATTRACTORS] = {FRACTUS_APP_RECT(10, 150, 312, 170), 11u, 0u, "Atractores dinámicos"},
+    [MENU_SIMPLE_CURVES] = {FRACTUS_APP_RECT(10, 170, 312, 190), 11u, 0u, "Curvas fractales sencillas"},
+    [MENU_OTHER_FRACTALS] = {FRACTUS_APP_RECT(10, 190, 312, 210), 11u, 0u, "Otros conjuntos fractales"},
+    [MENU_NATURAL_MODELS] = {FRACTUS_APP_RECT(10, 210, 312, 230), 11u, 0u, "Modelos fractales naturales"},
+    [MENU_L_SYSTEMS] = {FRACTUS_APP_RECT(10, 230, 312, 250), 11u, 0u, "Lenguajes 0-L"},
+    [MENU_IFS] = {FRACTUS_APP_RECT(10, 250, 312, 270), 11u, 0u, "Sistemas de función iterada (IFS)"},
+    [MENU_LOAD_GRAPHIC] = {FRACTUS_APP_RECT(327, 70, 629, 90), 3u, 15u, "Cargar un dibujo"},
+    [MENU_SAVE_NEXT_GRAPHIC] = {FRACTUS_APP_RECT(327, 90, 629, 110), 3u, 15u, "Grabar automáticamente el dibujo siguiente"},
+    [MENU_LOAD_PALETTE] = {FRACTUS_APP_RECT(327, 130, 629, 150), 3u, 15u, "Cargar una paleta"},
+    [MENU_SAVE_PALETTE] = {FRACTUS_APP_RECT(327, 150, 629, 170), 3u, 15u, "Grabar la paleta actual"},
+    [MENU_LOAD_GRAPHIC_PALETTE] = {FRACTUS_APP_RECT(327, 170, 629, 190), 3u, 15u, "Cargar la paleta de un dibujo"},
+    [MENU_CHANGE_GRAPHIC_PALETTE] = {FRACTUS_APP_RECT(327, 190, 629, 210), 3u, 15u, "Cambiar la paleta de un dibujo"},
+    [MENU_PALETTE] = {FRACTUS_APP_RECT(327, 210, 629, 230), 3u, 15u, "Mostrar la paleta actual"},
+    [MENU_EDIT_PALETTE_COLOR] = {FRACTUS_APP_RECT(327, 230, 629, 250), 3u, 15u, "Modificar un color de la paleta"},
+    [MENU_COPY_PALETTE_COLOR] = {FRACTUS_APP_RECT(327, 250, 629, 270), 3u, 15u, "Copiar un color de la paleta"},
+    [MENU_GRADIENT_PALETTE] = {FRACTUS_APP_RECT(327, 270, 629, 290), 3u, 15u, "Crear un gradiente"},
+    [MENU_RESTORE_PALETTE] = {FRACTUS_APP_RECT(327, 290, 629, 310), 3u, 15u, "Restaurar la paleta por defecto"},
+    [MENU_VIDEO] = {FRACTUS_APP_RECT(327, 334, 629, 354), 5u, 15u, "Resolución de los dibujos"},
+    [MENU_GRAPHIC_FORMAT] = {FRACTUS_APP_RECT(327, 354, 629, 374), 5u, 15u, "Formato de los dibujos"},
+    [MENU_FRACTALS_CONFIG] = {FRACTUS_APP_RECT(327, 374, 629, 394), 5u, 15u, "Parámetros por defecto de conjuntos fractales"},
+    [MENU_RESTORE_FRACTALS_CONFIG] = {FRACTUS_APP_RECT(327, 394, 629, 414), 5u, 15u, "Restaurar parámetros de los conjuntos"},
+    [MENU_HELP] = {FRACTUS_APP_RECT(10, 448, 130, 468), 8u, 0u, "Ayuda"},
+    [MENU_ABOUT] = {FRACTUS_APP_RECT(509, 448, 629, 468), 8u, 0u, "Acerca de..."},
+    [MENU_EXIT] = {FRACTUS_APP_RECT(260, 448, 380, 468), 0u, 15u, "Salir del programa"}
 };
 
 static fractus_status fractus_app_draw_main_menu_frame(
@@ -220,13 +252,13 @@ fractus_status fractus_app_run_main_menu_view(
 
     /* 4. Raton y acciones de botones. */
     if (fractus_ui_menu(ui, menu_options, FRACTUS_APP_ARRAY_COUNT(menu_options), &selected_menu, &cancelled)) {
-        if (cancelled || selected_menu == FRACTUS_APP_MENU_EXIT_INDEX) {
+        if (cancelled || selected_menu == MENU_EXIT) {
             *running = 0;
-        } else if (selected_menu == 0) {
+        } else if (selected_menu == MENU_MANDELBROT) {
             *view = FRACTUS_APP_VIEW_MANDELBROT_MENU;
-        } else if (selected_menu == 1) {
+        } else if (selected_menu == MENU_JULIA) {
             *view = FRACTUS_APP_VIEW_JULIA_MENU;
-        } else if (selected_menu == 2) {
+        } else if (selected_menu == MENU_BIOMORPH) {
             *biomorph_pending = *biomorph_params;
             fractus_app_init_biomorph_fields(
                 biomorph_fields,
@@ -240,18 +272,18 @@ fractus_status fractus_app_run_main_menu_view(
                 biomorph_pending->escape_radius_squared,
                 biomorph_pending->cutoff);
             *view = FRACTUS_APP_VIEW_BIOMORPH_CONFIG;
-        } else if (selected_menu == 3) {
+        } else if (selected_menu == MENU_PLASMA) {
             *view = FRACTUS_APP_VIEW_PLASMA_MENU;
-        } else if (selected_menu == 4) {
+        } else if (selected_menu == MENU_ATTRACTORS) {
             *attractor_selected_method = FRACTUS_APP_ATTRACTOR_METHOD_NONE;
             *view = FRACTUS_APP_VIEW_ATTRACTORS_MENU;
-        } else if (selected_menu == FRACTUS_APP_MENU_VIDEO_INDEX) {
+        } else if (selected_menu == MENU_VIDEO) {
             *config_draft = *config;
             *view = FRACTUS_APP_VIEW_VIDEO_CONFIG;
-        } else if (selected_menu == FRACTUS_APP_MENU_GRAPHIC_FORMAT_INDEX) {
+        } else if (selected_menu == MENU_GRAPHIC_FORMAT) {
             *config_draft = *config;
             *view = FRACTUS_APP_VIEW_GRAPHIC_FORMAT_CONFIG;
-        } else if (selected_menu == FRACTUS_APP_MENU_FRACTALS_CONFIG_INDEX) {
+        } else if (selected_menu == MENU_FRACTALS_CONFIG) {
             *config_draft = *config;
             fractus_app_init_fractals_default_config_fields(
                 config_draft,
@@ -270,18 +302,18 @@ fractus_status fractus_app_run_main_menu_view(
                 plasma_circ_count_field,
                 plasma_circ_radius_field);
             *view = FRACTUS_APP_VIEW_FRACTALS_DEFAULT_CONFIG;
-        } else if (selected_menu == FRACTUS_APP_MENU_LOAD_GRAPHIC_INDEX) {
+        } else if (selected_menu == MENU_LOAD_GRAPHIC) {
             *graphic_file_count = fractus_app_list_graphic_files(platform, graphic_files, FRACTUS_APP_GRAPHIC_FILE_CAPACITY);
             *graphic_file_page = 0u;
             *view = FRACTUS_APP_VIEW_LOAD_GRAPHIC;
-        } else if (selected_menu == FRACTUS_APP_MENU_SAVE_NEXT_GRAPHIC_INDEX) {
+        } else if (selected_menu == MENU_SAVE_NEXT_GRAPHIC) {
             *save_next_graphic = 1;
             fractus_app_log("runtime: next graphic save armed");
-        } else if (selected_menu == FRACTUS_APP_MENU_LOAD_PALETTE_INDEX) {
+        } else if (selected_menu == MENU_LOAD_PALETTE) {
             *palette_file_count = fractus_app_list_palette_files(platform, palette_files, FRACTUS_APP_PALETTE_FILE_CAPACITY);
             *palette_file_page = 0u;
             *view = FRACTUS_APP_VIEW_LOAD_PALETTE;
-        } else if (selected_menu == FRACTUS_APP_MENU_SAVE_PALETTE_INDEX) {
+        } else if (selected_menu == MENU_SAVE_PALETTE) {
             fractus_status save_status = fractus_app_save_current_palette_file(platform, drawing_framebuffer, config, cfg_path);
             if (save_status != FRACTUS_STATUS_OK) {
                 fractus_app_log("runtime: saving current palette failed");
@@ -293,27 +325,45 @@ fractus_status fractus_app_run_main_menu_view(
                     *view = FRACTUS_APP_VIEW_ERROR;
                 }
             }
-        } else if (selected_menu == FRACTUS_APP_MENU_LOAD_GRAPHIC_PALETTE_INDEX) {
+        } else if (selected_menu == MENU_LOAD_GRAPHIC_PALETTE) {
             *graphic_file_count = fractus_app_list_graphic_files(platform, graphic_files, FRACTUS_APP_GRAPHIC_FILE_CAPACITY);
             *graphic_file_page = 0u;
             *view = FRACTUS_APP_VIEW_LOAD_GRAPHIC_PALETTE;
-        } else if (selected_menu == FRACTUS_APP_MENU_CHANGE_GRAPHIC_PALETTE_INDEX) {
+        } else if (selected_menu == MENU_CHANGE_GRAPHIC_PALETTE) {
             *graphic_file_count = fractus_app_list_graphic_files(platform, graphic_files, FRACTUS_APP_GRAPHIC_FILE_CAPACITY);
             *graphic_file_page = 0u;
             *view = FRACTUS_APP_VIEW_CHANGE_GRAPHIC_PALETTE_GRAPHIC;
-        } else if (selected_menu == FRACTUS_APP_MENU_PALETTE_INDEX) {
+        } else if (selected_menu == MENU_PALETTE) {
             *view = FRACTUS_APP_VIEW_PALETTE;
-        } else if (selected_menu == FRACTUS_APP_MENU_EDIT_PALETTE_COLOR_INDEX) {
+        } else if (selected_menu == MENU_EDIT_PALETTE_COLOR) {
             *view = FRACTUS_APP_VIEW_PALETTE_EDIT_SELECT;
-        } else if (selected_menu == FRACTUS_APP_MENU_COPY_PALETTE_COLOR_INDEX) {
+        } else if (selected_menu == MENU_COPY_PALETTE_COLOR) {
             *view = FRACTUS_APP_VIEW_PALETTE_COPY_SOURCE;
-        } else if (selected_menu == FRACTUS_APP_MENU_GRADIENT_PALETTE_INDEX) {
+        } else if (selected_menu == MENU_GRADIENT_PALETTE) {
             *view = FRACTUS_APP_VIEW_PALETTE_GRADIENT_FIRST;
-        } else if (selected_menu == FRACTUS_APP_MENU_RESTORE_PALETTE_INDEX) {
+        } else if (selected_menu == MENU_RESTORE_PALETTE) {
             if (fractus_app_restore_default_palette(platform, drawing_framebuffer, config, cfg_path) != FRACTUS_STATUS_OK) {
                 fractus_app_log("runtime: restoring default palette failed");
             }
-        } else if (selected_menu == FRACTUS_APP_MENU_RESTORE_FRACTALS_CONFIG_INDEX) {
+        } else if (selected_menu == MENU_RESTORE_FRACTALS_CONFIG) {
+            /* Restore the three parameter pages without changing display or palette preferences. */
+            fractus_config restored;
+            if (fractus_config_init_default(&restored) != FRACTUS_STATUS_OK) {
+                return FRACTUS_STATUS_ERROR;
+            }
+            restored.drawing_video_mode = config->drawing_video_mode;
+            restored.graphic_output_format = config->graphic_output_format;
+            memcpy(restored.palette, config->palette, sizeof(restored.palette));
+            memcpy(restored.default_palette, config->default_palette, sizeof(restored.default_palette));
+            if (cfg_path == NULL || cfg_path[0] == '\0' ||
+                fractus_config_save(cfg_path, &restored) != FRACTUS_STATUS_OK) {
+                (void)fractus_app_set_message(runtime_error_message, runtime_error_message_size,
+                    "No se pudieron guardar los valores de fábrica en fractus.cfg.");
+                *view = FRACTUS_APP_VIEW_ERROR;
+                return FRACTUS_STATUS_OK;
+            }
+            *config = restored;
+            *config_draft = restored;
             fractus_app_reset_fractal_parameters(
                 mandelbrot_params,
                 mandelbrot_dem_params,
@@ -326,7 +376,7 @@ fractus_status fractus_app_run_main_menu_view(
                 lorenz_params,
                 config);
             fractus_app_log("runtime: default fractal parameters restored");
-        } else if (selected_menu == FRACTUS_APP_MENU_ABOUT_INDEX) {
+        } else if (selected_menu == MENU_ABOUT) {
             *view = FRACTUS_APP_VIEW_ABOUT;
         }
     }
