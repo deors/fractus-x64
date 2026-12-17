@@ -3,6 +3,7 @@
 
 #include "base/framebuffer.h"
 #include "base/types.h"
+#include "core/progress.h"
 
 typedef enum fractus_lorenz_projection {
     FRACTUS_LORENZ_PROJECTION_XZ = 0,
@@ -38,5 +39,34 @@ void fractus_lorenz_project_point_3d(
 fractus_status fractus_fractal_render_lorenz(
     fractus_framebuffer *framebuffer,
     const fractus_lorenz_params *params);
+
+typedef struct fractus_henon_window {
+    int enabled;
+    double xmin, xmax, ymin, ymax;
+} fractus_henon_window;
+
+int fractus_henon_window_valid(const fractus_henon_window *window);
+
+typedef struct fractus_henon_params {
+    double a, b;
+    double x0, y0;
+    uint32_t burn_in;
+    uint64_t iterations;
+    uint16_t palette_offset, palette_span;
+    fractus_henon_window window;
+} fractus_henon_params;
+
+#define FRACTUS_HENON_MIN_EXPONENT 2
+#define FRACTUS_HENON_MAX_EXPONENT 12
+#define FRACTUS_HENON_MAX_STEPS UINT64_C(1000000000000)
+#define FRACTUS_HENON_MAX_BURN_IN 1000000u
+
+fractus_status fractus_fractal_render_henon_progress(
+    fractus_framebuffer *fb, const fractus_henon_params *params,
+    const fractus_render_progress *progress, fractus_henon_window *visible);
+
+int fractus_henon_valid(const fractus_henon_params *params);
+fractus_status fractus_fractal_render_henon(
+    fractus_framebuffer *framebuffer, const fractus_henon_params *params);
 
 #endif

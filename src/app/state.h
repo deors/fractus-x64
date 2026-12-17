@@ -100,7 +100,7 @@ typedef struct fractus_app_state {
     int plasma_rectangular_needs_render;
     int plasma_fractint_needs_render;
     int plasma_circular_needs_render;
-    int lorenz_needs_render;
+    int attractor_needs_render;
     int palette_flow_active;
     int palette_flow_rate;
     int palette_flow_forward;
@@ -112,6 +112,8 @@ typedef struct fractus_app_state {
     uint64_t previous_frame_ms;
     uint64_t render_started_ms;
     int present_is_drawing;
+    fractus_henon_params henon_params;
+    fractus_henon_window henon_visible;
     fractus_lorenz_params lorenz_params;
     fractus_lorenz_params lorenz_pending;
     fractus_app_attractor_fields attractor_fields;

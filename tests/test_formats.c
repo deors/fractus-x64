@@ -252,6 +252,29 @@ static int test_graphic_metadata_json_save(void)
     return 1;
 }
 
+static int test_henon_metadata(void)
+{
+    const char *path = "test_henon.json";
+    fractus_henon_params p = {1.3999999999999997, 0.3, -0.1, 0.02, 75, FRACTUS_HENON_MAX_STEPS, 8, 200, {1, -1.2, 0.4, -0.123, 0.3}};
+    fractus_graphic_metadata saved = fractus_graphic_metadata_from_henon(&p, 640, 480), loaded;
+    TEST_ASSERT(fractus_graphic_metadata_save_json(path, &saved) == FRACTUS_STATUS_OK, "Save Henon");
+    TEST_ASSERT(fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK, "Load Henon");
+    fractus_henon_params q = loaded.params.henon;
+    TEST_ASSERT(loaded.kind == FRACTUS_GRAPHIC_KIND_HENON && loaded.width == 640 && loaded.height == 480 &&
+                q.a == p.a && q.b == p.b && q.x0 == p.x0 && q.y0 == p.y0 && q.burn_in == p.burn_in &&
+                q.iterations == p.iterations && q.palette_offset == p.palette_offset &&
+                q.palette_span == p.palette_span && q.window.enabled &&
+                q.window.xmin == p.window.xmin && q.window.xmax == p.window.xmax &&
+                q.window.ymin == p.window.ymin && q.window.ymax == p.window.ymax, "Henon round trip");
+    FILE *file = fopen(path, "w");
+    TEST_ASSERT(file != NULL, "Open incomplete JSON");
+    fputs("{\"fractal_type\":\"henon\",\"width\":640,\"height\":480}", file);
+    fclose(file);
+    TEST_ASSERT(fractus_graphic_metadata_load_json(path, &loaded) != FRACTUS_STATUS_OK, "Incomplete Henon");
+    remove(path);
+    return 1;
+}
+
 static int test_graphic_metadata_json_load(void)
 {
     fractus_biomorph_params bio = {
@@ -618,6 +641,7 @@ int main(void)
     TEST_RUN(test_palette_operations);
     TEST_RUN(test_bmp_save_and_formats_roundtrip);
     TEST_RUN(test_graphic_metadata_json_save);
+    TEST_RUN(test_henon_metadata);
     TEST_RUN(test_graphic_metadata_json_load);
     TEST_RUN(test_graphic_video_mode_roundtrip);
     TEST_REPORT();

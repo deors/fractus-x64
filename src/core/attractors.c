@@ -348,3 +348,147 @@ fractus_status fractus_fractal_render_lorenz(
     framebuffer->pixels_dirty = 1;
     return FRACTUS_STATUS_OK;
 }
+
+typedef struct henon_point {
+    double x, y;
+} henon_point;
+
+typedef struct henon_bounds {
+    henon_point start, min, max;
+} henon_bounds;
+
+static henon_point henon_step(henon_point p, const fractus_henon_params *params)
+{
+    return (henon_point){1.0 - params->a * p.x * p.x + p.y, params->b * p.x};
+}
+
+/* Both passes report in blocks so the progress API can keep 32-bit counters. */
+#define HENON_BLOCK 65536u
+
+static int henon_cancelled(const fractus_render_progress *progress, uint64_t done, uint64_t total)
+{
+    return fractus_render_progress_report(progress, (uint32_t)(done / HENON_BLOCK),
+        (uint32_t)((2 * total + HENON_BLOCK - 1) / HENON_BLOCK));
+}
+
+int fractus_henon_window_valid(const fractus_henon_window *window)
+{
+    return window && window->xmax > window->xmin && window->ymax > window->ymin &&
+        isfinite(window->xmax - window->xmin) && isfinite(window->ymax - window->ymin);
+}
+
+static fractus_status henon_measure(const fractus_henon_params *params, henon_bounds *bounds,
+    const fractus_render_progress *progress)
+{
+    if (!params || (params->window.enabled && !fractus_henon_window_valid(&params->window)) ||
+        !isfinite(params->a) || !isfinite(params->b) ||
+        !isfinite(params->x0) || !isfinite(params->y0) ||
+        !params->iterations || params->iterations > FRACTUS_HENON_MAX_STEPS ||
+        params->burn_in > FRACTUS_HENON_MAX_BURN_IN || !params->palette_span ||
+        params->palette_offset + params->palette_span > 256 ||
+        params->palette_offset + params->palette_span <= 1) {
+        return FRACTUS_STATUS_INVALID_ARGUMENT;
+    }
+
+    henon_point p = {params->x0, params->y0};
+    for (uint64_t i = 0; i < params->burn_in + params->iterations; ++i) {
+        if (i >= params->burn_in && (i - params->burn_in) % HENON_BLOCK == 0 &&
+            henon_cancelled(progress, i - params->burn_in, params->iterations)) {
+            return FRACTUS_STATUS_CANCELLED;
+        }
+        if (i == params->burn_in) {
+            bounds->start = p;
+        }
+        p = henon_step(p, params);
+        if (!isfinite(p.x) || !isfinite(p.y) || fabs(p.x) > 1e100 || fabs(p.y) > 1e100) {
+            return FRACTUS_STATUS_INVALID_ARGUMENT;
+        }
+        if (i == params->burn_in) {
+            bounds->min = bounds->max = p;
+        } else if (i > params->burn_in) {
+            if (p.x < bounds->min.x) bounds->min.x = p.x;
+            if (p.x > bounds->max.x) bounds->max.x = p.x;
+            if (p.y < bounds->min.y) bounds->min.y = p.y;
+            if (p.y > bounds->max.y) bounds->max.y = p.y;
+        }
+    }
+    return FRACTUS_STATUS_OK;
+}
+
+int fractus_henon_valid(const fractus_henon_params *params)
+{
+    /* Keep form submission and loading metadata bounded even for 10^12 points. */
+    if (!params || params->iterations > FRACTUS_HENON_MAX_STEPS) return 0;
+    fractus_henon_params sample = *params;
+    if (sample.iterations > HENON_BLOCK) sample.iterations = HENON_BLOCK;
+    henon_bounds bounds;
+    return henon_measure(&sample, &bounds, NULL) == FRACTUS_STATUS_OK;
+}
+
+fractus_status fractus_fractal_render_henon(
+    fractus_framebuffer *fb, const fractus_henon_params *params)
+{
+    return fractus_fractal_render_henon_progress(fb, params, NULL, NULL);
+}
+
+fractus_status fractus_fractal_render_henon_progress(
+    fractus_framebuffer *fb, const fractus_henon_params *params,
+    const fractus_render_progress *progress, fractus_henon_window *visible)
+{
+    henon_bounds bounds = {0};
+    if (!fb || !fb->initialized || !fb->index_pixels || !fb->size.width || !fb->size.height ||
+        fb->pitch_pixels < fb->size.width) {
+        return FRACTUS_STATUS_INVALID_ARGUMENT;
+    }
+
+    fractus_status status = henon_measure(params, &bounds, progress);
+    if (status != FRACTUS_STATUS_OK) return status;
+
+    const double w = fb->size.width - 1u, h = fb->size.height - 1u;
+    const double dx = bounds.max.x - bounds.min.x, dy = bounds.max.y - bounds.min.y;
+    const double cx = bounds.min.x + dx * 0.5, cy = bounds.min.y + dy * 0.5;
+    const double sx = dx > 0 ? w / dx : HUGE_VAL;
+    const double sy = dy > 0 ? h / dy : HUGE_VAL;
+    fractus_henon_window window = params->window;
+    if (!window.enabled) {
+        double scale = 0.9 * fmin(sx, sy);
+        if (!isfinite(scale) || scale <= 0) scale = fmax(w, h) * 0.5;
+        if (scale <= 0) scale = 1;
+        double rx = fmax(w, 1) / (2 * scale);
+        double ry = fmax(h, 1) / (2 * scale);
+        if (!(cx - rx < cx + rx)) rx = fmax(1.0, fabs(cx) * 1e-12);
+        if (!(cy - ry < cy + ry)) ry = fmax(1.0, fabs(cy) * 1e-12);
+        window = (fractus_henon_window){1, cx - rx, cx + rx, cy - ry, cy + ry};
+    }
+    const double span_x = window.xmax - window.xmin;
+    const double span_y = window.ymax - window.ymin;
+    const unsigned first = params->palette_offset ? params->palette_offset : 1u;
+    const unsigned last = params->palette_offset + params->palette_span - 1u;
+    henon_point p = bounds.start;
+
+    for (uint32_t row = 0; row < fb->size.height; ++row) {
+        memset(fb->index_pixels + (size_t)row * fb->pitch_pixels, 0, fb->size.width);
+    }
+    for (uint64_t i = 0; i < params->iterations; ++i) {
+        if (i % HENON_BLOCK == 0) {
+            fb->pixels_dirty = 1;
+            if (henon_cancelled(progress, params->iterations + i, params->iterations)) {
+                return FRACTUS_STATUS_CANCELLED;
+            }
+        }
+        p = henon_step(p, params);
+        if (p.x < window.xmin || p.x > window.xmax || p.y < window.ymin || p.y > window.ymax) {
+            continue;
+        }
+        double x = round((p.x - window.xmin) / span_x * w);
+        double y = round((window.ymax - p.y) / span_y * h);
+        if (x >= 0 && x <= w && y >= 0 && y <= h) {
+            double t = dx > 0 ? (p.x - bounds.min.x) / dx : 0.5;
+            fb->index_pixels[(size_t)y * fb->pitch_pixels + (size_t)x] =
+                (uint8_t)(first + round(t * (last - first)));
+        }
+    }
+    if (visible) *visible = window;
+    fb->pixels_dirty = 1;
+    return FRACTUS_STATUS_OK;
+}

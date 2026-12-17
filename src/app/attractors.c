@@ -345,12 +345,68 @@ static fractus_status fractus_app_render_attractors_menu(
     return FRACTUS_STATUS_OK;
 }
 
+static int henon_exponent(uint64_t points)
+{
+    int exponent = 0;
+    while (points >= 10) {
+        points /= 10;
+        ++exponent;
+    }
+    return exponent;
+}
+
+static int read_henon_exponent(const fractus_ui_numeric_field *field)
+{
+    char *end;
+    long value = strtol(field->text, &end, 10);
+    if (*end || value < FRACTUS_HENON_MIN_EXPONENT || value > FRACTUS_HENON_MAX_EXPONENT) {
+        return 0;
+    }
+    return (int)value;
+}
+
+static void init_henon_limit(fractus_ui_numeric_field *field, int index, double value)
+{
+    fractus_rect_i32 rect = {attractor_x0 + 264, attractor_y0 + 206 + 26 * index, 60, 20};
+    (void)fractus_ui_numeric_field_init_float(field, rect, value, -5.0, 5.0, 3);
+}
+
+static void commit_henon_limit(fractus_ui_numeric_field *field, int index)
+{
+    double value;
+    if (fractus_ui_numeric_field_get_float(field, &value) == FRACTUS_STATUS_OK) {
+        init_henon_limit(field, index, value);
+    }
+}
+
+static void init_henon_window(fractus_app_attractor_fields *fields, fractus_henon_window window)
+{
+    fields->henon_manual = window.enabled;
+    if (!window.enabled) window = (fractus_henon_window){1, -1.5, 1.5, -0.5, 0.5};
+    const double values[] = {window.xmin, window.xmax, window.ymin, window.ymax};
+    for (int i = 0; i < 4; ++i) {
+        init_henon_limit(&fields->henon[3 + i], i, values[i]);
+    }
+}
+
+static void init_henon_field(fractus_ui_numeric_field *field, int index, double value)
+{
+    fractus_rect_i32 rect = {attractor_x0 + 264, attractor_y0 + 48 + 26 * index, 60, 20};
+    if (index == 2) {
+        (void)fractus_ui_numeric_field_init_int(field, rect, (int32_t)value,
+            FRACTUS_HENON_MIN_EXPONENT, FRACTUS_HENON_MAX_EXPONENT);
+    } else {
+        (void)fractus_ui_numeric_field_init_float(field, rect, value, -2.0, 2.0, 4);
+    }
+}
+
 fractus_status fractus_app_run_attractors_menu_view(
     fractus_framebuffer *framebuffer,
     const fractus_font_library *fonts,
     fractus_ui_context *ui,
     fractus_lorenz_params *lorenz_params,
     fractus_lorenz_params *lorenz_pending,
+    fractus_henon_params *henon_params,
     fractus_app_attractor_fields *attractor_fields,
     fractus_app_attractor_method *selected_method,
     fractus_app_view *view)
@@ -363,9 +419,8 @@ fractus_status fractus_app_run_attractors_menu_view(
     const int32_t x0 = attractor_x0;
     const int32_t y0 = attractor_y0;
 
-    (void)lorenz_params;
     if (framebuffer == NULL || fonts == NULL || ui == NULL ||
-        lorenz_pending == NULL || attractor_fields == NULL || selected_method == NULL || view == NULL) {
+        lorenz_params == NULL || lorenz_pending == NULL || henon_params == NULL || attractor_fields == NULL || selected_method == NULL || view == NULL) {
         return FRACTUS_STATUS_INVALID_ARGUMENT;
     }
 
@@ -385,7 +440,15 @@ fractus_status fractus_app_run_attractors_menu_view(
     if (fractus_ui_menu(ui, options, method_count + 2u, &selected_menu, &cancelled)) {
         if (cancelled || selected_menu == (int)(method_count + 1u)) {
             *view = FRACTUS_APP_VIEW_MAIN_MENU;
-        } else if (selected_menu == 0) {
+        } else if (selected_menu == FRACTUS_APP_ATTRACTOR_METHOD_HENON) {
+            *selected_method = FRACTUS_APP_ATTRACTOR_METHOD_HENON;
+            init_henon_field(&attractor_fields->henon[0], 0, henon_params->a);
+            init_henon_field(&attractor_fields->henon[1], 1, henon_params->b);
+            init_henon_field(&attractor_fields->henon[2], 2, henon_exponent(henon_params->iterations));
+            init_henon_window(attractor_fields, henon_params->window);
+            attractor_fields->henon_error = 0;
+            *view = FRACTUS_APP_VIEW_ATTRACTORS_CONFIG;
+        } else if (selected_menu == FRACTUS_APP_ATTRACTOR_METHOD_LORENZ) {
             *selected_method = FRACTUS_APP_ATTRACTOR_METHOD_LORENZ;
             *lorenz_pending = *lorenz_params;
             fractus_app_init_lorenz_fields(
@@ -829,18 +892,196 @@ static fractus_status fractus_app_run_lorenz_config_view(
     return FRACTUS_STATUS_OK;
 }
 
+static fractus_status run_henon_config(
+    fractus_framebuffer *fb, const fractus_font_library *fonts, fractus_ui_context *ui,
+    fractus_henon_params *params, fractus_app_attractor_fields *fields, fractus_app_view *view)
+{
+    const int32_t x = attractor_x0, y = attractor_y0;
+    const char *labels[] = {"a (-2-2)", "b (-2-2)", "Puntos (exponente 2-12)",
+                            "Mínimo valor de X", "Máximo valor de X", "Mínimo valor de Y", "Máximo valor de Y"};
+    const fractus_ui_radio_option framing[] = {
+        {FRACTUS_APP_RECT(x + 133, y + 165, x + 394, y + 182), "Mostrar todo el atractor"},
+        {FRACTUS_APP_RECT(x + 133, y + 184, x + 394, y + 201), "Definir los límites de X e Y"}
+    };
+    enum { HENON_DRAW = 6, HENON_CANCEL, HENON_LIMITS, HENON_BUTTONS = HENON_LIMITS + 8 };
+    fractus_app_menu_entry entries[HENON_BUTTONS] = {
+        {FRACTUS_APP_RECT(x + 329, y + 48, x + 359, y + 68), 8u, 0u, "-"},
+        {FRACTUS_APP_RECT(x + 364, y + 48, x + 394, y + 68), 8u, 0u, "+"},
+        {FRACTUS_APP_RECT(x + 329, y + 74, x + 359, y + 94), 8u, 0u, "-"},
+        {FRACTUS_APP_RECT(x + 364, y + 74, x + 394, y + 94), 8u, 0u, "+"},
+        {FRACTUS_APP_RECT(x + 329, y + 100, x + 359, y + 120), 8u, 0u, "-"},
+        {FRACTUS_APP_RECT(x + 364, y + 100, x + 394, y + 120), 8u, 0u, "+"},
+        {FRACTUS_APP_RECT(x + 95, y + 340, x + 195, y + 360), 8u, 0u, "Dibujar"},
+        {FRACTUS_APP_RECT(x + 215, y + 340, x + 315, y + 360), 0u, 15u, "Cancelar"},
+    };
+    for (int i = 0; i < 4; ++i) {
+        int32_t top = fields->henon[3 + i].bounds.y;
+        entries[HENON_LIMITS + 2 * i] = (fractus_app_menu_entry){
+            FRACTUS_APP_RECT(x + 329, top, x + 359, top + 20), 8u, 0u, "-"};
+        entries[HENON_LIMITS + 2 * i + 1] = (fractus_app_menu_entry){
+            FRACTUS_APP_RECT(x + 364, top, x + 394, top + 20), 8u, 0u, "+"};
+    }
+    const int buttons = fields->henon_manual ? HENON_BUTTONS : HENON_LIMITS;
+    fractus_ui_menu_option options[HENON_BUTTONS + 2];
+    int selected = -1, cancelled = 0;
+    fractus_app_build_options_from_entries(options, entries, buttons);
+    options[buttons].bounds = framing[0].bounds;
+    options[buttons + 1].bounds = framing[1].bounds;
+    int active = fractus_ui_active_menu_index(ui, options, buttons + 2);
+    if (fractus_app_render_attractors_base(fb, fonts, FRACTUS_APP_ATTRACTOR_METHOD_HENON, 1) != FRACTUS_STATUS_OK ||
+        fractus_ui_draw_group_box(fb, fonts, x + 123, y + 32, x + 404, y + 143,
+            8u, 0u, "Atractor de Hénon") != FRACTUS_STATUS_OK ||
+        fractus_ui_draw_group_box(fb, fonts, x + 123, y + 155, x + 404, y + 314,
+            8u, 0u, "Encuadre inicial") != FRACTUS_STATUS_OK ||
+        fractus_ui_draw_radio_list(fb, fonts, framing, FRACTUS_APP_ARRAY_COUNT(framing),
+            fields->henon_manual, active >= buttons ? active - buttons : -1) != FRACTUS_STATUS_OK ||
+        fractus_ui_draw_button_list(fb, fonts, entries, buttons, active < buttons ? active : -1) != FRACTUS_STATUS_OK) {
+        return FRACTUS_STATUS_ERROR;
+    }
+    int exponent = read_henon_exponent(&fields->henon[2]);
+    uint64_t points = 1;
+    if (exponent) {
+        char label[64];
+        for (int i = 0; i < exponent; ++i) points *= 10;
+        int pos = snprintf(label, sizeof(label), "10^%d = ", exponent);
+        for (int i = 0; i <= exponent; ++i) {
+            if (i && (exponent + 1 - i) % 3 == 0) label[pos++] = '.';
+            label[pos++] = i == 0 ? '1' : '0';
+        }
+        strcpy(label + pos, " puntos");
+        (void)fractus_ui_draw_text_left(fb, fonts, FRACTUS_FONT_SMALL, x + 133, y + 120, 7u, label);
+    } else if (!fields->henon[2].editing) {
+        (void)fractus_ui_draw_text_left(fb, fonts, FRACTUS_FONT_SMALL, x + 133, y + 126, 4u,
+            "Introduzca un entero de 2 a 12.");
+    }
+    if (fields->henon_error && exponent) {
+        (void)fractus_ui_draw_text_left(fb, fonts, FRACTUS_FONT_SMALL, x + 133, y + 320, 4u,
+            fields->henon_error == 2 ? "Rango no válido. Mínimo < máximo." : "Revise los valores. Orbita no valida.");
+    }
+    int click = ui->release_pending && ui->release_event.buttons.left;
+    for (int i = 0; i < (fields->henon_manual ? 7 : 3); ++i) {
+        fractus_ui_numeric_field *field = &fields->henon[i];
+        if (fractus_ui_draw_text_left(fb, fonts, FRACTUS_FONT_SMALL, x + 133, field->bounds.y + 5,
+                0u, labels[i]) != FRACTUS_STATUS_OK ||
+            fractus_ui_draw_numeric_field(fb, fonts, field) != FRACTUS_STATUS_OK) {
+            return FRACTUS_STATUS_ERROR;
+        }
+        if (click) {
+            if (i >= 3 && field->editing) commit_henon_limit(field, i - 3);
+            field->editing = 0;
+            if (fractus_ui_point_in_rect(ui->release_event.position, field->bounds)) {
+                fields->henon_error = 0;
+                (void)fractus_ui_numeric_field_begin_edit(field);
+            }
+        } else if (field->editing) {
+            int accepted = 0, discarded = 0;
+            (void)fractus_ui_numeric_field_handle_input(field, ui, fonts, &accepted, &discarded);
+            if (accepted && i >= 3) commit_henon_limit(field, i - 3);
+            if (discarded || accepted) {
+                return FRACTUS_STATUS_OK;
+            }
+        }
+    }
+    if (click && fractus_ui_point_in_rect(ui->release_event.position,
+            fractus_app_attractor_method_buttons[FRACTUS_APP_ATTRACTOR_METHOD_HENON].bounds)) {
+        *view = FRACTUS_APP_VIEW_ATTRACTORS_MENU;
+        return FRACTUS_STATUS_OK;
+    }
+    if (!fractus_ui_menu(ui, options, buttons + 2, &selected, &cancelled)) {
+        return FRACTUS_STATUS_OK;
+    }
+    if (cancelled || selected == HENON_CANCEL) {
+        *view = FRACTUS_APP_VIEW_ATTRACTORS_MENU;
+        return FRACTUS_STATUS_OK;
+    }
+    if (selected >= buttons) {
+        fields->henon_manual = selected - buttons;
+        fields->henon_error = 0;
+        return FRACTUS_STATUS_OK;
+    }
+    if (selected >= HENON_LIMITS) {
+        int index = (selected - HENON_LIMITS) / 2;
+        fractus_ui_numeric_field *field = &fields->henon[3 + index];
+        double value, other;
+        if (fractus_ui_numeric_field_get_float(field, &value) != FRACTUS_STATUS_OK ||
+            fractus_ui_numeric_field_get_float(&fields->henon[3 + (index ^ 1)], &other) != FRACTUS_STATUS_OK) {
+            fields->henon_error = 2;
+            return FRACTUS_STATUS_OK;
+        }
+        double low = index % 2 ? other + 0.1 : -5.0;
+        double high = index % 2 ? 5.0 : other - 0.1;
+        if (low > high) {
+            fields->henon_error = 2;
+            return FRACTUS_STATUS_OK;
+        }
+        value += selected % 2 ? 0.1 : -0.1;
+        init_henon_limit(field, index, fractus_app_clamp_f64(value, low, high));
+        fields->henon_error = 0;
+        return FRACTUS_STATUS_OK;
+    }
+    fractus_henon_params pending = *params;
+    if (!exponent) return FRACTUS_STATUS_OK;
+    if (fractus_ui_numeric_field_get_float(&fields->henon[0], &pending.a) != FRACTUS_STATUS_OK ||
+        fractus_ui_numeric_field_get_float(&fields->henon[1], &pending.b) != FRACTUS_STATUS_OK) {
+        fields->henon_error = 1;
+        return FRACTUS_STATUS_OK;
+    }
+    pending.iterations = points;
+    fields->henon_error = 0;
+    if (selected == HENON_DRAW) {
+        pending.window.enabled = fields->henon_manual;
+        if (pending.window.enabled) {
+            double *limits[] = {&pending.window.xmin, &pending.window.xmax,
+                                &pending.window.ymin, &pending.window.ymax};
+            for (int i = 0; i < 4; ++i) {
+                if (fractus_ui_numeric_field_get_float(&fields->henon[i + 3], limits[i]) != FRACTUS_STATUS_OK) {
+                    fields->henon_error = 2;
+                    return FRACTUS_STATUS_OK;
+                }
+            }
+            if (!fractus_henon_window_valid(&pending.window)) {
+                fields->henon_error = 2;
+                return FRACTUS_STATUS_OK;
+            }
+        }
+        if (fractus_henon_valid(&pending)) {
+            *params = pending;
+            *view = FRACTUS_APP_VIEW_HENON;
+        } else {
+            fields->henon_error = 1;
+        }
+    } else if (selected >= 0 && selected < HENON_DRAW) {
+        int index = selected / 2;
+        int direction = selected % 2 ? 1 : -1;
+        double value = index == 0 ? pending.a : pending.b;
+        if (index == 2) {
+            value = fractus_app_clamp_i32(exponent + direction,
+                FRACTUS_HENON_MIN_EXPONENT, FRACTUS_HENON_MAX_EXPONENT);
+        } else {
+            value = fractus_app_clamp_f64(value + direction * 0.01, -2.0, 2.0);
+        }
+        init_henon_field(&fields->henon[index], index, value);
+    }
+    return FRACTUS_STATUS_OK;
+}
+
 fractus_status fractus_app_run_attractors_config_view(
     fractus_framebuffer *framebuffer,
     const fractus_font_library *fonts,
     fractus_ui_context *ui,
     fractus_lorenz_params *lorenz_params,
     fractus_lorenz_params *lorenz_pending,
+    fractus_henon_params *henon_params,
     fractus_app_attractor_fields *attractor_fields,
     fractus_app_attractor_method *selected_method,
     fractus_app_view *view)
 {
-    if (selected_method == NULL || view == NULL) {
+    if (!framebuffer || !fonts || !ui || !henon_params || !attractor_fields || !selected_method || !view) {
         return FRACTUS_STATUS_INVALID_ARGUMENT;
+    }
+
+    if (*selected_method == FRACTUS_APP_ATTRACTOR_METHOD_HENON) {
+        return run_henon_config(framebuffer, fonts, ui, henon_params, attractor_fields, view);
     }
 
     if (*selected_method == FRACTUS_APP_ATTRACTOR_METHOD_LORENZ) {
@@ -855,43 +1096,5 @@ fractus_status fractus_app_run_attractors_config_view(
     }
 
     *view = FRACTUS_APP_VIEW_ATTRACTORS_MENU;
-    return FRACTUS_STATUS_OK;
-}
-
-fractus_status fractus_app_render_lorenz(
-    const fractus_platform_context *platform,
-    fractus_framebuffer *framebuffer,
-    const fractus_font_library *fonts,
-    const fractus_lorenz_params *params,
-    int *save_next_graphic,
-    char *error_message,
-    size_t error_message_size,
-    char *saved_filename,
-    size_t saved_filename_size,
-    uint8_t graphic_output_format)
-{
-    fractus_graphic_metadata metadata;
-
-    if (platform == NULL || framebuffer == NULL || fonts == NULL || params == NULL) {
-        return FRACTUS_STATUS_INVALID_ARGUMENT;
-    }
-
-    metadata = fractus_graphic_metadata_from_lorenz(params, framebuffer->size.width, framebuffer->size.height);
-
-    if (fractus_fractal_render_lorenz(framebuffer, params) != FRACTUS_STATUS_OK ||
-        fractus_app_save_next_graphic_if_requested_ex(
-            platform,
-            framebuffer,
-            &metadata,
-            save_next_graphic,
-            error_message,
-            error_message_size,
-            saved_filename,
-            saved_filename_size,
-            graphic_output_format) != FRACTUS_STATUS_OK) {
-        return FRACTUS_STATUS_ERROR;
-    }
-
-    (void)fonts;
     return FRACTUS_STATUS_OK;
 }

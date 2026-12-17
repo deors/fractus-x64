@@ -322,6 +322,71 @@ static int test_palette_cycling(void)
     return 1;
 }
 
+static int stop_henon(void *user, uint32_t done, uint32_t total)
+{
+    *(uint32_t *)user = total;
+    return done >= 1;
+}
+
+static int test_henon_rendering(void)
+{
+    uint8_t pixels[101 * 105];
+    fractus_framebuffer fb = {0};
+    fractus_henon_params p = {1.4, 0.3, 0, 0, 0, 3, 10, 21, {0}};
+    fb.initialized = 1;
+    fb.size = (fractus_size_u32){101, 101};
+    fb.pitch_pixels = 105;
+    fb.index_pixels = pixels;
+    memset(pixels, 99, sizeof(pixels));
+    TEST_ASSERT(fractus_fractal_render_henon(&fb, &p) == FRACTUS_STATUS_OK, "Henon render");
+    /* (1, 0), (-0.4, 0.3), (1.076, -0.12) in a 90 pixel span. */
+    TEST_ASSERT(pixels[55 * 105 + 90] == 29 && pixels[37 * 105 + 5] == 10 &&
+                pixels[63 * 105 + 95] == 30, "Henon orbit and orientation");
+    int count = 0;
+    for (int y = 0; y < 101; ++y) {
+        TEST_ASSERT(pixels[y * 105 + 101] == 99, "Pitch padding");
+        for (int x = 0; x < 101; ++x) count += pixels[y * 105 + x] != 0;
+    }
+    TEST_ASSERT(count == 3 && fb.pixels_dirty, "Plot discrete points");
+    p.window = (fractus_henon_window){1, 0.5, 1.5, -0.05, 0.15};
+    TEST_ASSERT(fractus_fractal_render_henon(&fb, &p) == FRACTUS_STATUS_OK &&
+                pixels[75 * 105 + 50] == 29, "Manual range maps positive Y upwards");
+    count = 0;
+    for (int y = 0; y < 101; ++y)
+        for (int x = 0; x < 101; ++x) count += pixels[y * 105 + x] != 0;
+    TEST_ASSERT(count == 1, "Clip points outside the selected window");
+    p.window.xmin = p.window.xmax;
+    TEST_ASSERT(!fractus_henon_valid(&p), "Reject zero width");
+    p.window.enabled = 0;
+    p.burn_in = 1000;
+    p.iterations = 100000;
+    TEST_ASSERT(fractus_fractal_render_henon(&fb, &p) == FRACTUS_STATUS_OK, "Classic Henon");
+    uint32_t blocks = 0;
+    fractus_render_progress progress = {stop_henon, &blocks};
+    p.iterations = FRACTUS_HENON_MAX_STEPS;
+    TEST_ASSERT(fractus_fractal_render_henon_progress(&fb, &p, &progress, NULL) == FRACTUS_STATUS_CANCELLED,
+                "Cancel trillion-point Henon");
+    TEST_ASSERT(blocks == 30517579u, "64-bit progress across both passes");
+    ++p.iterations;
+    TEST_ASSERT(!fractus_henon_valid(&p), "Reject counts above 10^12");
+    p.iterations = 100;
+    p.a = p.b = 0;
+    TEST_ASSERT(fractus_fractal_render_henon(&fb, &p) == FRACTUS_STATUS_OK &&
+                pixels[50 * 105 + 50] == 20, "Center fixed point");
+    p.a = -2;
+    TEST_ASSERT(fractus_fractal_render_henon(&fb, &p) == FRACTUS_STATUS_INVALID_ARGUMENT &&
+                pixels[50 * 105 + 50] == 20, "Preserve drawing on divergence");
+    p.a = NAN;
+    TEST_ASSERT(!fractus_henon_valid(&p), "Reject NaN");
+    p.a = 1.4;
+    p.b = INFINITY;
+    TEST_ASSERT(!fractus_henon_valid(&p), "Reject infinity");
+    p.b = 0.3;
+    p.iterations = 0;
+    TEST_ASSERT(!fractus_henon_valid(&p), "Reject zero points");
+    return 1;
+}
+
 static int test_lorenz_rendering(void)
 {
     fractus_framebuffer fb;
@@ -792,6 +857,7 @@ int main(void)
     TEST_RUN(test_plasma_rectangular_gradient);
     TEST_RUN(test_plasma_fractint);
     TEST_RUN(test_palette_cycling);
+    TEST_RUN(test_henon_rendering);
     TEST_RUN(test_lorenz_rendering);
     TEST_REPORT();
 }

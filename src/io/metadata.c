@@ -1,5 +1,6 @@
 #include "io/formats.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -128,6 +129,22 @@ fractus_graphic_metadata fractus_graphic_metadata_from_plasma_circular(
     meta.height = height;
     if (params != NULL) {
         meta.params.plasma_circular = *params;
+    }
+    return meta;
+}
+
+fractus_graphic_metadata fractus_graphic_metadata_from_henon(
+    const fractus_henon_params *params,
+    uint32_t width,
+    uint32_t height)
+{
+    fractus_graphic_metadata meta;
+    memset(&meta, 0, sizeof(meta));
+    meta.kind = FRACTUS_GRAPHIC_KIND_HENON;
+    meta.width = width;
+    meta.height = height;
+    if (params != NULL) {
+        meta.params.henon = *params;
     }
     return meta;
 }
@@ -348,6 +365,31 @@ fractus_status fractus_graphic_metadata_save_json(
         fprintf(file, "    \"max_radius\": %d,\n", (int)metadata->params.plasma_circular.max_radius);
         fprintf(file, "    \"palette_offset\": %u,\n", (unsigned)metadata->params.plasma_circular.palette_offset);
         fprintf(file, "    \"palette_span\": %u\n", (unsigned)metadata->params.plasma_circular.palette_span);
+        fprintf(file, "  }\n");
+        break;
+
+    case FRACTUS_GRAPHIC_KIND_HENON:
+        fprintf(file, "  \"fractal_type\": \"henon\",\n");
+        fprintf(file, "  \"resolution\": {\n");
+        fprintf(file, "    \"width\": %u,\n", (unsigned)metadata->width);
+        fprintf(file, "    \"height\": %u\n", (unsigned)metadata->height);
+        fprintf(file, "  },\n");
+        fprintf(file, "  \"parameters\": {\n");
+        if (metadata->params.henon.window.enabled) {
+            const fractus_henon_window *window = &metadata->params.henon.window;
+            fprintf(file, "    \"xmin\": %.17g,\n", window->xmin);
+            fprintf(file, "    \"xmax\": %.17g,\n", window->xmax);
+            fprintf(file, "    \"ymin\": %.17g,\n", window->ymin);
+            fprintf(file, "    \"ymax\": %.17g,\n", window->ymax);
+        }
+        fprintf(file, "    \"a\": %.17g,\n", metadata->params.henon.a);
+        fprintf(file, "    \"b\": %.17g,\n", metadata->params.henon.b);
+        fprintf(file, "    \"x0\": %.17g,\n", metadata->params.henon.x0);
+        fprintf(file, "    \"y0\": %.17g,\n", metadata->params.henon.y0);
+        fprintf(file, "    \"burn_in\": %u,\n", (unsigned)metadata->params.henon.burn_in);
+        fprintf(file, "    \"iterations\": %llu,\n", (unsigned long long)metadata->params.henon.iterations);
+        fprintf(file, "    \"palette_offset\": %u,\n", (unsigned)metadata->params.henon.palette_offset);
+        fprintf(file, "    \"palette_span\": %u\n", (unsigned)metadata->params.henon.palette_span);
         fprintf(file, "  }\n");
         break;
 
@@ -677,6 +719,41 @@ fractus_status fractus_graphic_metadata_load_json(
         fractus_json_parse_int32(buffer, "max_radius", &metadata->params.plasma_circular.max_radius);
         fractus_json_parse_uint16(buffer, "palette_offset", &metadata->params.plasma_circular.palette_offset);
         fractus_json_parse_uint16(buffer, "palette_span", &metadata->params.plasma_circular.palette_span);
+    } else if (strcmp(type_str, "henon") == 0) {
+        fractus_henon_params *p = &metadata->params.henon;
+        double burn_in, iterations, offset, span;
+        if (!fractus_json_parse_double(buffer, "a", &p->a) ||
+            !fractus_json_parse_double(buffer, "b", &p->b) ||
+            !fractus_json_parse_double(buffer, "x0", &p->x0) ||
+            !fractus_json_parse_double(buffer, "y0", &p->y0) ||
+            !fractus_json_parse_double(buffer, "burn_in", &burn_in) ||
+            !fractus_json_parse_double(buffer, "iterations", &iterations) ||
+            !fractus_json_parse_double(buffer, "palette_offset", &offset) ||
+            !fractus_json_parse_double(buffer, "palette_span", &span) ||
+            !(burn_in >= 0 && burn_in <= FRACTUS_HENON_MAX_BURN_IN && floor(burn_in) == burn_in) ||
+            !(iterations >= 1 && iterations <= FRACTUS_HENON_MAX_STEPS && floor(iterations) == iterations) ||
+            !(offset >= 0 && offset < 256 && floor(offset) == offset) ||
+            !(span >= 1 && span <= 256 && floor(span) == span)) {
+            return FRACTUS_STATUS_INVALID_ARGUMENT;
+        }
+        p->burn_in = (uint32_t)burn_in;
+        p->iterations = (uint64_t)iterations;
+        p->palette_offset = (uint16_t)offset;
+        p->palette_span = (uint16_t)span;
+        /* Older Henon files have no window and use automatic framing. */
+        p->window.enabled = strstr(buffer, "\"xmin\"") || strstr(buffer, "\"xmax\"") ||
+            strstr(buffer, "\"ymin\"") || strstr(buffer, "\"ymax\"");
+        if (p->window.enabled &&
+            (!fractus_json_parse_double(buffer, "xmin", &p->window.xmin) ||
+             !fractus_json_parse_double(buffer, "xmax", &p->window.xmax) ||
+             !fractus_json_parse_double(buffer, "ymin", &p->window.ymin) ||
+             !fractus_json_parse_double(buffer, "ymax", &p->window.ymax))) {
+            return FRACTUS_STATUS_INVALID_ARGUMENT;
+        }
+        if (!fractus_henon_valid(p)) {
+            return FRACTUS_STATUS_INVALID_ARGUMENT;
+        }
+        metadata->kind = FRACTUS_GRAPHIC_KIND_HENON;
     } else if (strcmp(type_str, "lorenz") == 0) {
         metadata->kind = FRACTUS_GRAPHIC_KIND_LORENZ;
         fractus_json_parse_double(buffer, "sigma", &metadata->params.lorenz.sigma);

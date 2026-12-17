@@ -57,6 +57,9 @@ typedef struct fractus_app_lorenz_fields {
 } fractus_app_lorenz_fields;
 
 typedef struct fractus_app_attractor_fields {
+    fractus_ui_numeric_field henon[7];
+    int henon_manual;
+    int henon_error;
     fractus_app_lorenz_fields lorenz;
 } fractus_app_attractor_fields;
 
@@ -79,6 +82,7 @@ fractus_status fractus_app_run_attractors_menu_view(
     fractus_ui_context *ui,
     fractus_lorenz_params *lorenz_params,
     fractus_lorenz_params *lorenz_pending,
+    fractus_henon_params *henon_params,
     fractus_app_attractor_fields *attractor_fields,
     fractus_app_attractor_method *selected_method,
     fractus_app_view *view);
@@ -89,20 +93,9 @@ fractus_status fractus_app_run_attractors_config_view(
     fractus_ui_context *ui,
     fractus_lorenz_params *lorenz_params,
     fractus_lorenz_params *lorenz_pending,
+    fractus_henon_params *henon_params,
     fractus_app_attractor_fields *attractor_fields,
     fractus_app_attractor_method *selected_method,
     fractus_app_view *view);
-
-fractus_status fractus_app_render_lorenz(
-    const fractus_platform_context *platform,
-    fractus_framebuffer *framebuffer,
-    const fractus_font_library *fonts,
-    const fractus_lorenz_params *params,
-    int *save_next_graphic,
-    char *error_message,
-    size_t error_message_size,
-    char *saved_filename,
-    size_t saved_filename_size,
-    uint8_t graphic_output_format);
 
 #endif
