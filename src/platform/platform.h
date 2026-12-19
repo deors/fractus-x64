@@ -124,6 +124,8 @@ fractus_status fractus_platform_set_video_mode(
     int fullscreen,
     fractus_platform_window_fit fit);
 
+void fractus_platform_memory(uint64_t *total, uint64_t *available);
+
 fractus_status fractus_platform_get_resource_path(
     const fractus_platform_context *platform,
     const char *relative_path,

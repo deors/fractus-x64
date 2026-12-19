@@ -8,6 +8,7 @@
 #include "app/render.h"
 #include "app/hud.h"
 #include "app/zoom.h"
+#include "app/julia_playback.h"
 
 void fractus_app_draw_julia(fractus_app_state *state, fractus_drawing_frame *frame)
 {
@@ -43,6 +44,10 @@ void fractus_app_draw_julia(fractus_app_state *state, fractus_drawing_frame *fra
         }
     }
     if (state->running) {
+        if (state->julia_needs_render && fractus_app_restore_julia_frame(state)) {
+            state->julia_needs_render = 0;
+            state->has_render_time = 0;
+        }
         if (state->julia_needs_render) {
             fractus_app_render_feedback render_feedback;
             fractus_render_progress render_progress;
@@ -89,6 +94,7 @@ void fractus_app_draw_julia(fractus_app_state *state, fractus_drawing_frame *fra
                     "runtime: julia render failed")) {
                 state->running = 0;
             }
+            if (state->running && !frame->render_aborted) fractus_app_cache_julia_frame(state);
             if (frame->render_aborted) {
                 if (state->playback.active) {
                     state->julia_params.constant_real = state->julia_pending.constant_real;
@@ -191,6 +197,10 @@ void fractus_app_draw_julia_dem(fractus_app_state *state, fractus_drawing_frame 
         }
     }
     if (state->running) {
+        if (state->julia_dem_needs_render && fractus_app_restore_julia_frame(state)) {
+            state->julia_dem_needs_render = 0;
+            state->has_render_time = 0;
+        }
         if (state->julia_dem_needs_render) {
             fractus_app_render_feedback render_feedback;
             fractus_render_progress render_progress;
@@ -237,6 +247,7 @@ void fractus_app_draw_julia_dem(fractus_app_state *state, fractus_drawing_frame 
                     "runtime: julia dem render failed")) {
                 state->running = 0;
             }
+            if (state->running && !frame->render_aborted) fractus_app_cache_julia_frame(state);
             if (frame->render_aborted) {
                 if (state->playback.active) {
                     state->julia_dem_params.constant_real = state->julia_dem_pending.constant_real;

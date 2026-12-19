@@ -31,8 +31,18 @@ static void escape(fractus_app_state *state)
 
 int main(void)
 {
+    const uint64_t gib = UINT64_C(1) << 30;
+    CHECK(fractus_julia_cache_limit(32 * gib, 16 * gib) == 4 * gib);
+    CHECK(fractus_julia_cache_limit(16 * gib, 8 * gib) == 2 * gib);
+    CHECK(fractus_julia_cache_limit(8 * gib, 4 * gib) == gib);
+    CHECK(fractus_julia_cache_limit(4 * gib, 2 * gib) == gib / 2);
+    CHECK(fractus_julia_cache_limit(32 * gib, 3 * gib) == 3 * gib / 2);
+    CHECK(fractus_julia_cache_limit(8 * gib, 3 * gib / 4) == gib / 4);
+    CHECK(fractus_julia_cache_limit(8 * gib, gib / 2) == 0);
+    uint64_t cycle = fractus_julia_frame_bytes((fractus_size_u32){2880, 1800}) * 15 * FRACTUS_JULIA_FPS;
+    CHECK(cycle > 2 * gib && cycle < 4 * gib);
     static fractus_app_state state;
-    fractus_config loaded;
+
     fractus_size_u32 size = {640, 480};
     CHECK(fractus_app_buffers_init(&state.core, size) == FRACTUS_STATUS_OK);
     CHECK(fractus_ui_init(&state.ui, size) == FRACTUS_STATUS_OK);
@@ -91,8 +101,26 @@ int main(void)
             CHECK(state.playback.frame == i % FRACTUS_JULIA_FPS);
         }
         CHECK(memcmp(first, state.core.drawing_framebuffer.index_pixels, sizeof(first)) == 0);
+        CHECK(state.playback.cache_capacity == FRACTUS_JULIA_FPS);
+        CHECK(!state.has_render_time);
+        for (unsigned i = 1; i <= FRACTUS_JULIA_FPS; ++i) {
+            state.has_render_time = 1;
+            fractus_app_dispatch(&state);
+            CHECK(state.playback.frame == i % FRACTUS_JULIA_FPS);
+            CHECK(!state.has_render_time && state.running);
+        }
+        CHECK(memcmp(first, state.core.drawing_framebuffer.index_pixels, sizeof(first)) == 0);
+        double *xmin = dem ? &state.julia_dem_params.xmin : &state.julia_params.xmin;
+        double before_zoom = *xmin;
+        *xmin += 0.1;
+        CHECK(!fractus_app_restore_julia_frame(&state));
+        *xmin = before_zoom;
+        CHECK(fractus_app_restore_julia_frame(&state));
+        state.playback.settings.repeat = 0;
+        CHECK(!fractus_app_restore_julia_frame(&state));
         escape(&state);
         CHECK(!state.playback.active && *real == original);
+        CHECK(!state.playback.cache && !state.playback.cache_capacity);
         state.view = FRACTUS_APP_VIEW_JULIA_MENU;
         click(&state, dem ? 405 : 205, 97);
         click(&state, 320, 414);

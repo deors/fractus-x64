@@ -1,5 +1,7 @@
 #include "app/animation_config.h"
 #include "app/julia_playback.h"
+#include "app/display.h"
+#include <stdio.h>
 
 #include <math.h>
 
@@ -91,7 +93,7 @@ fractus_status fractus_app_animation_config(fractus_app_state *state)
     const int linear = path == FRACTUS_JULIA_LINEAR;
     const int first = selector ? 102 : 48;
     const int duration = first + 26 * (selector ? 4 : count) + 28;
-    const int bottom = duration + (selector || linear ? 108 : 82);
+    const int bottom = duration + (selector || linear ? 124 : 98);
     const int Y = (480 - (bottom + 56)) / 2;
     const int first_button = selector ? LINEAR : PREVIOUS;
     const playback_choice choices[] = {
@@ -171,6 +173,33 @@ fractus_status fractus_app_animation_config(fractus_app_state *state)
             fractus_ui_draw_numeric_field(fb, fonts, &fields[i]) != FRACTUS_STATUS_OK) {
             return FRACTUS_STATUS_ERROR;
         }
+    }
+    if (selected) {
+        fractus_size_u32 size;
+        int fullscreen;
+        char message[128];
+        if (fractus_app_resolve_drawing_video_mode(&state->config, &size, &fullscreen) != FRACTUS_STATUS_OK)
+            return FRACTUS_STATUS_ERROR;
+        uint64_t now = fractus_platform_get_ticks_ms(&state->platform);
+        if (now >= state->animation_budget_refresh) {
+            state->animation_budget = fractus_julia_cache_budget();
+            state->animation_budget_refresh = now + 1000;
+        }
+        int32_t seconds = a->seconds;
+        if (fields[count].editing) (void)fractus_ui_numeric_field_get_int(&fields[count], &seconds);
+        const uint64_t required = fractus_julia_frame_bytes(size) * seconds * FRACTUS_JULIA_FPS;
+        const uint64_t budget = state->animation_budget;
+        if (!a->repeat) {
+            snprintf(message, sizeof(message), "Sin repetición no se guardan fotogramas en memoria.");
+        } else {
+            snprintf(message, sizeof(message), "%ux%u   Ciclo: %llu MiB   Límite: %llu MiB%s",
+                (unsigned)size.width, (unsigned)size.height,
+                (unsigned long long)((required + 1048575) / 1048576),
+                (unsigned long long)(budget / 1048576),
+                !budget ? "   Sin caché" : required > budget ? "   Caché parcial" : "");
+        }
+        if (fractus_ui_draw_text_centered(fb, fonts, FRACTUS_FONT_SMALL, X + 185, Y + bottom - 18,
+                0u, message) != FRACTUS_STATUS_OK) return FRACTUS_STATUS_ERROR;
     }
     fractus_app_build_options_from_entries(options, entries, buttons);
     for (int i = first_button; i < buttons; ++i) {

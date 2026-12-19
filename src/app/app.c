@@ -342,6 +342,7 @@ int fractus_app_run(void)
         }
     }
 
+    if (state->playback.active) fractus_app_stop_julia_playback(state, state->view);
     fractus_font_library_shutdown(&state->fonts);
     fractus_framebuffer_shutdown(&state->zone_overlay_framebuffer);
     fractus_ui_shutdown(&state->ui);

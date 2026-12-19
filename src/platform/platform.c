@@ -7,6 +7,48 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef _WIN32
+#include <windows.h>
+#elif defined(__APPLE__)
+#include <mach/mach.h>
+#endif
+
+void fractus_platform_memory(uint64_t *total, uint64_t *available)
+{
+    int mib = SDL_GetSystemRAM();
+    *total = mib > 0 ? (uint64_t)mib * 1048576u : 0;
+    *available = *total / 8; /* Conservative estimate if no OS counter is available. */
+#ifdef _WIN32
+    MEMORYSTATUSEX info = {0};
+    info.dwLength = sizeof(info);
+    if (GlobalMemoryStatusEx(&info)) {
+        *total = info.ullTotalPhys;
+        *available = info.ullAvailPhys;
+    }
+#elif defined(__linux__)
+    FILE *file = fopen("/proc/meminfo", "r");
+    if (file) {
+        char line[128];
+        unsigned long long kb;
+        while (fgets(line, sizeof(line), file)) {
+            if (sscanf(line, "MemAvailable: %llu", &kb) == 1) {
+                *available = (uint64_t)kb * 1024u;
+                break;
+            }
+        }
+        fclose(file);
+    }
+#elif defined(__APPLE__)
+    vm_statistics64_data_t vm;
+    mach_msg_type_number_t count = HOST_VM_INFO64_COUNT;
+    mach_port_t host = mach_host_self();
+    if (host_statistics64(host, HOST_VM_INFO64, (host_info64_t)&vm, &count) == KERN_SUCCESS) {
+        *available = ((uint64_t)vm.free_count + vm.inactive_count) * vm_page_size;
+    }
+    mach_port_deallocate(mach_task_self(), host);
+#endif
+}
+
 typedef struct fractus_sdl2_backend {
     SDL_Window *window;
     SDL_Renderer *renderer;

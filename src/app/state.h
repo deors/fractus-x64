@@ -15,6 +15,9 @@ typedef struct fractus_julia_playback {
     int paused;
     int finished;
     uint32_t frame;
+    struct fractus_julia_cached_frame **cache;
+    uint32_t cache_capacity;
+    fractus_size_u32 cache_size;
 } fractus_julia_playback;
 
 typedef struct fractus_app_state {
@@ -34,6 +37,8 @@ typedef struct fractus_app_state {
     fractus_app_view animation_return_view;
     fractus_julia_path animation_page;
     fractus_ui_numeric_field animation_fields[5];
+    uint64_t animation_budget;
+    uint64_t animation_budget_refresh;
     fractus_mandelbrot_params mandelbrot_params;
     fractus_mandelbrot_params mandelbrot_pending;
     fractus_mandelbrot_dem_params mandelbrot_dem_params;
