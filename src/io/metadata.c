@@ -174,9 +174,42 @@ static void save_attractor_window(FILE *file, const fractus_attractor_window *wi
     fprintf(file, "    \"ymax\": %.17g,\n", window->ymax);
 }
 
-fractus_status fractus_graphic_metadata_save_json(
-    const char *path,
-    const fractus_graphic_metadata *metadata)
+static void write_animation(FILE *file, const fractus_video_metadata *video)
+{
+    const fractus_julia_animation *a = &video->settings;
+    const int16_t *v = a->values;
+    const double scale = FRACTUS_ANIMATION_SCALE;
+    const char *paths[] = {"linear", "circular", "elliptical"};
+
+    fprintf(file, "  \"animation\": {\n");
+    fprintf(file, "    \"path\": \"%s\",\n", paths[video->path]);
+    if (video->path == FRACTUS_JULIA_LINEAR) {
+        fprintf(file, "    \"start_real\": %.4f, \"start_imag\": %.4f,\n",
+            v[FRACTUS_START_REAL] / scale, v[FRACTUS_START_IMAG] / scale);
+        fprintf(file, "    \"end_real\": %.4f, \"end_imag\": %.4f,\n",
+            v[FRACTUS_END_REAL] / scale, v[FRACTUS_END_IMAG] / scale);
+    } else {
+        fprintf(file, "    \"center_real\": %.4f, \"center_imag\": %.4f,\n",
+            v[FRACTUS_CENTER_REAL] / scale, v[FRACTUS_CENTER_IMAG] / scale);
+        if (video->path == FRACTUS_JULIA_CIRCULAR) {
+            fprintf(file, "    \"radius\": %.4f,\n", v[FRACTUS_CIRCLE_RADIUS] / scale);
+        } else {
+            fprintf(file, "    \"radius_x\": %.4f, \"radius_y\": %.4f,\n",
+                v[FRACTUS_RADIUS_X] / scale, v[FRACTUS_RADIUS_Y] / scale);
+        }
+    }
+    fprintf(file, "    \"reverse\": %s,\n", a->reverse ? "true" : "false");
+    fprintf(file, "    \"repeat\": %s,\n", a->repeat ? "true" : "false");
+    fprintf(file, "    \"ping_pong\": %s,\n", video->path == FRACTUS_JULIA_LINEAR && a->ping_pong ? "true" : "false");
+    fprintf(file, "    \"cycle_seconds\": %d,\n", a->seconds);
+    fprintf(file, "    \"fps\": %u,\n", (unsigned)video->fps);
+    fprintf(file, "    \"frame_count\": %u,\n", (unsigned)video->frames);
+    fprintf(file, "    \"duration_seconds\": %.9f\n", (double)video->frames / video->fps);
+    fprintf(file, "  },\n");
+}
+
+static fractus_status save_json(const char *path, const fractus_graphic_metadata *metadata,
+    const fractus_video_metadata *video)
 {
     FILE *file;
 
@@ -192,6 +225,7 @@ fractus_status fractus_graphic_metadata_save_json(
     fprintf(file, "{\n");
     fprintf(file, "  \"application\": \"Fractus-x64\",\n");
     fprintf(file, "  \"version\": 1,\n");
+    if (video) write_animation(file, video);
 
     switch (metadata->kind) {
     case FRACTUS_GRAPHIC_KIND_MANDELBROT:
@@ -438,8 +472,23 @@ fractus_status fractus_graphic_metadata_save_json(
     }
 
     fprintf(file, "}\n");
-    fclose(file);
-    return FRACTUS_STATUS_OK;
+    int failed = ferror(file);
+    return fclose(file) != 0 || failed ? FRACTUS_STATUS_ERROR : FRACTUS_STATUS_OK;
+}
+
+fractus_status fractus_graphic_metadata_save_json(
+    const char *path,
+    const fractus_graphic_metadata *metadata)
+{
+    return save_json(path, metadata, NULL);
+}
+
+fractus_status fractus_video_metadata_save_json(const char *path, const fractus_video_metadata *video)
+{
+    if (!video || !video->fps || (unsigned)video->path >= FRACTUS_JULIA_PATH_COUNT) {
+        return FRACTUS_STATUS_ERROR;
+    }
+    return save_json(path, &video->drawing, video);
 }
 
 static int fractus_json_parse_string(const char *json, const char *key, char *out, size_t out_size)

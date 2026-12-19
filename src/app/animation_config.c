@@ -145,7 +145,7 @@ fractus_status fractus_app_animation_config(fractus_app_state *state)
          fractus_ui_draw_group_box(fb, fonts, X + 5, Y + duration - 16, X + 364, Y + bottom, 8u, 0u,
                                    "Reproducción") != FRACTUS_STATUS_OK ||
          fractus_ui_draw_text_centered(fb, fonts, FRACTUS_FONT_SMALL, X + 185, Y + bottom + 8, 0u,
-             selector ? "Esc para elegir otra trayectoria." : "Guardar conserva los cambios de las cinco páginas.") != FRACTUS_STATUS_OK)) {
+             selector ? "Esc para cambiar de trayectoria. V durante la animación para grabar MP4." : "Guardar conserva los cambios de las cinco páginas.") != FRACTUS_STATUS_OK)) {
         return FRACTUS_STATUS_ERROR;
     }
 

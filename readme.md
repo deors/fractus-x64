@@ -49,6 +49,20 @@ En el menú principal puedes cambiar la **Resolución de los dibujos** y el **Fo
 | `H` | Mostrar u ocultar la ayuda al pie del dibujo |
 | Esc | Cancelar una selección en curso o volver al menú desde el dibujo |
 
+### Grabar una animación de Julia en MP4
+
+Durante una animación de Julia clásica o DEM, pulsa **V** para iniciar la grabación desde el primer fotograma. Se guarda un ciclo completo en `dibujos/fractusNNNN.mp4`, aunque la reproducción esté en bucle.
+
+Junto al MP4 se guarda `dibujos/fractusNNNN.json` con los datos del primer fotograma y un bloque `animation` con la trayectoria, sus parámetros, el sentido y las opciones de reproducción. Incluye la duración del ciclo configurado, los fotogramas por segundo, el número de fotogramas grabados y la duración efectiva del vídeo.
+
+* **V** de nuevo finaliza y guarda lo grabado hasta ese momento.
+* **Espacio** pausa o reanuda sin añadir fotogramas duplicados.
+* **Esc** sale de la animación y descarta la grabación sin terminar.
+
+El vídeo conserva la resolución de dibujo y la paleta, sin controles ni textos superpuestos. FFmpeg codifica en H.264 (YUV 4:2:0) a 30 FPS, sin audio. El cálculo y la codificación pueden tardar más que la duración final del vídeo.
+
+Para grabar se necesita FFmpeg con `libx264`. En Windows coloca `ffmpeg.exe` junto a `fractus_x64.exe` o en el PATH. CMake también lo busca en `build/ffmpeg-portable/bin` al configurar y lo copia junto al ejecutable al compilar. En Linux debe estar disponible como `ffmpeg` en el PATH.
+
 ### Parámetros por defecto de conjuntos fractales
 
 Este diálogo define los valores iniciales que encontrarás en las ventanas de dibujo y animación. Al arrancar, Fractus lee `fractus.cfg`. Si el archivo aún no existe, como suele ocurrir en la primera ejecución, usa los valores de fábrica. Puedes empezar a dibujar sin configurar nada.

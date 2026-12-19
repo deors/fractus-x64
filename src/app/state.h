@@ -6,6 +6,7 @@
 #include "app/commons.h"
 #include "app/config.h"
 #include "app/files.h"
+#include "io/formats.h"
 #include "app/fractal.h"
 
 typedef struct fractus_julia_playback {
@@ -18,6 +19,15 @@ typedef struct fractus_julia_playback {
     struct fractus_julia_cached_frame **cache;
     uint32_t cache_capacity;
     fractus_size_u32 cache_size;
+    struct fractus_video *video;
+    uint32_t recorded;
+    uint32_t recorded_from_cache;
+    int frame_from_cache;
+    int start_video;
+    fractus_graphic_metadata video_drawing;
+    char video_path[512];
+    char video_message[128];
+    uint64_t message_until;
 } fractus_julia_playback;
 
 typedef struct fractus_app_state {

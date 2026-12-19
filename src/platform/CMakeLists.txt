@@ -5,6 +5,7 @@ fractus_resolve_sdl2(FRACTUS_SDL2_TARGET)
 add_library(fractus_platform
     graphics.c
     platform.c
+    video.c
     resources.c
     events.c
 )

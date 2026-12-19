@@ -101,7 +101,7 @@ static void fractus_app_dispatch_drawing(fractus_app_state *state)
         int has_assigned_action = 0;
         uint32_t k = state->ui.key_pressed;
 
-        if (k == 27u || (state->playback.active && k == ' ')) {
+        if (k == 27u || (state->playback.active && (k == ' ' || k == 'v' || k == 'V'))) {
             has_assigned_action = 1;
         } else if (k == 'f' || k == 'F') {
             has_assigned_action = 1;
@@ -258,6 +258,10 @@ static void fractus_app_dispatch_drawing(fractus_app_state *state)
         fractus_app_draw_palette(state);
     }
 
+    if (state->running && state->playback.active && !frame->render_aborted &&
+        (state->view == FRACTUS_APP_VIEW_JULIA || state->view == FRACTUS_APP_VIEW_JULIA_DEM)) {
+        fractus_app_record_julia_frame(state);
+    }
     if (state->runtime_error_message[0] != '\0') {
         state->view = FRACTUS_APP_VIEW_ERROR;
     } else if (frame->save_requested_this_frame && frame->render_save_next_graphic == 0) {

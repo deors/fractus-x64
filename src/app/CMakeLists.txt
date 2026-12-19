@@ -42,6 +42,15 @@ if(MSVC)
     target_link_options(fractus_x64 PRIVATE "/ENTRY:mainCRTStartup")
 endif()
 
+if(WIN32)
+    find_program(FRACTUS_FFMPEG ffmpeg HINTS "${PROJECT_SOURCE_DIR}/build/ffmpeg-portable/bin")
+    if(FRACTUS_FFMPEG)
+        add_custom_command(TARGET fractus_x64 POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${FRACTUS_FFMPEG}" "$<TARGET_FILE_DIR:fractus_x64>/ffmpeg.exe")
+    endif()
+endif()
+
 if(MINGW)
     get_filename_component(MINGW_BIN_DIR ${CMAKE_C_COMPILER} DIRECTORY)
     set(_fractus_runtime_dlls

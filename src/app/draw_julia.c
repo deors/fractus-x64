@@ -10,6 +10,25 @@
 #include "app/zoom.h"
 #include "app/julia_playback.h"
 
+static void draw_julia_footer(fractus_app_state *state)
+{
+    if (state->playback.active) {
+        char text[256];
+        const char *saved = state->last_saved_filename;
+        snprintf(text, sizeof(text),
+            "ESC: salir - Espacio: pausa/reanudar - G: fotograma - V: %s MP4\n"
+            "%s%s%sF: flujo de paleta - M: metadatos - I: información",
+            state->playback.video ? "finalizar" : "grabar",
+            *saved ? "Grabado " : "", saved, *saved ? " - " : "");
+        (void)fractus_app_draw_drawing_footer(&state->zone_overlay_framebuffer, &state->fonts, text);
+    } else {
+        (void)fractus_app_draw_drawing_footer_ex(&state->zone_overlay_framebuffer, &state->fonts,
+            "ESC: menú - G: grabar - S: sel. zona - derecho: desplazar - rueda: zoom\n"
+            "Z/X: avanzar/retroceder nivel zoom - M: metadatos - F/Del: flujo paleta - +/-: velocidad flujo - I: información",
+            state->last_saved_filename, 1);
+    }
+}
+
 void fractus_app_draw_julia(fractus_app_state *state, fractus_drawing_frame *frame)
 {
     fractus_size_u32 previous_drawing_size = state->core.drawing_framebuffer.size;
@@ -138,14 +157,7 @@ void fractus_app_draw_julia(fractus_app_state *state, fractus_drawing_frame *fra
             state->running = 0;
         } else {
             if (state->drawing_footer_visible) {
-                (void)fractus_app_draw_drawing_footer_ex(
-                    &state->zone_overlay_framebuffer,
-                    &state->fonts,
-                    state->playback.active ?
-                    "ESC: salir - Espacio: pausa/reanudar - G: grabar fotograma\nF: flujo de paleta - M: metadatos - I: información" :
-                    "ESC: menú - G: grabar - S: sel. zona - derecho: desplazar - rueda: zoom\nZ/X: avanzar/retroceder nivel zoom - M: metadatos - F/Del: flujo paleta - +/-: velocidad flujo - I: información",
-                    state->last_saved_filename,
-                    1);
+                draw_julia_footer(state);
             }
             if (state->zone_selection.active) {
                 (void)fractus_app_draw_zone_selection_overlay(&state->platform, &state->zone_overlay_framebuffer, &state->ui, &state->zone_selection);
@@ -291,14 +303,7 @@ void fractus_app_draw_julia_dem(fractus_app_state *state, fractus_drawing_frame 
             state->running = 0;
         } else {
             if (state->drawing_footer_visible) {
-                (void)fractus_app_draw_drawing_footer_ex(
-                    &state->zone_overlay_framebuffer,
-                    &state->fonts,
-                    state->playback.active ?
-                    "ESC: salir - Espacio: pausa/reanudar - G: grabar fotograma\nF: flujo de paleta - M: metadatos - I: información" :
-                    "ESC: menú - G: grabar - S: sel. zona - derecho: desplazar - rueda: zoom\nZ/X: avanzar/retroceder nivel zoom - M: metadatos - F/Del: flujo paleta - +/-: velocidad flujo - I: información",
-                    state->last_saved_filename,
-                    1);
+                draw_julia_footer(state);
             }
             if (state->zone_selection.active) {
                 (void)fractus_app_draw_zone_selection_overlay(&state->platform, &state->zone_overlay_framebuffer, &state->ui, &state->zone_selection);

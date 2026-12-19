@@ -1,4 +1,7 @@
 #include "app/julia_playback.h"
+#include "app/display.h"
+#include "platform/video.h"
+#include <stdio.h>
 
 #include <stdlib.h>
 #include <string.h>
@@ -61,8 +64,10 @@ int fractus_app_restore_julia_frame(fractus_app_state *state)
 {
     fractus_julia_playback *p = &state->playback;
     fractus_framebuffer *fb = &state->core.drawing_framebuffer;
-    if (!p->active || !p->settings.repeat) return 0;
+    p->frame_from_cache = 0;
+    if (!p->active || (!p->settings.repeat && !p->start_video && !p->video)) return 0;
     if (fb->size.width != p->cache_size.width || fb->size.height != p->cache_size.height) {
+        if (!p->settings.repeat) return 0;
         clear_cache(p);
         p->cache_size = fb->size;
         uint64_t capacity = fractus_julia_cache_budget() / fractus_julia_frame_bytes(fb->size);
@@ -83,6 +88,7 @@ int fractus_app_restore_julia_frame(fractus_app_state *state)
     }
     copy_indices(fb->index_pixels, fb->pitch_pixels, entry->pixels, fb->size.width, fb->size);
     fb->pixels_dirty = 1;
+    p->frame_from_cache = 1;
     return 1;
 }
 
@@ -113,6 +119,7 @@ void fractus_app_start_julia_playback(fractus_app_state *state)
     if ((unsigned)path >= FRACTUS_JULIA_PATH_COUNT) {
         return;
     }
+    if (state->playback.video) fractus_video_close(state->playback.video, 0);
     clear_cache(&state->playback);
     state->playback = (fractus_julia_playback){
         .path = path, .settings = state->config_draft.julia_animations[path], .active = 1
@@ -126,6 +133,89 @@ void fractus_app_start_julia_playback(fractus_app_state *state)
     }
 }
 
+static void video_notice(fractus_app_state *state, const char *message)
+{
+    fractus_julia_playback *p = &state->playback;
+    snprintf(p->video_message, sizeof(p->video_message), "%s", message);
+    p->message_until = fractus_platform_get_ticks_ms(&state->platform) + 4000;
+}
+
+static void finish_video(fractus_app_state *state, int save)
+{
+    fractus_julia_playback *p = &state->playback;
+    int ok = fractus_video_close(p->video, save);
+    p->video = NULL;
+    if (ok) {
+        const char *name = strrchr(p->video_path, '/');
+        char text[96];
+        snprintf(text, sizeof(text), "MP4 guardado en dibujos/%.48s", name ? name + 1 : p->video_path);
+        fractus_video_metadata metadata = {
+            p->video_drawing, p->path, p->settings, FRACTUS_JULIA_FPS, p->recorded
+        };
+        char json[sizeof(p->video_path) + 2];
+        snprintf(json, sizeof(json), "%.*s.json", (int)strlen(p->video_path) - 4, p->video_path);
+        if (fractus_video_metadata_save_json(json, &metadata) != FRACTUS_STATUS_OK) {
+            video_notice(state, "MP4 guardado, pero no se pudo guardar el JSON.");
+        } else {
+            video_notice(state, text);
+        }
+        fractus_app_log(p->video_path);
+    } else {
+        video_notice(state, "Error al grabar MP4. Revise FFmpeg y el espacio disponible.");
+    }
+}
+
+void fractus_app_record_julia_frame(fractus_app_state *state)
+{
+    fractus_julia_playback *p = &state->playback;
+    fractus_framebuffer *fb = &state->core.drawing_framebuffer;
+    uint32_t count = (uint32_t)p->settings.seconds * FRACTUS_JULIA_FPS;
+    if (p->start_video) {
+        p->start_video = 0;
+        p->recorded = 0;
+        p->recorded_from_cache = 0;
+        if (fractus_app_resolve_video_write_path(&state->platform,
+                p->video_path, sizeof(p->video_path)) != FRACTUS_STATUS_OK) {
+            video_notice(state, "No se puede guardar el MP4 en dibujos.");
+        } else {
+            p->video_drawing = state->view == FRACTUS_APP_VIEW_JULIA
+                ? fractus_graphic_metadata_from_julia(&state->julia_params, fb->size.width, fb->size.height)
+                : fractus_graphic_metadata_from_julia_dem(&state->julia_dem_params, fb->size.width, fb->size.height);
+            p->video = fractus_video_open(p->video_path, fb->size, FRACTUS_JULIA_FPS);
+            if (!p->video) video_notice(state, "No se pudo iniciar FFmpeg. Revise la instalación y la carpeta dibujos.");
+        }
+    }
+    if (p->video && p->recorded == p->frame) {
+        if (!fractus_video_frame(p->video, fb)) finish_video(state, 0);
+        else {
+            if (p->frame_from_cache) ++p->recorded_from_cache;
+            if (++p->recorded == count) finish_video(state, 1);
+        }
+    }
+    if (p->video) {
+        snprintf(p->video_message, sizeof(p->video_message), "MP4 %u/%u   De memoria: %u   V para finalizar",
+            (unsigned)p->recorded, (unsigned)count, (unsigned)p->recorded_from_cache);
+    } else if (fractus_platform_get_ticks_ms(&state->platform) >= p->message_until) {
+        return;
+    }
+    /* Always draw the indicator on a separate surface after encoding. */
+    if (state->present_framebuffer == fb) {
+        if (fractus_app_copy_framebuffer_for_overlay(&state->zone_overlay_framebuffer, fb) != FRACTUS_STATUS_OK) return;
+        state->present_framebuffer = &state->zone_overlay_framebuffer;
+    }
+    fractus_framebuffer *overlay = state->present_framebuffer;
+    int32_t w, h;
+    int32_t scale = (int32_t)fractus_app_drawing_text_scale(overlay->size.height);
+    if (fractus_font_measure_text(&state->fonts, FRACTUS_FONT_ARIAL, p->video_message, &w, &h) == FRACTUS_STATUS_OK &&
+        fractus_framebuffer_begin_chrome(overlay) == FRACTUS_STATUS_OK) {
+        while (scale > 1 && (w + 28) * scale > (int32_t)overlay->size.width) --scale;
+        (void)fractus_graphics_fill_rect(overlay,
+            (fractus_rect_i32){8 * scale, 8 * scale, (w + 12) * scale, (h + 8) * scale}, 0u);
+        (void)fractus_font_draw_text_scaled(overlay, &state->fonts, FRACTUS_FONT_ARIAL,
+            14 * scale, 12 * scale, 15u, p->video_message, (uint32_t)scale);
+    }
+}
+
 void fractus_app_update_julia_playback(fractus_app_state *state)
 {
     fractus_julia_playback *p = &state->playback;
@@ -133,6 +223,17 @@ void fractus_app_update_julia_playback(fractus_app_state *state)
     uint32_t count = (uint32_t)a->seconds * FRACTUS_JULIA_FPS;
     if (count < 2u || (state->view != FRACTUS_APP_VIEW_JULIA && state->view != FRACTUS_APP_VIEW_JULIA_DEM)) {
         return;
+    }
+    if (state->ui.key_press_pending && !state->ui.key_press_repeat &&
+        (state->ui.key_pressed == 'v' || state->ui.key_pressed == 'V')) {
+        if (p->video) {
+            finish_video(state, 1);
+        } else {
+            p->start_video = 1;
+            p->frame = 0;
+            p->paused = p->finished = 0;
+            state->drawing_presented_once = 0;
+        }
     }
     if (state->ui.key_press_pending && !state->ui.key_press_repeat && state->ui.key_pressed == ' ') {
         p->paused = !p->paused;
@@ -168,6 +269,7 @@ void fractus_app_stop_julia_playback(fractus_app_state *state, fractus_app_view 
         state->julia_dem_params.constant_real = state->julia_dem_pending.constant_real;
         state->julia_dem_params.constant_imag = state->julia_dem_pending.constant_imag;
     }
+    if (state->playback.video) fractus_video_close(state->playback.video, 0);
     clear_cache(&state->playback);
     state->playback = (fractus_julia_playback){0};
 }

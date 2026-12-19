@@ -49,22 +49,18 @@ fractus_status fractus_app_resolve_numbered_write_path(
     return FRACTUS_STATUS_UNSUPPORTED;
 }
 
-fractus_status fractus_app_resolve_graphic_write_path(
-    const fractus_platform_context *platform,
-    uint8_t graphic_output_format,
-    char *buffer,
-    size_t buffer_size)
+static fractus_status resolve_drawing_path(
+    const fractus_platform_context *platform, const char *chosen, char *buffer, size_t buffer_size)
 {
-    static const char *extensions[3] = {".drsg", ".png", ".bmp"};
+    /* A recording owns its number even before FFmpeg closes the MP4. */
+    static const char *extensions[] = {".drsg", ".png", ".bmp", ".mp4", ".mp4.part", ".json"};
     char directory_path[512];
-    const char *chosen;
     uint32_t index;
 
     if (platform == NULL || buffer == NULL || buffer_size == 0u) {
         return FRACTUS_STATUS_INVALID_ARGUMENT;
     }
 
-    chosen = fractus_graphic_output_extension(graphic_output_format);
     if (fractus_formats_resolve_directory(platform, "dibujos", directory_path, sizeof(directory_path)) != FRACTUS_STATUS_OK) {
         return FRACTUS_STATUS_ERROR;
     }
@@ -76,7 +72,7 @@ fractus_status fractus_app_resolve_graphic_write_path(
         size_t ext_index;
 
         chosen_path[0] = '\0';
-        for (ext_index = 0u; ext_index < 3u; ++ext_index) {
+        for (ext_index = 0u; ext_index < FRACTUS_APP_ARRAY_COUNT(extensions); ++ext_index) {
             char file_name[32];
             char candidate_path[512];
             int written = snprintf(file_name, sizeof(file_name), "fractus%04u%s", (unsigned)index, extensions[ext_index]);
@@ -112,6 +108,18 @@ fractus_status fractus_app_resolve_graphic_write_path(
     }
 
     return FRACTUS_STATUS_UNSUPPORTED;
+}
+
+fractus_status fractus_app_resolve_graphic_write_path(
+    const fractus_platform_context *platform, uint8_t graphic_output_format, char *buffer, size_t buffer_size)
+{
+    return resolve_drawing_path(platform, fractus_graphic_output_extension(graphic_output_format), buffer, buffer_size);
+}
+
+fractus_status fractus_app_resolve_video_write_path(
+    const fractus_platform_context *platform, char *buffer, size_t buffer_size)
+{
+    return resolve_drawing_path(platform, ".mp4", buffer, buffer_size);
 }
 
 fractus_status fractus_app_load_palette_into_state(

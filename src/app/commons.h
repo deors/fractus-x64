@@ -155,6 +155,9 @@ fractus_status fractus_app_resolve_numbered_write_path(
     const char *extension,
     char *buffer,
     size_t buffer_size);
+fractus_status fractus_app_resolve_video_write_path(
+    const fractus_platform_context *platform, char *buffer, size_t buffer_size);
+
 fractus_status fractus_app_resolve_graphic_write_path(
     const fractus_platform_context *platform,
     uint8_t graphic_output_format,

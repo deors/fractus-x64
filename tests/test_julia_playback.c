@@ -1,10 +1,25 @@
 #include "app/dispatch.h"
 #include "app/julia_playback.h"
 #include <math.h>
+#include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
 
 #define CHECK(expr) do { if (!(expr)) { fprintf(stderr, "Line %d: %s\n", __LINE__, #expr); return 1; } } while (0)
+
+static int check_video_json(const char *mp4, unsigned frames)
+{
+    char path[520], data[4096] = {0}, expected[64];
+    snprintf(path, sizeof(path), "%.*s.json", (int)strlen(mp4) - 4, mp4);
+    if (!frames) return !fractus_formats_file_exists(path);
+    FILE *file = fopen(path, "rb");
+    if (!file) return 0;
+    size_t bytes = fread(data, 1, sizeof(data) - 1, file);
+    fclose(file);
+    snprintf(expected, sizeof(expected), "\"frame_count\": %u,", frames);
+    return bytes && strstr(data, expected) && strstr(data, "\"path\": \"circular\"")
+        && strstr(data, "\"constant_real\": 0.7985") && strstr(data, "\"coordinates\"");
+}
 
 static void click(fractus_app_state *state, int x, int y)
 {
@@ -116,9 +131,83 @@ int main(void)
         CHECK(!fractus_app_restore_julia_frame(&state));
         *xmin = before_zoom;
         CHECK(fractus_app_restore_julia_frame(&state));
+        if (getenv("FRACTUS_TEST_MP4")) {
+            state.platform.initialized = 1;
+            /* Start mid-cycle, with valid frames on both sides of each gap. */
+            state.playback.frame = 12;
+            for (unsigned i = 0; i < FRACTUS_JULIA_FPS; i += 3) {
+                free(state.playback.cache[i]);
+                state.playback.cache[i] = NULL;
+            }
+            state.ui.key_press_pending = 1;
+            state.ui.key_pressed = 'V';
+            fractus_app_dispatch(&state);
+            printf("MP4: %s %s\n", state.playback.video_path, state.playback.video_message);
+            CHECK(state.playback.video && state.playback.frame == 0 && state.playback.recorded == 1);
+            state.drawing_presented_once = 1;
+            fractus_ui_begin_frame(&state.ui);
+            state.playback.paused = 1;
+            state.drawing_footer_visible = 1;
+            state.ui.key_press_pending = 1;
+            state.ui.key_pressed = 'G';
+            fractus_app_dispatch(&state);
+            CHECK(state.playback.recorded == 1 && state.drawing_footer_visible);
+            const char *video_name = strrchr(state.playback.video_path, '/');
+            CHECK(video_name && state.last_saved_filename[0]);
+            CHECK(strncmp(video_name + 1, state.last_saved_filename, 11) != 0);
+            printf("MP4: frame %s\n", state.last_saved_filename);
+            fractus_ui_begin_frame(&state.ui);
+            state.playback.paused = 0;
+            for (unsigned i = 1; i < FRACTUS_JULIA_FPS; ++i) {
+                fractus_app_dispatch(&state);
+                CHECK(state.playback.recorded == i + 1);
+                CHECK(state.has_render_time == (i % 3 == 0));
+            }
+            CHECK(!state.playback.video && fractus_formats_file_exists(state.playback.video_path));
+            CHECK(check_video_json(state.playback.video_path, FRACTUS_JULIA_FPS));
+            CHECK(state.playback.recorded_from_cache == 20);
+            state.ui.key_press_pending = 1;
+            state.ui.key_pressed = 'V';
+            fractus_app_dispatch(&state);
+            CHECK(state.playback.recorded_from_cache == 1 && !state.has_render_time);
+            state.drawing_presented_once = 1;
+            fractus_ui_begin_frame(&state.ui);
+            for (unsigned i = 1; i < FRACTUS_JULIA_FPS; ++i) {
+                fractus_app_dispatch(&state);
+                CHECK(!state.has_render_time);
+            }
+            CHECK(!state.playback.video && state.playback.recorded_from_cache == FRACTUS_JULIA_FPS);
+            CHECK(fractus_formats_file_exists(state.playback.video_path));
+            state.ui.key_press_pending = 1;
+            state.ui.key_pressed = 'v';
+            fractus_app_dispatch(&state);
+            CHECK(state.playback.video);
+            state.drawing_presented_once = 1;
+            fractus_ui_begin_frame(&state.ui);
+            fractus_app_dispatch(&state);
+            state.ui.key_press_pending = 1;
+            state.ui.key_pressed = 'V';
+            fractus_app_dispatch(&state);
+            CHECK(!state.playback.video && state.playback.recorded == 2);
+            CHECK(check_video_json(state.playback.video_path, 2));
+            CHECK(fractus_formats_file_exists(state.playback.video_path));
+            fractus_ui_begin_frame(&state.ui);
+            state.ui.key_press_pending = 1;
+            state.ui.key_pressed = 'v';
+            fractus_app_dispatch(&state);
+            CHECK(state.playback.video);
+            char cancelled[528];
+            snprintf(cancelled, sizeof(cancelled), "%s.part", state.playback.video_path);
+            char mp4[512];
+            snprintf(mp4, sizeof(mp4), "%s", state.playback.video_path);
+            escape(&state);
+            CHECK(check_video_json(mp4, 0));
+            CHECK(!state.playback.active && !fractus_formats_file_exists(cancelled));
+            state.platform.initialized = 0;
+        }
         state.playback.settings.repeat = 0;
         CHECK(!fractus_app_restore_julia_frame(&state));
-        escape(&state);
+        if (state.playback.active) escape(&state);
         CHECK(!state.playback.active && *real == original);
         CHECK(!state.playback.cache && !state.playback.cache_capacity);
         state.view = FRACTUS_APP_VIEW_JULIA_MENU;
@@ -177,6 +266,7 @@ int main(void)
     }
     fractus_app_update_julia_playback(&state);
     CHECK(state.playback.finished && fabs(state.julia_params.constant_imag - 0.1130) < 1e-10);
+    fractus_framebuffer_shutdown(&state.zone_overlay_framebuffer);
     fractus_font_library_shutdown(&state.fonts);
     fractus_ui_shutdown(&state.ui);
     fractus_app_buffers_shutdown(&state.core);

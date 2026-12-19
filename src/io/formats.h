@@ -246,6 +246,16 @@ fractus_graphic_metadata fractus_graphic_metadata_from_lorenz(
     uint32_t width,
     uint32_t height);
 
+typedef struct fractus_video_metadata {
+    fractus_graphic_metadata drawing;
+    fractus_julia_path path;
+    fractus_julia_animation settings;
+    uint32_t fps;
+    uint32_t frames;
+} fractus_video_metadata;
+
+fractus_status fractus_video_metadata_save_json(const char *path, const fractus_video_metadata *video);
+
 fractus_status fractus_graphic_metadata_save_json(
     const char *path,
     const fractus_graphic_metadata *metadata);

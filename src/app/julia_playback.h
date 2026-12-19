@@ -14,6 +14,7 @@ void fractus_app_cache_julia_frame(fractus_app_state *state);
 
 void fractus_app_start_julia_playback(fractus_app_state *state);
 void fractus_app_update_julia_playback(fractus_app_state *state);
+void fractus_app_record_julia_frame(fractus_app_state *state);
 void fractus_app_stop_julia_playback(fractus_app_state *state, fractus_app_view previous);
 
 #endif
