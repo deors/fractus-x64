@@ -113,7 +113,7 @@ typedef struct fractus_app_state {
     uint64_t render_started_ms;
     int present_is_drawing;
     fractus_henon_params henon_params;
-    fractus_henon_window henon_visible;
+    fractus_attractor_window attractor_visible;
     fractus_lorenz_params lorenz_params;
     fractus_lorenz_params lorenz_pending;
     fractus_app_attractor_fields attractor_fields;

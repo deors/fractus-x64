@@ -910,7 +910,7 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
         (void)snprintf(lines[line_count++], sizeof(lines[0]), "Descarte: %u | Puntos: %llu",
             (unsigned)metadata->params.henon.burn_in, (unsigned long long)metadata->params.henon.iterations);
         if (metadata->params.henon.window.enabled) {
-            const fractus_henon_window *window = &metadata->params.henon.window;
+            const fractus_attractor_window *window = &metadata->params.henon.window;
             (void)snprintf(lines[line_count++], sizeof(lines[0]), "X: %.15g ... %.15g", window->xmin, window->xmax);
             (void)snprintf(lines[line_count++], sizeof(lines[0]), "Y: %.15g ... %.15g", window->ymin, window->ymax);
         }
@@ -934,6 +934,11 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
         }
         (void)snprintf(lines[line_count++], sizeof(lines[0]), "Rotacion: X=%.1f\370 Y=%.1f\370 Z=%.1f\370",
             metadata->params.lorenz.rot_x, metadata->params.lorenz.rot_y, metadata->params.lorenz.rot_z);
+        if (metadata->params.lorenz.window.enabled) {
+            const fractus_attractor_window *window = &metadata->params.lorenz.window;
+            (void)snprintf(lines[line_count++], sizeof(lines[0]), "Horizontal: %.15g ... %.15g", window->xmin, window->xmax);
+            (void)snprintf(lines[line_count++], sizeof(lines[0]), "Vertical: %.15g ... %.15g", window->ymin, window->ymax);
+        }
         break;
 
     case FRACTUS_GRAPHIC_KIND_UNKNOWN:

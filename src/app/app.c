@@ -82,7 +82,7 @@ int fractus_app_run(void)
     state->plasma_rectangular_needs_render = 1;
     state->plasma_fractint_needs_render = 1;
     state->plasma_circular_needs_render = 1;
-    state->henon_visible = (fractus_henon_window){0};
+    state->attractor_visible = (fractus_attractor_window){0};
     state->henon_params = (fractus_henon_params){1.4, 0.3, 0, 0, 1000u, 100000u, 1u, 255u, {0}};
     state->attractor_needs_render = 1;
     fractus_app_clear_palette_flow(

@@ -266,6 +266,13 @@ static int test_henon_metadata(void)
                 q.palette_span == p.palette_span && q.window.enabled &&
                 q.window.xmin == p.window.xmin && q.window.xmax == p.window.xmax &&
                 q.window.ymin == p.window.ymin && q.window.ymax == p.window.ymax, "Henon round trip");
+    fractus_lorenz_params lorenz = {.sigma = 10, .rho = 28, .beta = 8.0 / 3.0, .dt = 0.01,
+        .iterations = 10000, .window = {1, -12.125, 3.5, 15, 42}};
+    saved = fractus_graphic_metadata_from_lorenz(&lorenz, 640, 480);
+    TEST_ASSERT(fractus_graphic_metadata_save_json(path, &saved) == FRACTUS_STATUS_OK, "Save Lorenz window");
+    TEST_ASSERT(fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK &&
+                loaded.params.lorenz.window.enabled && loaded.params.lorenz.window.xmin == -12.125 &&
+                loaded.params.lorenz.window.ymax == 42, "Load Lorenz window");
     FILE *file = fopen(path, "w");
     TEST_ASSERT(file != NULL, "Open incomplete JSON");
     fputs("{\"fractal_type\":\"henon\",\"width\":640,\"height\":480}", file);

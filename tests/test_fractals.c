@@ -348,7 +348,7 @@ static int test_henon_rendering(void)
         for (int x = 0; x < 101; ++x) count += pixels[y * 105 + x] != 0;
     }
     TEST_ASSERT(count == 3 && fb.pixels_dirty, "Plot discrete points");
-    p.window = (fractus_henon_window){1, 0.5, 1.5, -0.05, 0.15};
+    p.window = (fractus_attractor_window){1, 0.5, 1.5, -0.05, 0.15};
     TEST_ASSERT(fractus_fractal_render_henon(&fb, &p) == FRACTUS_STATUS_OK &&
                 pixels[75 * 105 + 50] == 29, "Manual range maps positive Y upwards");
     count = 0;
@@ -401,7 +401,7 @@ static int test_lorenz_rendering(void)
         10.0, 28.0, 8.0 / 3.0, 0.01,
         1000u, FRACTUS_LORENZ_PROJECTION_XZ,
         35.0, 45.0, 0.0,
-        FRACTUS_PALETTE_OFFSET, FRACTUS_PALETTE_SPAN
+        FRACTUS_PALETTE_OFFSET, FRACTUS_PALETTE_SPAN, {0}
     };
 
     TEST_ASSERT(fractus_fractal_render_lorenz(&fb, &params) == FRACTUS_STATUS_OK, "Lorenz XZ rendering failed");
@@ -419,6 +419,26 @@ static int test_lorenz_rendering(void)
         }
     }
     TEST_ASSERT(has_non_zero_pixel == 1, "Lorenz rendering should plot palette indices");
+
+    for (int projection = 0; projection <= FRACTUS_LORENZ_PROJECTION_CUSTOM; ++projection) {
+        fractus_attractor_window visible = {0};
+        params.projection = (fractus_lorenz_projection)projection;
+        params.window.enabled = 0;
+        TEST_ASSERT(fractus_fractal_render_lorenz_view(&fb, &params, &visible) == FRACTUS_STATUS_OK &&
+                    fractus_attractor_window_valid(&visible), "Automatic Lorenz bounds");
+        uint8_t original[80 * 60];
+        memcpy(original, fb.index_pixels, sizeof(original));
+        params.window = visible;
+        TEST_ASSERT(fractus_fractal_render_lorenz(&fb, &params) == FRACTUS_STATUS_OK &&
+                    !memcmp(original, fb.index_pixels, sizeof(original)), "Reproduce automatic view");
+        params.window = (fractus_attractor_window){1, 200, 200.0000001, 300, 300.0000001};
+        TEST_ASSERT(fractus_fractal_render_lorenz(&fb, &params) == FRACTUS_STATUS_OK, "Deep Lorenz zoom");
+        for (i = 0; i < fb.size.height * fb.pitch_pixels; ++i) {
+            TEST_ASSERT(fb.index_pixels[i] == 0, "Off-screen segments must be clipped");
+        }
+    }
+    params.window.ymax = params.window.ymin;
+    TEST_ASSERT(fractus_fractal_render_lorenz(&fb, &params) == FRACTUS_STATUS_INVALID_ARGUMENT, "Invalid limits");
 
     /* Invalid arguments checks */
     TEST_ASSERT(fractus_fractal_render_lorenz(NULL, &params) == FRACTUS_STATUS_INVALID_ARGUMENT, "Null framebuffer check failed");

@@ -12,6 +12,13 @@ typedef enum fractus_lorenz_projection {
     FRACTUS_LORENZ_PROJECTION_CUSTOM
 } fractus_lorenz_projection;
 
+typedef struct fractus_attractor_window {
+    int enabled;
+    double xmin, xmax, ymin, ymax;
+} fractus_attractor_window;
+
+int fractus_attractor_window_valid(const fractus_attractor_window *window);
+
 typedef struct fractus_lorenz_params {
     double sigma;
     double rho;
@@ -24,7 +31,12 @@ typedef struct fractus_lorenz_params {
     double rot_z;
     uint16_t palette_offset;
     uint16_t palette_span;
+    fractus_attractor_window window;
 } fractus_lorenz_params;
+
+fractus_status fractus_fractal_render_lorenz_view(
+    fractus_framebuffer *framebuffer, const fractus_lorenz_params *params,
+    fractus_attractor_window *visible);
 
 void fractus_lorenz_project_point_3d(
     double x,
@@ -40,20 +52,13 @@ fractus_status fractus_fractal_render_lorenz(
     fractus_framebuffer *framebuffer,
     const fractus_lorenz_params *params);
 
-typedef struct fractus_henon_window {
-    int enabled;
-    double xmin, xmax, ymin, ymax;
-} fractus_henon_window;
-
-int fractus_henon_window_valid(const fractus_henon_window *window);
-
 typedef struct fractus_henon_params {
     double a, b;
     double x0, y0;
     uint32_t burn_in;
     uint64_t iterations;
     uint16_t palette_offset, palette_span;
-    fractus_henon_window window;
+    fractus_attractor_window window;
 } fractus_henon_params;
 
 #define FRACTUS_HENON_MIN_EXPONENT 2
@@ -63,7 +68,7 @@ typedef struct fractus_henon_params {
 
 fractus_status fractus_fractal_render_henon_progress(
     fractus_framebuffer *fb, const fractus_henon_params *params,
-    const fractus_render_progress *progress, fractus_henon_window *visible);
+    const fractus_render_progress *progress, fractus_attractor_window *visible);
 
 int fractus_henon_valid(const fractus_henon_params *params);
 fractus_status fractus_fractal_render_henon(

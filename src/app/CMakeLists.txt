@@ -7,6 +7,7 @@ add_library(fractus_app STATIC
     draw_biomorphs.c
     draw_plasma.c
     draw_attractors.c
+    attractor_view.c
     draw_graphic.c
     palette_editor.c
     file_browser.c

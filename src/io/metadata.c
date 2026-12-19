@@ -165,6 +165,15 @@ fractus_graphic_metadata fractus_graphic_metadata_from_lorenz(
     return meta;
 }
 
+static void save_attractor_window(FILE *file, const fractus_attractor_window *window)
+{
+    if (!window->enabled) return;
+    fprintf(file, "    \"xmin\": %.17g,\n", window->xmin);
+    fprintf(file, "    \"xmax\": %.17g,\n", window->xmax);
+    fprintf(file, "    \"ymin\": %.17g,\n", window->ymin);
+    fprintf(file, "    \"ymax\": %.17g,\n", window->ymax);
+}
+
 fractus_status fractus_graphic_metadata_save_json(
     const char *path,
     const fractus_graphic_metadata *metadata)
@@ -375,13 +384,7 @@ fractus_status fractus_graphic_metadata_save_json(
         fprintf(file, "    \"height\": %u\n", (unsigned)metadata->height);
         fprintf(file, "  },\n");
         fprintf(file, "  \"parameters\": {\n");
-        if (metadata->params.henon.window.enabled) {
-            const fractus_henon_window *window = &metadata->params.henon.window;
-            fprintf(file, "    \"xmin\": %.17g,\n", window->xmin);
-            fprintf(file, "    \"xmax\": %.17g,\n", window->xmax);
-            fprintf(file, "    \"ymin\": %.17g,\n", window->ymin);
-            fprintf(file, "    \"ymax\": %.17g,\n", window->ymax);
-        }
+        save_attractor_window(file, &metadata->params.henon.window);
         fprintf(file, "    \"a\": %.17g,\n", metadata->params.henon.a);
         fprintf(file, "    \"b\": %.17g,\n", metadata->params.henon.b);
         fprintf(file, "    \"x0\": %.17g,\n", metadata->params.henon.x0);
@@ -400,6 +403,7 @@ fractus_status fractus_graphic_metadata_save_json(
         fprintf(file, "    \"height\": %u\n", (unsigned)metadata->height);
         fprintf(file, "  },\n");
         fprintf(file, "  \"parameters\": {\n");
+        save_attractor_window(file, &metadata->params.lorenz.window);
         fprintf(file, "    \"sigma\": %.16g,\n", metadata->params.lorenz.sigma);
         fprintf(file, "    \"rho\": %.16g,\n", metadata->params.lorenz.rho);
         fprintf(file, "    \"beta\": %.16g,\n", metadata->params.lorenz.beta);
@@ -543,6 +547,18 @@ static int fractus_json_parse_uint16(const char *json, const char *key, uint16_t
         return 1;
     }
     return 0;
+}
+
+static int load_attractor_window(const char *buffer, fractus_attractor_window *window)
+{
+    window->enabled = strstr(buffer, "\"xmin\"") || strstr(buffer, "\"xmax\"") ||
+        strstr(buffer, "\"ymin\"") || strstr(buffer, "\"ymax\"");
+    return !window->enabled ||
+        (fractus_json_parse_double(buffer, "xmin", &window->xmin) &&
+         fractus_json_parse_double(buffer, "xmax", &window->xmax) &&
+         fractus_json_parse_double(buffer, "ymin", &window->ymin) &&
+         fractus_json_parse_double(buffer, "ymax", &window->ymax) &&
+         fractus_attractor_window_valid(window));
 }
 
 fractus_status fractus_graphic_metadata_load_json(
@@ -740,22 +756,13 @@ fractus_status fractus_graphic_metadata_load_json(
         p->iterations = (uint64_t)iterations;
         p->palette_offset = (uint16_t)offset;
         p->palette_span = (uint16_t)span;
-        /* Older Henon files have no window and use automatic framing. */
-        p->window.enabled = strstr(buffer, "\"xmin\"") || strstr(buffer, "\"xmax\"") ||
-            strstr(buffer, "\"ymin\"") || strstr(buffer, "\"ymax\"");
-        if (p->window.enabled &&
-            (!fractus_json_parse_double(buffer, "xmin", &p->window.xmin) ||
-             !fractus_json_parse_double(buffer, "xmax", &p->window.xmax) ||
-             !fractus_json_parse_double(buffer, "ymin", &p->window.ymin) ||
-             !fractus_json_parse_double(buffer, "ymax", &p->window.ymax))) {
-            return FRACTUS_STATUS_INVALID_ARGUMENT;
-        }
-        if (!fractus_henon_valid(p)) {
+        if (!load_attractor_window(buffer, &p->window) || !fractus_henon_valid(p)) {
             return FRACTUS_STATUS_INVALID_ARGUMENT;
         }
         metadata->kind = FRACTUS_GRAPHIC_KIND_HENON;
     } else if (strcmp(type_str, "lorenz") == 0) {
         metadata->kind = FRACTUS_GRAPHIC_KIND_LORENZ;
+        if (!load_attractor_window(buffer, &metadata->params.lorenz.window)) return FRACTUS_STATUS_INVALID_ARGUMENT;
         fractus_json_parse_double(buffer, "sigma", &metadata->params.lorenz.sigma);
         fractus_json_parse_double(buffer, "rho", &metadata->params.lorenz.rho);
         fractus_json_parse_double(buffer, "beta", &metadata->params.lorenz.beta);

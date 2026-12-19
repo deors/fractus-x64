@@ -2,6 +2,7 @@
 #define FRACTUS_X64_APP_ATTRACTORS_H
 
 #include "app/app.h"
+#include "app/attractor_view.h"
 #include "app/commons.h"
 #include "core/attractors.h"
 
@@ -57,8 +58,8 @@ typedef struct fractus_app_lorenz_fields {
 } fractus_app_lorenz_fields;
 
 typedef struct fractus_app_attractor_fields {
-    fractus_ui_numeric_field henon[7];
-    int henon_manual;
+    fractus_ui_numeric_field henon[3];
+    fractus_attractor_panel panel;
     int henon_error;
     fractus_app_lorenz_fields lorenz;
 } fractus_app_attractor_fields;

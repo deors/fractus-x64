@@ -139,8 +139,12 @@ int fractus_app_view_is_generated_drawing(fractus_app_view view)
            view == FRACTUS_APP_VIEW_PLASMA_RECTANGULAR ||
            view == FRACTUS_APP_VIEW_PLASMA_FRACTINT ||
            view == FRACTUS_APP_VIEW_PLASMA_CIRCULAR ||
-           view == FRACTUS_APP_VIEW_HENON ||
-           view == FRACTUS_APP_VIEW_LORENZ;
+           fractus_app_view_is_attractor(view);
+}
+
+int fractus_app_view_is_attractor(fractus_app_view view)
+{
+    return view == FRACTUS_APP_VIEW_HENON || view == FRACTUS_APP_VIEW_LORENZ;
 }
 
 int fractus_app_view_supports_zone_selection(fractus_app_view view)
@@ -150,7 +154,7 @@ int fractus_app_view_supports_zone_selection(fractus_app_view view)
            view == FRACTUS_APP_VIEW_JULIA ||
            view == FRACTUS_APP_VIEW_JULIA_DEM ||
            view == FRACTUS_APP_VIEW_BIOMORPH ||
-           view == FRACTUS_APP_VIEW_HENON;
+           fractus_app_view_is_attractor(view);
 }
 
 void fractus_app_build_options_from_entries(

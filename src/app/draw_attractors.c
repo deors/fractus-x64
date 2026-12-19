@@ -11,9 +11,9 @@
 
 #include "core/plane.h"
 
-static int handle_henon_zoom(fractus_app_state *state, const fractus_framebuffer *fb)
+static int handle_attractor_zoom(fractus_app_state *state, const fractus_framebuffer *fb)
 {
-    fractus_henon_window next = state->henon_visible;
+    fractus_attractor_window next = state->attractor_visible;
     fractus_app_zoom_history *history = &state->zoom_history;
     const fractus_ui_context *ui = &state->ui;
     if (!history->count) return 0;
@@ -35,22 +35,18 @@ static int handle_henon_zoom(fractus_app_state *state, const fractus_framebuffer
             changed = fractus_plane_zoom_at_pixel(&next.xmin, &next.xmax, &next.ymin, &next.ymax,
                 fb->size.width, fb->size.height, (uint32_t)pixel.x, (uint32_t)pixel.y, ui->wheel_delta);
         }
-        if (!changed || !fractus_henon_window_valid(&next) ||
+        if (!changed || !fractus_attractor_window_valid(&next) ||
             !fractus_app_zoom_history_push(history, next.xmin, next.xmax, next.ymin, next.ymax, NULL)) {
             return 0;
         }
     }
-    state->henon_visible = next;
+    state->attractor_visible = next;
     return 1;
 }
 
 void fractus_app_draw_attractor(fractus_app_state *state, fractus_drawing_frame *frame)
 {
     fractus_size_u32 previous_drawing_size = state->core.drawing_framebuffer.size;
-    if (state->view != FRACTUS_APP_VIEW_HENON) {
-        state->zone_selection.active = 0;
-        state->zone_selection.has_first_corner = 0;
-    }
     state->present_framebuffer = &state->core.drawing_framebuffer;
     state->present_is_drawing = 1;
     if (fractus_app_ensure_drawing_framebuffer_size(&state->config, &state->core.drawing_framebuffer, &state->core.drawing_framebuffer) != FRACTUS_STATUS_OK) {
@@ -68,7 +64,7 @@ void fractus_app_draw_attractor(fractus_app_state *state, fractus_drawing_frame 
 
     fractus_framebuffer *fb = &state->core.drawing_framebuffer;
     int henon = state->view == FRACTUS_APP_VIEW_HENON;
-    if (henon && handle_henon_zoom(state, fb)) {
+    if (handle_attractor_zoom(state, fb)) {
         state->attractor_needs_render = 1;
         state->drawing_presented_once = 0;
         state->save_next_graphic = 0;
@@ -78,7 +74,8 @@ void fractus_app_draw_attractor(fractus_app_state *state, fractus_drawing_frame 
         state->graphic_metadata_panel_visible = 0;
     }
     fractus_henon_params current = state->henon_params;
-    current.window = state->henon_visible;
+    fractus_lorenz_params lorenz = state->lorenz_params;
+    current.window = lorenz.window = state->attractor_visible;
 
     if (state->attractor_needs_render) {
         state->render_started_ms = fractus_platform_get_ticks_ms(&state->platform);
@@ -88,11 +85,12 @@ void fractus_app_draw_attractor(fractus_app_state *state, fractus_drawing_frame 
             fb, &state->zone_overlay_framebuffer, &state->fonts, state->render_started_ms);
         feedback.blank_background = 1;
         fractus_status status = henon
-            ? fractus_fractal_render_henon_progress(fb, &current, &progress, &state->henon_visible)
-            : fractus_fractal_render_lorenz(fb, &state->lorenz_params);
-        if (henon && status == FRACTUS_STATUS_INVALID_ARGUMENT) {
+            ? fractus_fractal_render_henon_progress(fb, &current, &progress, &state->attractor_visible)
+            : fractus_fractal_render_lorenz_view(fb, &lorenz, &state->attractor_visible);
+        if (status == FRACTUS_STATUS_INVALID_ARGUMENT) {
             /* The orbit may diverge after the initial validation sample. */
-            state->attractor_fields.henon_error = 1;
+            if (henon) state->attractor_fields.henon_error = 1;
+            else state->attractor_fields.panel.error = 2;
             status = FRACTUS_STATUS_CANCELLED;
         }
         if (!fractus_app_finish_render(status, &feedback, FRACTUS_APP_VIEW_ATTRACTORS_CONFIG,
@@ -107,14 +105,14 @@ void fractus_app_draw_attractor(fractus_app_state *state, fractus_drawing_frame 
         }
         if (frame->render_aborted) return;
     }
-    current.window = state->henon_visible;
-    if (henon && !state->zoom_history.count) {
+    current.window = lorenz.window = state->attractor_visible;
+    if (!state->zoom_history.count) {
         fractus_app_zoom_history_reset(&state->zoom_history, current.window.xmin, current.window.xmax,
             current.window.ymin, current.window.ymax, NULL);
     }
     fractus_graphic_metadata metadata = henon
         ? fractus_graphic_metadata_from_henon(&current, fb->size.width, fb->size.height)
-        : fractus_graphic_metadata_from_lorenz(&state->lorenz_params, fb->size.width, fb->size.height);
+        : fractus_graphic_metadata_from_lorenz(&lorenz, fb->size.width, fb->size.height);
     if (frame->render_save_next_graphic &&
         fractus_app_save_next_graphic_if_requested_ex(
             &state->platform, fb, &metadata, &frame->render_save_next_graphic,
@@ -134,10 +132,9 @@ void fractus_app_draw_attractor(fractus_app_state *state, fractus_drawing_frame 
                 (void)fractus_app_draw_drawing_footer_ex(
                     &state->zone_overlay_framebuffer,
                     &state->fonts,
-                    henon ? "ESC: menú - S: seleccionar zona - rueda: zoom - X/Z: atrás/adelante\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información" :
-                    "ESC o botón derecho: menú - G: grabar - M: metadatos\nF/Del: flujo paleta - +/-: velocidad flujo - I: información",
+                    "ESC: menú - S: seleccionar zona - rueda: zoom - X/Z: atrás/adelante\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información",
                     state->last_saved_filename,
-                    henon);
+                    1);
             }
             if (state->zone_selection.active) {
                 (void)fractus_app_draw_zone_selection_overlay(&state->platform,

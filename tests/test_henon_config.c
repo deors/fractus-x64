@@ -41,14 +41,14 @@ int main(void)
     state.henon_params = (fractus_henon_params){1.4, 0.3, 0, 0, 1000, 100000, 1, 255, {0}};
     state.lorenz_params.sigma = 10.0;
 
-    click(&state, 150, 133);
+    click(&state, 55, 133);
     CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_CONFIG);
     CHECK(state.attractor_selected_method == FRACTUS_APP_ATTRACTOR_METHOD_HENON);
     char *exponent = state.attractor_fields.henon[2].text;
     CHECK(strcmp(exponent, "5") == 0);
-    for (int i = 0; i < 9; ++i) click(&state, 490, 165);
+    for (int i = 0; i < 9; ++i) click(&state, 393, 165);
     CHECK(strcmp(exponent, "12") == 0);
-    for (int i = 0; i < 12; ++i) click(&state, 450, 165);
+    for (int i = 0; i < 12; ++i) click(&state, 358, 165);
     CHECK(strcmp(exponent, "2") == 0);
     strcpy(exponent, "13");
     click(&state, 260, 405);
@@ -62,7 +62,7 @@ int main(void)
     CHECK(state.henon_params.iterations == UINT64_C(1000000000000));
     /* Return to the form without starting the trillion-point render. */
     state.view = FRACTUS_APP_VIEW_ATTRACTORS_MENU;
-    click(&state, 150, 133);
+    click(&state, 55, 133);
     CHECK(strcmp(exponent, "12") == 0);
     strcpy(exponent, "5");
     press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
@@ -70,8 +70,8 @@ int main(void)
     CHECK(state.henon_params.iterations == FRACTUS_HENON_MAX_STEPS);
     state.henon_params.iterations = 100000;
 
-    click(&state, 150, 133);
-    click(&state, 490, 165);
+    click(&state, 55, 133);
+    click(&state, 393, 165);
     strcpy(state.attractor_fields.henon[0].text, "-2");
     click(&state, 260, 405);
     CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_CONFIG);
@@ -84,65 +84,94 @@ int main(void)
     fractus_ui_begin_frame(&state.ui);
     fractus_app_dispatch(&state);
     CHECK(state.running && state.present_is_drawing && !state.attractor_needs_render);
-    CHECK(state.henon_visible.enabled && state.zoom_history.count == 1);
-    CHECK(state.henon_visible.xmin < -1.28 && state.henon_visible.xmax > 1.27);
+    CHECK(state.attractor_visible.enabled && state.zoom_history.count == 1);
+    CHECK(state.attractor_visible.xmin < -1.28 && state.attractor_visible.xmax > 1.27);
     press_key(&state, 's');
     CHECK(state.zone_selection.active);
     press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
     CHECK(!state.zone_selection.active && state.view == FRACTUS_APP_VIEW_HENON);
 
     /* Exercise the selection transform without requiring an SDL window. */
-    fractus_henon_window initial = state.henon_visible;
-    fractus_henon_window zoom = initial;
+    fractus_attractor_window initial = state.attractor_visible;
+    fractus_attractor_window zoom = initial;
     CHECK(fractus_app_apply_complex_selection(&state.core.drawing_framebuffer,
         &zoom.xmin, &zoom.xmax, &zoom.ymin, &zoom.ymax, NULL,
         (fractus_point_i32){20, 20}, (fractus_point_i32){140, 110}));
     CHECK(zoom.xmin > initial.xmin && zoom.xmax < initial.xmax && zoom.ymax < initial.ymax);
     CHECK(fractus_app_zoom_history_push(&state.zoom_history, zoom.xmin, zoom.xmax, zoom.ymin, zoom.ymax, NULL));
-    state.henon_visible = zoom;
+    state.attractor_visible = zoom;
     press_key(&state, 'x');
-    CHECK(state.henon_visible.xmin == initial.xmin && state.henon_visible.ymax == initial.ymax);
+    CHECK(state.attractor_visible.xmin == initial.xmin && state.attractor_visible.ymax == initial.ymax);
     press_key(&state, 'z');
-    CHECK(state.henon_visible.xmin == zoom.xmin && state.henon_visible.ymax == zoom.ymax);
+    CHECK(state.attractor_visible.xmin == zoom.xmin && state.attractor_visible.ymax == zoom.ymax);
     CHECK(!state.henon_params.window.enabled);
     press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
     CHECK(state.view != FRACTUS_APP_VIEW_HENON);
 
     state.view = FRACTUS_APP_VIEW_ATTRACTORS_MENU;
-    click(&state, 150, 133);
-    CHECK(!state.attractor_fields.henon_manual);
-    click(&state, 330, 247);
-    CHECK(state.attractor_fields.henon_manual);
-    CHECK(strcmp(state.attractor_fields.henon[3].text, "-1.500") == 0);
+    click(&state, 55, 133);
+    CHECK(!state.attractor_fields.panel.manual);
+    click(&state, 460, 137);
+    CHECK(state.attractor_fields.panel.manual);
+    CHECK(strcmp(state.attractor_fields.panel.limits[0].text, "-1.500") == 0);
     for (int i = 0; i < 4; ++i) {
-        int y = 271 + 26 * i;
+        int y = 173 + 26 * i;
         char original[32];
-        strcpy(original, state.attractor_fields.henon[3 + i].text);
-        click(&state, 490, y);
-        CHECK(strcmp(original, state.attractor_fields.henon[3 + i].text) != 0);
-        click(&state, 450, y);
-        CHECK(strcmp(original, state.attractor_fields.henon[3 + i].text) == 0);
+        strcpy(original, state.attractor_fields.panel.limits[i].text);
+        click(&state, 596, y);
+        CHECK(strcmp(original, state.attractor_fields.panel.limits[i].text) != 0);
+        click(&state, 570, y);
+        CHECK(strcmp(original, state.attractor_fields.panel.limits[i].text) == 0);
     }
-    click(&state, 450, 271);
-    click(&state, 330, 228);
-    CHECK(!state.attractor_fields.henon_manual);
-    click(&state, 490, 271);
-    click(&state, 330, 247);
-    CHECK(strcmp(state.attractor_fields.henon[3].text, "-1.600") == 0);
-    click(&state, 400, 271);
-    strcpy(state.attractor_fields.henon[3].text, "-1.2");
+    click(&state, 570, 173);
+    click(&state, 460, 113);
+    CHECK(!state.attractor_fields.panel.manual);
+    click(&state, 596, 173);
+    click(&state, 460, 137);
+    CHECK(strcmp(state.attractor_fields.panel.limits[0].text, "-1.600") == 0);
+    click(&state, 520, 173);
+    strcpy(state.attractor_fields.panel.limits[0].text, "-1.2");
     press_key(&state, FRACTUS_PLATFORM_KEY_RETURN);
-    CHECK(strcmp(state.attractor_fields.henon[3].text, "-1.200") == 0);
-    strcpy(state.attractor_fields.henon[3].text, "2");
+    CHECK(strcmp(state.attractor_fields.panel.limits[0].text, "-1.200") == 0);
+    strcpy(state.attractor_fields.panel.limits[0].text, "2");
     click(&state, 260, 405);
-    CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_CONFIG && state.attractor_fields.henon_error);
-    strcpy(state.attractor_fields.henon[3].text, "-0.7");
-    strcpy(state.attractor_fields.henon[6].text, "0.1");
+    CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_CONFIG && state.attractor_fields.panel.error);
+    strcpy(state.attractor_fields.panel.limits[0].text, "-0.7");
+    strcpy(state.attractor_fields.panel.limits[3].text, "0.1");
     click(&state, 260, 405);
     CHECK(state.view == FRACTUS_APP_VIEW_HENON && state.henon_params.window.enabled);
     fractus_ui_begin_frame(&state.ui);
     fractus_app_dispatch(&state);
-    CHECK(state.zoom_history.count == 1 && state.henon_visible.xmin == -0.7 && state.henon_visible.ymax == 0.1);
+    CHECK(state.zoom_history.count == 1 && state.attractor_visible.xmin == -0.7 && state.attractor_visible.ymax == 0.1);
+
+    press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
+    state.view = FRACTUS_APP_VIEW_ATTRACTORS_MENU;
+    state.lorenz_params = (fractus_lorenz_params){
+        10, 28, 8.0 / 3.0, 0.01, 10000, FRACTUS_LORENZ_PROJECTION_XZ,
+        0, 0, 0, 0, 256, {0}};
+    click(&state, 55, 109);
+    CHECK(state.attractor_selected_method == FRACTUS_APP_ATTRACTOR_METHOD_LORENZ);
+    CHECK(!state.attractor_fields.panel.manual);
+    click(&state, 460, 137);
+    CHECK(state.attractor_fields.panel.manual);
+    click(&state, 596, 173);
+    CHECK(strcmp(state.attractor_fields.panel.limits[0].text, "-34.000") == 0);
+    click(&state, 260, 405);
+    CHECK(state.view == FRACTUS_APP_VIEW_LORENZ && state.lorenz_params.window.enabled);
+    fractus_ui_begin_frame(&state.ui);
+    fractus_app_dispatch(&state);
+    CHECK(state.running && state.zoom_history.count == 1 && state.attractor_visible.xmin == -34);
+    CHECK(state.henon_params.window.xmin == -0.7);
+    press_key(&state, 's');
+    CHECK(state.zone_selection.active);
+    press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
+    CHECK(!state.zone_selection.active && state.view == FRACTUS_APP_VIEW_LORENZ);
+    CHECK(fractus_app_zoom_history_push(&state.zoom_history, -8, 8, 16, 32, NULL));
+    press_key(&state, 'x');
+    CHECK(state.attractor_visible.xmin == -34);
+    press_key(&state, 'z');
+    CHECK(state.attractor_visible.xmin == -8 && state.attractor_visible.ymax == 32);
+    CHECK(state.lorenz_params.window.xmin == -34);
 
     fractus_framebuffer_shutdown(&state.zone_overlay_framebuffer);
     fractus_font_library_shutdown(&state.fonts);

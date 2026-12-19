@@ -61,7 +61,7 @@ static void fractus_lorenz_plot_line(
     int32_t err = dx + dy;
 
     while (1) {
-        if (x0 >= 0 && x0 < width && y0 >= 0 && y0 < (height - 20)) {
+        if (x0 >= 0 && x0 < width && y0 >= 0 && y0 < height) {
             const size_t idx = (size_t)y0 * (size_t)pitch + (size_t)x0;
             pixels[idx] = color;
         }
@@ -118,9 +118,70 @@ void fractus_lorenz_project_point_3d(
     }
 }
 
+typedef struct projected_point {
+    double x, y;
+} projected_point;
+
+static projected_point lorenz_project(const fractus_lorenz_params *params,
+    double x, double y, double z, double z_center)
+{
+    projected_point p;
+    switch (params->projection) {
+    case FRACTUS_LORENZ_PROJECTION_XY: return (projected_point){x, y};
+    case FRACTUS_LORENZ_PROJECTION_YZ: return (projected_point){y, z};
+    case FRACTUS_LORENZ_PROJECTION_CUSTOM:
+        fractus_lorenz_project_point_3d(x, y, z - z_center,
+            params->rot_x, params->rot_y, params->rot_z, &p.x, &p.y);
+        return p;
+    default: return (projected_point){x, z};
+    }
+}
+
+/* Clip the segment in projected coordinates before converting to integer pixels. */
+static int clip_axis(double a, double delta, double lo, double hi, double *start, double *end)
+{
+    if (!isfinite(a) || !isfinite(delta)) return 0;
+    if (delta == 0) return a >= lo && a <= hi;
+    double t0 = (lo - a) / delta, t1 = (hi - a) / delta;
+    *start = fmax(*start, fmin(t0, t1));
+    *end = fmin(*end, fmax(t0, t1));
+    return *start <= *end;
+}
+
+static double window_pixel(double value, double minimum, double maximum, double extent)
+{
+    return round((value - minimum) / (maximum - minimum) * extent);
+}
+
+static void lorenz_segment(fractus_framebuffer *fb, const fractus_attractor_window *v,
+    projected_point a, projected_point b, uint8_t color)
+{
+    double start = 0, end = 1, dx = b.x - a.x, dy = b.y - a.y;
+    if (!clip_axis(a.x, dx, v->xmin, v->xmax, &start, &end) ||
+        !clip_axis(a.y, dy, v->ymin, v->ymax, &start, &end)) return;
+    double w = fb->size.width - 1u, h = fb->size.height - 1u;
+    double x0 = fmax(v->xmin, fmin(v->xmax, a.x + start * dx));
+    double x1 = fmax(v->xmin, fmin(v->xmax, a.x + end * dx));
+    double y0 = fmax(v->ymin, fmin(v->ymax, a.y + start * dy));
+    double y1 = fmax(v->ymin, fmin(v->ymax, a.y + end * dy));
+    fractus_lorenz_plot_line(fb->index_pixels, (int32_t)fb->size.width, (int32_t)fb->size.height,
+        (int32_t)fb->pitch_pixels,
+        (int32_t)window_pixel(x0, v->xmin, v->xmax, w),
+        (int32_t)window_pixel(y0, v->ymax, v->ymin, h),
+        (int32_t)window_pixel(x1, v->xmin, v->xmax, w),
+        (int32_t)window_pixel(y1, v->ymax, v->ymin, h), color);
+}
+
 fractus_status fractus_fractal_render_lorenz(
     fractus_framebuffer *framebuffer,
     const fractus_lorenz_params *params)
+{
+    return fractus_fractal_render_lorenz_view(framebuffer, params, NULL);
+}
+
+fractus_status fractus_fractal_render_lorenz_view(
+    fractus_framebuffer *framebuffer, const fractus_lorenz_params *params,
+    fractus_attractor_window *visible)
 {
     int32_t width;
     int32_t height;
@@ -137,7 +198,7 @@ fractus_status fractus_fractal_render_lorenz(
     double x_span, y_span;
     double h_span, v_span, v_center;
     double scale_h, scale_v, scale;
-    double h_offset_px, v_offset_px;
+    fractus_attractor_window window;
     double c_focus, c_z, d_max;
     uint16_t pal_offset;
     uint16_t pal_span;
@@ -241,9 +302,15 @@ fractus_status fractus_fractal_render_lorenz(
     scale_v = ((double)height - 36.0) / v_span;
     scale = (scale_h < scale_v) ? scale_h : scale_v;
 
-    /* Offsets de centrado horizontal y vertical */
-    h_offset_px = (double)width * 0.5;
-    v_offset_px = (((double)height - 20.0) * 0.5) + (v_center * scale);
+    window = params->window;
+    if (!window.enabled) {
+        if (!isfinite(scale) || scale <= 0) scale = 1.0;
+        double rx = fmax(width - 1, 1) / (2 * scale);
+        double ry = fmax(height - 1, 1) / (2 * scale);
+        window = (fractus_attractor_window){1, -rx, rx, v_center - ry, v_center + ry};
+    }
+    if (!fractus_attractor_window_valid(&window)) return FRACTUS_STATUS_INVALID_ARGUMENT;
+    if (visible) *visible = window;
 
     /* Focos fijos del atractor de Lorenz para calculo del gradiente de color */
     c_focus = (params->rho > 1.0) ? sqrt(params->beta * (params->rho - 1.0)) : 0.0;
@@ -258,66 +325,18 @@ fractus_status fractus_fractal_render_lorenz(
 
     /* 3. Trazado continuo con segmentos de linea (Bresenham) y doble orbita simetrica */
     {
-        int32_t prev_px1, prev_py1, prev_px2, prev_py2;
-
-        if (params->projection == FRACTUS_LORENZ_PROJECTION_XY) {
-            prev_px1 = (int32_t)(h_offset_px + x * scale + 0.5);
-            prev_py1 = (int32_t)(v_offset_px - y * scale + 0.5);
-            prev_px2 = (int32_t)(h_offset_px - x * scale + 0.5);
-            prev_py2 = (int32_t)(v_offset_px + y * scale + 0.5);
-        } else if (params->projection == FRACTUS_LORENZ_PROJECTION_YZ) {
-            prev_px1 = (int32_t)(h_offset_px + y * scale + 0.5);
-            prev_py1 = (int32_t)(v_offset_px - z * scale + 0.5);
-            prev_px2 = (int32_t)(h_offset_px - y * scale + 0.5);
-            prev_py2 = prev_py1;
-        } else if (params->projection == FRACTUS_LORENZ_PROJECTION_CUSTOM) {
-            double u1, v1, u2, v2;
-            fractus_lorenz_project_point_3d(x, y, z - z_center, params->rot_x, params->rot_y, params->rot_z, &u1, &v1);
-            fractus_lorenz_project_point_3d(-x, -y, z - z_center, params->rot_x, params->rot_y, params->rot_z, &u2, &v2);
-            prev_px1 = (int32_t)(h_offset_px + u1 * scale + 0.5);
-            prev_py1 = (int32_t)(v_offset_px - v1 * scale + 0.5);
-            prev_px2 = (int32_t)(h_offset_px + u2 * scale + 0.5);
-            prev_py2 = (int32_t)(v_offset_px - v2 * scale + 0.5);
-        } else { /* X-Z */
-            prev_px1 = (int32_t)(h_offset_px + x * scale + 0.5);
-            prev_py1 = (int32_t)(v_offset_px - z * scale + 0.5);
-            prev_px2 = (int32_t)(h_offset_px - x * scale + 0.5);
-            prev_py2 = prev_py1;
-        }
-
+        projected_point previous[2] = {
+            lorenz_project(params, x, y, z, z_center),
+            lorenz_project(params, -x, -y, z, z_center)
+        };
         for (i = 0u; i < params->iterations; ++i) {
-            int32_t px1, py1, px2, py2;
             double d1, d2, d, norm;
             uint32_t cidx;
             uint8_t color_val;
 
             fractus_lorenz_rk4_step(&x, &y, &z, params->sigma, params->rho, params->beta, params->dt);
 
-            /* Coordenadas en pantalla segun la proyeccion elegida */
-            if (params->projection == FRACTUS_LORENZ_PROJECTION_XY) {
-                px1 = (int32_t)(h_offset_px + x * scale + 0.5);
-                py1 = (int32_t)(v_offset_px - y * scale + 0.5);
-                px2 = (int32_t)(h_offset_px - x * scale + 0.5);
-                py2 = (int32_t)(v_offset_px + y * scale + 0.5);
-            } else if (params->projection == FRACTUS_LORENZ_PROJECTION_YZ) {
-                px1 = (int32_t)(h_offset_px + y * scale + 0.5);
-                py1 = (int32_t)(v_offset_px - z * scale + 0.5);
-                px2 = (int32_t)(h_offset_px - y * scale + 0.5);
-                py2 = py1;
-            } else if (params->projection == FRACTUS_LORENZ_PROJECTION_CUSTOM) {
-                double u1, v1, u2, v2;
-                fractus_lorenz_project_point_3d(x, y, z - z_center, params->rot_x, params->rot_y, params->rot_z, &u1, &v1);
-                fractus_lorenz_project_point_3d(-x, -y, z - z_center, params->rot_x, params->rot_y, params->rot_z, &u2, &v2);
-                px1 = (int32_t)(h_offset_px + u1 * scale + 0.5);
-                py1 = (int32_t)(v_offset_px - v1 * scale + 0.5);
-                px2 = (int32_t)(h_offset_px + u2 * scale + 0.5);
-                py2 = (int32_t)(v_offset_px - v2 * scale + 0.5);
-            } else { /* X-Z */
-                px1 = (int32_t)(h_offset_px + x * scale + 0.5);
-                py1 = (int32_t)(v_offset_px - z * scale + 0.5);
-                px2 = (int32_t)(h_offset_px - x * scale + 0.5);
-                py2 = py1;
-            }
+            if (!isfinite(x) || !isfinite(y) || !isfinite(z)) return FRACTUS_STATUS_INVALID_ARGUMENT;
 
             /* Gradiente de color continuo segun la distancia euclidea 3D a los focos */
             d1 = sqrt((x - c_focus) * (x - c_focus) + (y - c_focus) * (y - c_focus) + (z - c_z) * (z - c_z));
@@ -335,13 +354,11 @@ fractus_status fractus_fractal_render_lorenz(
             }
             color_val = (uint8_t)cidx;
 
-            fractus_lorenz_plot_line(framebuffer->index_pixels, width, height, pitch, prev_px1, prev_py1, px1, py1, color_val);
-            fractus_lorenz_plot_line(framebuffer->index_pixels, width, height, pitch, prev_px2, prev_py2, px2, py2, color_val);
-
-            prev_px1 = px1;
-            prev_py1 = py1;
-            prev_px2 = px2;
-            prev_py2 = py2;
+            for (int orbit = 0; orbit < 2; ++orbit) {
+                projected_point point = lorenz_project(params, orbit ? -x : x, orbit ? -y : y, z, z_center);
+                lorenz_segment(framebuffer, &window, previous[orbit], point, color_val);
+                previous[orbit] = point;
+            }
         }
     }
 
@@ -371,7 +388,7 @@ static int henon_cancelled(const fractus_render_progress *progress, uint64_t don
         (uint32_t)((2 * total + HENON_BLOCK - 1) / HENON_BLOCK));
 }
 
-int fractus_henon_window_valid(const fractus_henon_window *window)
+int fractus_attractor_window_valid(const fractus_attractor_window *window)
 {
     return window && window->xmax > window->xmin && window->ymax > window->ymin &&
         isfinite(window->xmax - window->xmin) && isfinite(window->ymax - window->ymin);
@@ -380,7 +397,7 @@ int fractus_henon_window_valid(const fractus_henon_window *window)
 static fractus_status henon_measure(const fractus_henon_params *params, henon_bounds *bounds,
     const fractus_render_progress *progress)
 {
-    if (!params || (params->window.enabled && !fractus_henon_window_valid(&params->window)) ||
+    if (!params || (params->window.enabled && !fractus_attractor_window_valid(&params->window)) ||
         !isfinite(params->a) || !isfinite(params->b) ||
         !isfinite(params->x0) || !isfinite(params->y0) ||
         !params->iterations || params->iterations > FRACTUS_HENON_MAX_STEPS ||
@@ -433,7 +450,7 @@ fractus_status fractus_fractal_render_henon(
 
 fractus_status fractus_fractal_render_henon_progress(
     fractus_framebuffer *fb, const fractus_henon_params *params,
-    const fractus_render_progress *progress, fractus_henon_window *visible)
+    const fractus_render_progress *progress, fractus_attractor_window *visible)
 {
     henon_bounds bounds = {0};
     if (!fb || !fb->initialized || !fb->index_pixels || !fb->size.width || !fb->size.height ||
@@ -449,7 +466,7 @@ fractus_status fractus_fractal_render_henon_progress(
     const double cx = bounds.min.x + dx * 0.5, cy = bounds.min.y + dy * 0.5;
     const double sx = dx > 0 ? w / dx : HUGE_VAL;
     const double sy = dy > 0 ? h / dy : HUGE_VAL;
-    fractus_henon_window window = params->window;
+    fractus_attractor_window window = params->window;
     if (!window.enabled) {
         double scale = 0.9 * fmin(sx, sy);
         if (!isfinite(scale) || scale <= 0) scale = fmax(w, h) * 0.5;
@@ -458,10 +475,8 @@ fractus_status fractus_fractal_render_henon_progress(
         double ry = fmax(h, 1) / (2 * scale);
         if (!(cx - rx < cx + rx)) rx = fmax(1.0, fabs(cx) * 1e-12);
         if (!(cy - ry < cy + ry)) ry = fmax(1.0, fabs(cy) * 1e-12);
-        window = (fractus_henon_window){1, cx - rx, cx + rx, cy - ry, cy + ry};
+        window = (fractus_attractor_window){1, cx - rx, cx + rx, cy - ry, cy + ry};
     }
-    const double span_x = window.xmax - window.xmin;
-    const double span_y = window.ymax - window.ymin;
     const unsigned first = params->palette_offset ? params->palette_offset : 1u;
     const unsigned last = params->palette_offset + params->palette_span - 1u;
     henon_point p = bounds.start;
@@ -480,8 +495,8 @@ fractus_status fractus_fractal_render_henon_progress(
         if (p.x < window.xmin || p.x > window.xmax || p.y < window.ymin || p.y > window.ymax) {
             continue;
         }
-        double x = round((p.x - window.xmin) / span_x * w);
-        double y = round((window.ymax - p.y) / span_y * h);
+        double x = window_pixel(p.x, window.xmin, window.xmax, w);
+        double y = window_pixel(p.y, window.ymax, window.ymin, h);
         if (x >= 0 && x <= w && y >= 0 && y <= h) {
             double t = dx > 0 ? (p.x - bounds.min.x) / dx : 0.5;
             fb->index_pixels[(size_t)y * fb->pitch_pixels + (size_t)x] =
