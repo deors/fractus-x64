@@ -103,6 +103,12 @@ static void fractus_app_dispatch_drawing(fractus_app_state *state)
 
         if (k == 27u || (state->playback.active && (k == ' ' || k == 'v' || k == 'V'))) {
             has_assigned_action = 1;
+        } else if (state->view == FRACTUS_APP_VIEW_LORENZ && (k == 'a' || k == 'A')) {
+            has_assigned_action = 1;
+            if (!state->ui.key_press_repeat) {
+                state->lorenz_animating = !state->lorenz_animating;
+                state->attractor_needs_render = 1;
+            }
         } else if (k == 'f' || k == 'F') {
             has_assigned_action = 1;
         } else if (k == 'g' || k == 'G') {
@@ -273,6 +279,7 @@ static void fractus_app_dispatch_drawing(fractus_app_state *state)
 static void fractus_app_transition(fractus_app_state *state, fractus_app_view previous_view)
 {
     if (previous_view == FRACTUS_APP_VIEW_LORENZ && state->view != previous_view) {
+        state->lorenz_animating = 0;
         fractus_lorenz_cache_clear(&state->lorenz_cache);
     }
     if (state->view == FRACTUS_APP_VIEW_FRACTALS_ANIMATION_CONFIG && previous_view != state->view) {
@@ -384,6 +391,13 @@ static void fractus_app_transition(fractus_app_state *state, fractus_app_view pr
 void fractus_app_dispatch(fractus_app_state *state)
 {
     fractus_app_view previous_view = state->view;
+
+    /* Palette cycling and static drawings always use the unshaded palette. */
+    if (state->lorenz_palette_saved) {
+        state->core.drawing_framebuffer.palette = state->lorenz_palette;
+        state->core.drawing_framebuffer.palette_dirty = 1;
+        state->lorenz_palette_saved = 0;
+    }
 
     if ((fractus_app_view_is_generated_drawing(state->view) || state->view == FRACTUS_APP_VIEW_GRAPHIC) &&
         state->palette_flow_active) {

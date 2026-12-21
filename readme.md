@@ -49,7 +49,9 @@ En el menú principal puedes cambiar la **Resolución de los dibujos** y el **Fo
 | `H` | Mostrar u ocultar la ayuda al pie del dibujo |
 | Esc | Cancelar una selección en curso o volver al menú desde el dibujo |
 
-En el dibujo de Lorenz, mantén pulsado el botón izquierdo y arrastra para girar la vista desde la perspectiva elegida. La rueda conserva su función de zoom. Pulsa **S** para seleccionar una zona o **G** para guardar la vista actual.
+En el dibujo de Lorenz, pulsa **A** para animar las dos trayectorias con una estela que se desvanece. Pulsa **A** de nuevo para volver al dibujo completo conservando la orientación y el zoom.
+
+Para girar la vista, mantén pulsado el botón izquierdo y arrastra desde la perspectiva elegida. La rueda conserva su función de zoom. Pulsa **S** para seleccionar una zona o **G** para guardar la vista actual.
 
 ### Grabar una animación de Julia en MP4
 

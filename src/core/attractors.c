@@ -184,8 +184,16 @@ typedef struct fractus_lorenz_sample {
     uint8_t color;
 } fractus_lorenz_sample;
 
+typedef struct fractus_lorenz_trail {
+    uint64_t last_ms;
+    double remainder;
+    uint32_t length, first;
+    fractus_lorenz_sample points[];
+} fractus_lorenz_trail;
+
 void fractus_lorenz_cache_clear(fractus_lorenz_cache *cache)
 {
+    free(cache->trail);
     free(cache->samples);
     *cache = (fractus_lorenz_cache){0};
 }
@@ -195,6 +203,83 @@ static int same_orbit(const fractus_lorenz_params *a, const fractus_lorenz_param
     return a->sigma == b->sigma && a->rho == b->rho && a->beta == b->beta &&
         a->dt == b->dt && a->iterations == b->iterations &&
         a->palette_offset == b->palette_offset && a->palette_span == b->palette_span;
+}
+
+/* Keep eight Lorenz time units in a circular buffer. Only new samples
+   require integration, even while the user moves the camera. */
+int fractus_lorenz_draw_trail(fractus_framebuffer *fb, const fractus_lorenz_params *camera,
+    fractus_lorenz_cache *cache, uint64_t now_ms)
+{
+    if (!cache->samples || !same_orbit(camera, &cache->source) ||
+        !fractus_attractor_window_valid(&camera->window)) return 0;
+    fractus_lorenz_trail *t = cache->trail;
+    if (!t) {
+        uint32_t length = (uint32_t)fmin(camera->iterations, fmax(1, round(8.0 / camera->dt)));
+        t = calloc(1, sizeof(*t) + (length + 1u) * sizeof(*t->points));
+        if (!t) return 0;
+        cache->trail = t;
+        t->length = length;
+        t->last_ms = now_ms;
+        memcpy(t->points, cache->samples, (length + 1u) * sizeof(*t->points));
+    }
+    uint32_t capacity = t->length + 1;
+    double elapsed = now_ms >= t->last_ms ? fmin(now_ms - t->last_ms, 100) : 0;
+    t->last_ms = now_ms;
+    t->remainder += elapsed * 0.002;
+    while (t->remainder >= camera->dt) {
+        fractus_lorenz_sample next = t->points[(t->first + t->length) % capacity];
+        fractus_lorenz_rk4_step(&next.x, &next.y, &next.z,
+            camera->sigma, camera->rho, camera->beta, camera->dt);
+        if (!isfinite(next.x) || !isfinite(next.y) || !isfinite(next.z)) return 0;
+        t->points[t->first] = next;
+        t->first = (t->first + 1) % capacity;
+        t->remainder -= camera->dt;
+    }
+
+    /* Fade the current palette into its background and highlight the tips. */
+    fractus_color_rgba8 bg = fb->palette.entries[0];
+    int tip = (bg.r + 2 * bg.g + bg.b < 512) ? 255 : 0;
+    for (unsigned i = 1; i < 256; ++i) {
+        fractus_color_rgba8 *c = &fb->palette.entries[i];
+        double age = i / 255.0;
+        double highlight = 0.35 + 0.65 * pow(age, 12);
+        double base = 1 - age, hue = age * (1 - highlight), light = age * highlight * tip;
+        c->r = (uint8_t)round(base * bg.r + hue * c->r + light);
+        c->g = (uint8_t)round(base * bg.g + hue * c->g + light);
+        c->b = (uint8_t)round(base * bg.b + hue * c->b + light);
+    }
+    fb->palette_dirty = 1;
+    memset(fb->index_pixels, 0, (size_t)fb->size.height * fb->pitch_pixels);
+    projected_point previous[2] = {0};
+    for (uint32_t i = 0; i <= t->length; ++i) {
+        const fractus_lorenz_sample *s = &t->points[(t->first + i) % capacity];
+        uint8_t color = (uint8_t)(1 + 254 * i / t->length);
+        for (int j = 0; j < 2; ++j) {
+            projected_point p = lorenz_project(camera, j ? -s->x : s->x, j ? -s->y : s->y,
+                s->z, cache->z_center);
+            if (i) lorenz_segment(fb, &camera->window, previous[j], p, color);
+            previous[j] = p;
+        }
+    }
+    /* Keep both moving tips visible at high resolutions. */
+    const fractus_attractor_window *v = &camera->window;
+    int radius = (int)fmax(2, round(fmin(fb->size.width, fb->size.height) / 320.0));
+    for (int j = 0; j < 2; ++j) {
+        projected_point p = previous[j];
+        if (p.x < v->xmin || p.x > v->xmax || p.y < v->ymin || p.y > v->ymax) continue;
+        int cx = (int)window_pixel(p.x, v->xmin, v->xmax, fb->size.width - 1);
+        int cy = (int)window_pixel(p.y, v->ymax, v->ymin, fb->size.height - 1);
+        for (int dy = -radius; dy <= radius; ++dy) {
+            for (int dx = -radius; dx <= radius; ++dx) {
+                if (dx * dx + dy * dy <= radius * radius &&
+                    (unsigned)(cx + dx) < fb->size.width && (unsigned)(cy + dy) < fb->size.height) {
+                    fb->index_pixels[(size_t)(cy + dy) * fb->pitch_pixels + (cx + dx)] = 255;
+                }
+            }
+        }
+    }
+    fb->pixels_dirty = 1;
+    return 1;
 }
 
 static void redraw_orbit(fractus_framebuffer *fb, const fractus_lorenz_params *params,

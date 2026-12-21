@@ -128,6 +128,18 @@ void fractus_app_draw_attractor(fractus_app_state *state, fractus_drawing_frame 
     fractus_lorenz_params lorenz = state->lorenz_camera;
     current.window = lorenz.window = state->attractor_visible;
 
+    if (!henon && state->lorenz_animating && state->lorenz_cache.samples) {
+        state->lorenz_palette = fb->palette;
+        if (fractus_lorenz_draw_trail(fb, &lorenz, &state->lorenz_cache,
+                fractus_platform_get_ticks_ms(&state->platform))) {
+            state->lorenz_palette_saved = 1;
+            state->attractor_needs_render = 0;
+            state->has_render_time = 0;
+        } else {
+            state->lorenz_animating = 0;
+            state->attractor_needs_render = 1;
+        }
+    }
     if (state->attractor_needs_render) {
         state->render_started_ms = fractus_platform_get_ticks_ms(&state->platform);
         fractus_app_render_feedback feedback;
@@ -184,7 +196,7 @@ void fractus_app_draw_attractor(fractus_app_state *state, fractus_drawing_frame 
                     &state->zone_overlay_framebuffer,
                     &state->fonts,
                     henon ? "ESC: menú - S: seleccionar zona - rueda: zoom - X/Z: atrás/adelante\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información"
-                    : "ESC: menú - Arrastrar: girar 3D - S: zona - rueda: zoom - X/Z: atrás/adelante\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información",
+                    : "ESC: menú - A: estela - Arrastrar: girar - S: zona - rueda: zoom - X/Z: historial\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información",
                     state->last_saved_filename,
                     1);
             }
