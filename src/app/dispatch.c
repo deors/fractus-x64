@@ -272,6 +272,9 @@ static void fractus_app_dispatch_drawing(fractus_app_state *state)
 
 static void fractus_app_transition(fractus_app_state *state, fractus_app_view previous_view)
 {
+    if (previous_view == FRACTUS_APP_VIEW_LORENZ && state->view != previous_view) {
+        fractus_lorenz_cache_clear(&state->lorenz_cache);
+    }
     if (state->view == FRACTUS_APP_VIEW_FRACTALS_ANIMATION_CONFIG && previous_view != state->view) {
         state->animation_page = FRACTUS_JULIA_LINEAR;
     }
@@ -355,6 +358,8 @@ static void fractus_app_transition(fractus_app_state *state, fractus_app_view pr
             state->plasma_circular_needs_render = 1;
         } else if (fractus_app_view_is_attractor(state->view)) {
             state->attractor_needs_render = 1;
+            state->lorenz_camera = state->lorenz_params;
+            state->lorenz_dragging = 0;
             state->attractor_visible = state->view == FRACTUS_APP_VIEW_HENON
                 ? state->henon_params.window : state->lorenz_params.window;
             fractus_app_zoom_history_clear(&state->zoom_history);

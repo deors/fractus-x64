@@ -2,6 +2,8 @@
 #include "app/zoom.h"
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
+#include <math.h>
 
 #define CHECK(expr) do { if (!(expr)) { fprintf(stderr, "Line %d: %s\n", __LINE__, #expr); return 1; } } while (0)
 
@@ -172,6 +174,41 @@ int main(void)
     press_key(&state, 'z');
     CHECK(state.attractor_visible.xmin == -8 && state.attractor_visible.ymax == 32);
     CHECK(state.lorenz_params.window.xmin == -34);
+
+    fractus_framebuffer *fb = &state.core.drawing_framebuffer;
+    size_t bytes = (size_t)fb->pitch_pixels * fb->size.height;
+    uint8_t *before = malloc(bytes);
+    CHECK(before && state.lorenz_cache.samples);
+    memcpy(before, fb->index_pixels, bytes);
+    double center = state.lorenz_cache.z_center;
+    fractus_ui_begin_frame(&state.ui);
+    state.ui.buttons_down.left = state.ui.press_pending = state.ui.press_event.buttons.left = 1;
+    state.ui.press_event.position = (fractus_point_i32){200, 200};
+    state.ui.pointer_position = (fractus_point_i32){250, 220};
+    fractus_app_dispatch(&state);
+    CHECK(state.lorenz_dragging && state.lorenz_camera.projection == FRACTUS_LORENZ_PROJECTION_CUSTOM);
+    CHECK(state.lorenz_camera.rot_x < 0 && state.lorenz_camera.rot_y > 0);
+    CHECK(state.lorenz_params.projection == FRACTUS_LORENZ_PROJECTION_XZ);
+    CHECK(state.attractor_visible.ymax == 32 - center && state.attractor_visible.xmin == -8);
+    CHECK(memcmp(before, fb->index_pixels, bytes) != 0);
+    fractus_ui_begin_frame(&state.ui);
+    state.ui.buttons_down.left = 0;
+    state.ui.release_pending = state.ui.release_event.buttons.left = 1;
+    state.ui.release_event.position = state.ui.pointer_position;
+    fractus_app_dispatch(&state);
+    CHECK(!state.lorenz_dragging);
+    memcpy(before, fb->index_pixels, bytes);
+    fractus_lorenz_params saved = state.lorenz_camera;
+    saved.window = state.attractor_visible;
+    CHECK(fractus_fractal_render_lorenz(fb, &saved) == FRACTUS_STATUS_OK);
+    CHECK(memcmp(before, fb->index_pixels, bytes) == 0);
+    free(before);
+    press_key(&state, 'x');
+    CHECK(state.attractor_visible.xmin == -34);
+    press_key(&state, 'z');
+    CHECK(state.attractor_visible.ymax == 32 - center);
+    press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
+    CHECK(!state.lorenz_cache.samples);
 
     fractus_framebuffer_shutdown(&state.zone_overlay_framebuffer);
     fractus_font_library_shutdown(&state.fonts);

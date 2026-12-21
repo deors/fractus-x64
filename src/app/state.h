@@ -129,6 +129,10 @@ typedef struct fractus_app_state {
     int present_is_drawing;
     fractus_henon_params henon_params;
     fractus_attractor_window attractor_visible;
+    fractus_lorenz_cache lorenz_cache;
+    fractus_lorenz_params lorenz_camera;
+    int lorenz_dragging;
+    fractus_point_i32 lorenz_pointer;
     fractus_lorenz_params lorenz_params;
     fractus_lorenz_params lorenz_pending;
     fractus_app_attractor_fields attractor_fields;

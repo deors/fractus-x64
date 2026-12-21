@@ -1,6 +1,7 @@
 #include "app/display.h"
 #include "app/dispatch.h"
 #include <stdio.h>
+#include <math.h>
 #include <string.h>
 #include "app/navigation.h"
 #include "app/dialogs.h"
@@ -10,6 +11,56 @@
 #include "app/zoom.h"
 
 #include "core/plane.h"
+
+static int rotate_lorenz(fractus_app_state *state, const fractus_framebuffer *fb)
+{
+    const fractus_ui_context *ui = &state->ui;
+    if (state->zone_selection.active || !state->zoom_history.count ||
+        (ui->key_press_pending && (ui->key_pressed == 's' || ui->key_pressed == 'S'))) {
+        state->lorenz_dragging = 0;
+        return 0;
+    }
+    fractus_point_i32 pixel;
+    if (ui->press_pending && ui->press_event.buttons.left) {
+        state->lorenz_pointer = ui->press_event.position;
+        state->lorenz_dragging = !state->platform.initialized ||
+            fractus_app_map_drawing_window_point(&state->platform, fb, state->lorenz_pointer, &pixel);
+    }
+    if (!state->lorenz_dragging) return 0;
+    int released = ui->release_pending && ui->release_event.buttons.left;
+    fractus_point_i32 pos = released ? ui->release_event.position : ui->pointer_position;
+    if (released || !ui->buttons_down.left) state->lorenz_dragging = 0;
+    double dx = (double)pos.x - state->lorenz_pointer.x;
+    double dy = (double)pos.y - state->lorenz_pointer.y;
+    state->lorenz_pointer = pos;
+    if (!dx && !dy) return 0;
+
+    fractus_lorenz_params *camera = &state->lorenz_camera;
+    if (camera->projection != FRACTUS_LORENZ_PROJECTION_CUSTOM) {
+        /* Custom projections rotate around the sampled Z midpoint. Translate
+           every zoom level into that coordinate system without changing scale. */
+        if (camera->projection != FRACTUS_LORENZ_PROJECTION_XY) {
+            double offset = state->lorenz_cache.z_center;
+            state->attractor_visible.ymin -= offset;
+            state->attractor_visible.ymax -= offset;
+            for (int i = 0; i < state->zoom_history.count; ++i) {
+                state->zoom_history.frames[i].ymin -= offset;
+                state->zoom_history.frames[i].ymax -= offset;
+            }
+        }
+        camera->rot_x = camera->projection == FRACTUS_LORENZ_PROJECTION_XY ? 90 : 0;
+        camera->rot_y = camera->projection == FRACTUS_LORENZ_PROJECTION_YZ ? -90 : 0;
+        camera->rot_z = 0;
+        camera->projection = FRACTUS_LORENZ_PROJECTION_CUSTOM;
+    }
+    fractus_size_u32 size = fb->size;
+    if (fractus_platform_get_output_size(&state->platform, &size) != FRACTUS_STATUS_OK)
+        size = fb->size;
+    double sensitivity = 180.0 / fmax(1, fmin(size.width, size.height));
+    camera->rot_x = remainder(camera->rot_x - dy * sensitivity, 360.0);
+    camera->rot_y = remainder(camera->rot_y + dx * sensitivity, 360.0);
+    return 1;
+}
 
 static int handle_attractor_zoom(fractus_app_state *state, const fractus_framebuffer *fb)
 {
@@ -64,7 +115,7 @@ void fractus_app_draw_attractor(fractus_app_state *state, fractus_drawing_frame 
 
     fractus_framebuffer *fb = &state->core.drawing_framebuffer;
     int henon = state->view == FRACTUS_APP_VIEW_HENON;
-    if (handle_attractor_zoom(state, fb)) {
+    if ((!henon && rotate_lorenz(state, fb)) || handle_attractor_zoom(state, fb)) {
         state->attractor_needs_render = 1;
         state->drawing_presented_once = 0;
         state->save_next_graphic = 0;
@@ -74,7 +125,7 @@ void fractus_app_draw_attractor(fractus_app_state *state, fractus_drawing_frame 
         state->graphic_metadata_panel_visible = 0;
     }
     fractus_henon_params current = state->henon_params;
-    fractus_lorenz_params lorenz = state->lorenz_params;
+    fractus_lorenz_params lorenz = state->lorenz_camera;
     current.window = lorenz.window = state->attractor_visible;
 
     if (state->attractor_needs_render) {
@@ -86,7 +137,7 @@ void fractus_app_draw_attractor(fractus_app_state *state, fractus_drawing_frame 
         feedback.blank_background = 1;
         fractus_status status = henon
             ? fractus_fractal_render_henon_progress(fb, &current, &progress, &state->attractor_visible)
-            : fractus_fractal_render_lorenz_view(fb, &lorenz, &state->attractor_visible);
+            : fractus_lorenz_render_cached(fb, &lorenz, &state->attractor_visible, &state->lorenz_cache);
         if (status == FRACTUS_STATUS_INVALID_ARGUMENT) {
             /* The orbit may diverge after the initial validation sample. */
             if (henon) state->attractor_fields.henon_error = 1;
@@ -132,7 +183,8 @@ void fractus_app_draw_attractor(fractus_app_state *state, fractus_drawing_frame 
                 (void)fractus_app_draw_drawing_footer_ex(
                     &state->zone_overlay_framebuffer,
                     &state->fonts,
-                    "ESC: menú - S: seleccionar zona - rueda: zoom - X/Z: atrás/adelante\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información",
+                    henon ? "ESC: menú - S: seleccionar zona - rueda: zoom - X/Z: atrás/adelante\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información"
+                    : "ESC: menú - Arrastrar: girar 3D - S: zona - rueda: zoom - X/Z: atrás/adelante\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información",
                     state->last_saved_filename,
                     1);
             }

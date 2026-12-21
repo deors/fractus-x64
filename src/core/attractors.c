@@ -179,9 +179,60 @@ fractus_status fractus_fractal_render_lorenz(
     return fractus_fractal_render_lorenz_view(framebuffer, params, NULL);
 }
 
+typedef struct fractus_lorenz_sample {
+    double x, y, z;
+    uint8_t color;
+} fractus_lorenz_sample;
+
+void fractus_lorenz_cache_clear(fractus_lorenz_cache *cache)
+{
+    free(cache->samples);
+    *cache = (fractus_lorenz_cache){0};
+}
+
+static int same_orbit(const fractus_lorenz_params *a, const fractus_lorenz_params *b)
+{
+    return a->sigma == b->sigma && a->rho == b->rho && a->beta == b->beta &&
+        a->dt == b->dt && a->iterations == b->iterations &&
+        a->palette_offset == b->palette_offset && a->palette_span == b->palette_span;
+}
+
+static void redraw_orbit(fractus_framebuffer *fb, const fractus_lorenz_params *params,
+    const fractus_lorenz_cache *cache)
+{
+    /* Project the basis once per view, including the offset of planar views. */
+    double center = cache->z_center;
+    projected_point origin = lorenz_project(params, 0, 0, center, center);
+    projected_point u = lorenz_project(params, 1, 0, 0, 0);
+    projected_point v = lorenz_project(params, 0, 1, 0, 0);
+    projected_point w = lorenz_project(params, 0, 0, 1, 0);
+    projected_point previous[2] = {0};
+    memset(fb->index_pixels, 0, (size_t)fb->size.height * fb->pitch_pixels);
+    for (size_t i = 0; i <= params->iterations; ++i) {
+        const fractus_lorenz_sample *s = &cache->samples[i];
+        double dx = s->x * u.x + s->y * v.x;
+        double dy = s->x * u.y + s->y * v.y;
+        double x = origin.x + (s->z - center) * w.x;
+        double y = origin.y + (s->z - center) * w.y;
+        projected_point pair[2] = {{x + dx, y + dy}, {x - dx, y - dy}};
+        for (int j = 0; j < 2; ++j) {
+            if (i) lorenz_segment(fb, &params->window, previous[j], pair[j], s->color);
+            previous[j] = pair[j];
+        }
+    }
+    fb->pixels_dirty = 1;
+}
+
 fractus_status fractus_fractal_render_lorenz_view(
     fractus_framebuffer *framebuffer, const fractus_lorenz_params *params,
     fractus_attractor_window *visible)
+{
+    return fractus_lorenz_render_cached(framebuffer, params, visible, NULL);
+}
+
+fractus_status fractus_lorenz_render_cached(
+    fractus_framebuffer *framebuffer, const fractus_lorenz_params *params,
+    fractus_attractor_window *visible, fractus_lorenz_cache *cache)
 {
     int32_t width;
     int32_t height;
@@ -216,6 +267,14 @@ fractus_status fractus_fractal_render_lorenz_view(
 
     if (width <= 0 || height <= 0 || params->iterations == 0u || params->dt <= 0.0) {
         return FRACTUS_STATUS_INVALID_ARGUMENT;
+    }
+
+    if (cache && cache->samples && params->window.enabled &&
+        same_orbit(&cache->source, params)) {
+        if (!fractus_attractor_window_valid(&params->window)) return FRACTUS_STATUS_INVALID_ARGUMENT;
+        if (visible) *visible = params->window;
+        redraw_orbit(framebuffer, params, cache);
+        return FRACTUS_STATUS_OK;
     }
 
     /* 1. Calentamiento inicial: 2000 pasos para situar el punto en el atractor */
@@ -312,6 +371,15 @@ fractus_status fractus_fractal_render_lorenz_view(
     if (!fractus_attractor_window_valid(&window)) return FRACTUS_STATUS_INVALID_ARGUMENT;
     if (visible) *visible = window;
 
+    if (cache) {
+        fractus_lorenz_cache_clear(cache);
+        cache->z_center = z_center;
+        if (params->iterations <= 99999u) {
+            cache->samples = malloc(((size_t)params->iterations + 1) * sizeof(*cache->samples));
+            if (cache->samples) cache->samples[0] = (fractus_lorenz_sample){x, y, z, 0};
+        }
+    }
+
     /* Focos fijos del atractor de Lorenz para calculo del gradiente de color */
     c_focus = (params->rho > 1.0) ? sqrt(params->beta * (params->rho - 1.0)) : 0.0;
     c_z = (params->rho > 1.0) ? (params->rho - 1.0) : 0.0;
@@ -353,6 +421,9 @@ fractus_status fractus_fractal_render_lorenz_view(
                 cidx = FRACTUS_PALETTE_SIZE - 1u;
             }
             color_val = (uint8_t)cidx;
+            if (cache && cache->samples) {
+                cache->samples[i + 1] = (fractus_lorenz_sample){x, y, z, color_val};
+            }
 
             for (int orbit = 0; orbit < 2; ++orbit) {
                 projected_point point = lorenz_project(params, orbit ? -x : x, orbit ? -y : y, z, z_center);
@@ -362,6 +433,7 @@ fractus_status fractus_fractal_render_lorenz_view(
         }
     }
 
+    if (cache) cache->source = *params;
     framebuffer->pixels_dirty = 1;
     return FRACTUS_STATUS_OK;
 }

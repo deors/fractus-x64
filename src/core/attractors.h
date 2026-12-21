@@ -34,6 +34,17 @@ typedef struct fractus_lorenz_params {
     fractus_attractor_window window;
 } fractus_lorenz_params;
 
+typedef struct fractus_lorenz_cache {
+    struct fractus_lorenz_sample *samples;
+    fractus_lorenz_params source;
+    double z_center;
+} fractus_lorenz_cache;
+
+void fractus_lorenz_cache_clear(fractus_lorenz_cache *cache);
+fractus_status fractus_lorenz_render_cached(
+    fractus_framebuffer *framebuffer, const fractus_lorenz_params *params,
+    fractus_attractor_window *visible, fractus_lorenz_cache *cache);
+
 fractus_status fractus_fractal_render_lorenz_view(
     fractus_framebuffer *framebuffer, const fractus_lorenz_params *params,
     fractus_attractor_window *visible);

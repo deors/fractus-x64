@@ -49,6 +49,8 @@ En el menú principal puedes cambiar la **Resolución de los dibujos** y el **Fo
 | `H` | Mostrar u ocultar la ayuda al pie del dibujo |
 | Esc | Cancelar una selección en curso o volver al menú desde el dibujo |
 
+En el dibujo de Lorenz, mantén pulsado el botón izquierdo y arrastra para girar la vista desde la perspectiva elegida. La rueda conserva su función de zoom. Pulsa **S** para seleccionar una zona o **G** para guardar la vista actual.
+
 ### Grabar una animación de Julia en MP4
 
 Durante una animación de Julia clásica o DEM, pulsa **V** para iniciar la grabación desde el primer fotograma. Se guarda un ciclo completo en `dibujos/fractusNNNN.mp4`, aunque la reproducción esté en bucle.
