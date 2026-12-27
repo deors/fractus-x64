@@ -43,8 +43,7 @@ static int check_map_trail(fractus_app_state *state)
     size_t lit = 0;
     for (size_t i = 0; i < bytes; ++i) lit += fb->index_pixels[i] >= 64;
     CHECK(lit == 13);
-    fractus_henon_params map = state->attractor_selected_method == FRACTUS_APP_ATTRACTOR_METHOD_IKEDA
-        ? state->ikeda_params : state->henon_params;
+    fractus_attractor_2d_params map = *fractus_active_map(state);
     map.window = state->attractor_visible;
     for (unsigned i = 0; i < 45; ++i) {
         fb->palette = palette;
@@ -70,7 +69,7 @@ int main(void)
     CHECK(fractus_config_init_default(&state.config) == FRACTUS_STATUS_OK);
     state.view = FRACTUS_APP_VIEW_ATTRACTORS_MENU;
     state.running = 1;
-    state.henon_params = (fractus_henon_params){1.4, 0.3, 0, 0, 1000, 100000, 1, 255, {0}, FRACTUS_MAP_HENON};
+    state.henon_params = (fractus_attractor_2d_params){1.4, 0.3, 0, 0, 1000, 100000, 1, 255, {0}, FRACTUS_MAP_HENON, 0};
     state.lorenz_params.sigma = 10.0;
 
     click(&state, 55, 133);
@@ -184,7 +183,7 @@ int main(void)
 
     press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
     state.view = FRACTUS_APP_VIEW_ATTRACTORS_MENU;
-    state.lorenz_params = (fractus_lorenz_params){
+    state.lorenz_params = (fractus_attractor_3d_params){
         10, 28, 8.0 / 3.0, 0.01, 10000, FRACTUS_LORENZ_PROJECTION_XZ,
         0, 0, 0, 0, 256, {0}, 0};
     click(&state, 55, 109);
@@ -234,12 +233,12 @@ int main(void)
     fractus_app_dispatch(&state);
     CHECK(!state.lorenz_dragging);
     memcpy(before, fb->index_pixels, bytes);
-    fractus_lorenz_params saved = state.lorenz_camera;
+    fractus_attractor_3d_params saved = state.lorenz_camera;
     saved.window = state.attractor_visible;
     CHECK(fractus_fractal_render_lorenz(fb, &saved) == FRACTUS_STATUS_OK);
     CHECK(memcmp(before, fb->index_pixels, bytes) == 0);
     fractus_palette original = fb->palette;
-    fractus_lorenz_params full = saved;
+    fractus_attractor_3d_params full = saved;
     full.window = (fractus_attractor_window){1, -40, 40, -30, 30};
     CHECK(fractus_lorenz_draw_trail(fb, &full, &state.lorenz_cache, 0));
     size_t initial_pixels = 0;
@@ -335,6 +334,23 @@ int main(void)
     press_key(&state, 's');
     CHECK(state.zone_selection.active);
     press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
+    press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
+
+    state.view = FRACTUS_APP_VIEW_ATTRACTORS_MENU;
+    click(&state, 55, 205);
+    CHECK(state.attractor_selected_method == FRACTUS_APP_ATTRACTOR_METHOD_GUMOWSKI_MIRA);
+    CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_CONFIG && !state.attractor_fields.panel.manual);
+    CHECK(strcmp(state.attractor_fields.henon[3].text, "6") == 0);
+    click(&state, 393, 165);
+    CHECK(strcmp(state.attractor_fields.henon[2].text, "-0.4950") == 0);
+    click(&state, 358, 165);
+    click(&state, 260, 405);
+    fractus_ui_begin_frame(&state.ui);
+    fractus_app_dispatch(&state);
+    CHECK(state.running && state.view == FRACTUS_APP_VIEW_HENON && state.zoom_history.count == 1);
+    CHECK(state.gumowski_params.mu == -0.496 && state.ikeda_params.iterations == 100000);
+    CHECK(state.attractor_visible.xmin < -12 && state.attractor_visible.xmax > 15);
+    CHECK(check_map_trail(&state) == 0);
     press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
 
     fractus_framebuffer_shutdown(&state.zone_overlay_framebuffer);

@@ -104,7 +104,7 @@ void fractus_app_reset_fractal_parameters(
     fractus_plasma_params *plasma_rectangular_params,
     fractus_plasma_circular_params *plasma_circular_params,
     fractus_plasma_params *plasma_fractint_params,
-    fractus_lorenz_params *lorenz_params,
+    fractus_attractor_3d_params *lorenz_params,
     const fractus_config *config)
 {
     const uint32_t mandel_iter = (config != NULL && config->iterations > 0)
@@ -257,7 +257,7 @@ void fractus_app_reset_fractal_parameters(
     }
 
     if (lorenz_params != NULL) {
-        *lorenz_params = (fractus_lorenz_params){
+        *lorenz_params = (fractus_attractor_3d_params){
             10.0,
             28.0,
             8.0 / 3.0,

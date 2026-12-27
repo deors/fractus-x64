@@ -59,7 +59,7 @@ typedef struct fractus_app_lorenz_fields {
 } fractus_app_lorenz_fields;
 
 typedef struct fractus_app_attractor_fields {
-    fractus_ui_numeric_field henon[3];
+    fractus_ui_numeric_field henon[4];
     fractus_attractor_panel panel;
     int henon_error;
     fractus_app_lorenz_fields lorenz;
@@ -79,14 +79,15 @@ void fractus_app_init_lorenz_fields(
 const char *fractus_app_attractor_method_name(fractus_app_attractor_method method);
 
 fractus_status fractus_app_run_attractors_menu_view(
-    fractus_lorenz_params *rossler_params,
-    fractus_henon_params *ikeda_params,
+    fractus_attractor_3d_params *rossler_params,
+    fractus_attractor_2d_params *ikeda_params,
+    fractus_attractor_2d_params *gumowski_params,
     fractus_framebuffer *framebuffer,
     const fractus_font_library *fonts,
     fractus_ui_context *ui,
-    fractus_lorenz_params *lorenz_params,
-    fractus_lorenz_params *lorenz_pending,
-    fractus_henon_params *henon_params,
+    fractus_attractor_3d_params *lorenz_params,
+    fractus_attractor_3d_params *lorenz_pending,
+    fractus_attractor_2d_params *henon_params,
     fractus_app_attractor_fields *attractor_fields,
     fractus_app_attractor_method *selected_method,
     fractus_app_view *view);
@@ -95,9 +96,9 @@ fractus_status fractus_app_run_attractors_config_view(
     fractus_framebuffer *framebuffer,
     const fractus_font_library *fonts,
     fractus_ui_context *ui,
-    fractus_lorenz_params *lorenz_params,
-    fractus_lorenz_params *lorenz_pending,
-    fractus_henon_params *henon_params,
+    fractus_attractor_3d_params *lorenz_params,
+    fractus_attractor_3d_params *lorenz_pending,
+    fractus_attractor_2d_params *henon_params,
     fractus_app_attractor_fields *attractor_fields,
     fractus_app_attractor_method *selected_method,
     fractus_app_view *view);

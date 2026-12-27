@@ -22,7 +22,7 @@ fractus_status fractus_app_run_main_menu_view(
     fractus_plasma_params *plasma_rectangular_params,
     fractus_plasma_circular_params *plasma_circular_params,
     fractus_plasma_params *plasma_fractint_params,
-    fractus_lorenz_params *lorenz_params,
+    fractus_attractor_3d_params *lorenz_params,
     fractus_app_attractor_method *attractor_selected_method,
     fractus_app_biomorph_fields *biomorph_fields,
     fractus_ui_numeric_field *iterations_field,

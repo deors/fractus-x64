@@ -127,8 +127,9 @@ typedef struct fractus_app_state {
     uint64_t previous_frame_ms;
     uint64_t render_started_ms;
     int present_is_drawing;
-    fractus_henon_params henon_params;
-    fractus_henon_params ikeda_params;
+    fractus_attractor_2d_params henon_params;
+    fractus_attractor_2d_params ikeda_params;
+    fractus_attractor_2d_params gumowski_params;
     fractus_attractor_window attractor_visible;
     fractus_lorenz_cache lorenz_cache;
     int lorenz_animating;
@@ -136,12 +137,12 @@ typedef struct fractus_app_state {
     fractus_map_trail *map_trail;
     int trail_palette_saved;
     fractus_palette trail_palette;
-    fractus_lorenz_params lorenz_camera;
+    fractus_attractor_3d_params lorenz_camera;
     int lorenz_dragging;
     fractus_point_i32 lorenz_pointer;
-    fractus_lorenz_params lorenz_params;
-    fractus_lorenz_params lorenz_pending;
-    fractus_lorenz_params rossler_params;
+    fractus_attractor_3d_params lorenz_params;
+    fractus_attractor_3d_params lorenz_pending;
+    fractus_attractor_3d_params rossler_params;
     fractus_app_attractor_fields attractor_fields;
     fractus_app_attractor_method attractor_selected_method;
     fractus_graphic_metadata loaded_graphic_metadata;
@@ -157,6 +158,15 @@ typedef struct fractus_app_state {
     size_t palette_file_count;
     size_t palette_file_page;
 } fractus_app_state;
+
+static inline fractus_attractor_2d_params *fractus_active_map(fractus_app_state *state)
+{
+    switch (state->attractor_selected_method) {
+    case FRACTUS_APP_ATTRACTOR_METHOD_GUMOWSKI_MIRA: return &state->gumowski_params;
+    case FRACTUS_APP_ATTRACTOR_METHOD_IKEDA: return &state->ikeda_params;
+    default: return &state->henon_params;
+    }
+}
 
 typedef struct fractus_drawing_frame {
     int save_requested_this_frame;

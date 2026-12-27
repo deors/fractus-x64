@@ -15,7 +15,7 @@ void fractus_app_fill_drawing_hud(
     const fractus_biomorph_params *biomorph,
     const fractus_plasma_params *plasma_rectangular,
     const fractus_plasma_circular_params *plasma_circular,
-    const fractus_lorenz_params *lorenz,
+    const fractus_attractor_3d_params *lorenz,
     const fractus_graphic_metadata *loaded_metadata,
     int has_loaded_metadata,
     uint32_t render_ms,

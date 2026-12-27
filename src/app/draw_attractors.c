@@ -35,7 +35,7 @@ static int rotate_lorenz(fractus_app_state *state, const fractus_framebuffer *fb
     state->lorenz_pointer = pos;
     if (!dx && !dy) return 0;
 
-    fractus_lorenz_params *camera = &state->lorenz_camera;
+    fractus_attractor_3d_params *camera = &state->lorenz_camera;
     if (camera->projection != FRACTUS_LORENZ_PROJECTION_CUSTOM) {
         /* Custom projections rotate around the sampled Z midpoint. Translate
            every zoom level into that coordinate system without changing scale. */
@@ -124,9 +124,8 @@ void fractus_app_draw_attractor(fractus_app_state *state, fractus_drawing_frame 
         state->drawing_footer_visible = 0;
         state->graphic_metadata_panel_visible = 0;
     }
-    fractus_henon_params current = state->attractor_selected_method == FRACTUS_APP_ATTRACTOR_METHOD_IKEDA
-        ? state->ikeda_params : state->henon_params;
-    fractus_lorenz_params lorenz = state->lorenz_camera;
+    fractus_attractor_2d_params current = *fractus_active_map(state);
+    fractus_attractor_3d_params lorenz = state->lorenz_camera;
     current.window = lorenz.window = state->attractor_visible;
 
     if (!henon && state->lorenz_animating && state->lorenz_cache.samples) {

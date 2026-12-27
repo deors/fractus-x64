@@ -190,7 +190,7 @@ static int test_graphic_metadata_json_save(void)
         .trap_mode = FRACTUS_BIOMORPH_TRAP_RE_OR_IM,
         .precise = FRACTUS_HP_WINDOW_ZERO
     };
-    fractus_lorenz_params lorenz = {
+    fractus_attractor_3d_params lorenz = {
         .sigma = 10.0,
         .rho = 28.0,
         .beta = 8.0 / 3.0,
@@ -255,11 +255,11 @@ static int test_graphic_metadata_json_save(void)
 static int test_henon_metadata(void)
 {
     const char *path = "test_henon.json";
-    fractus_henon_params p = {1.3999999999999997, 0.3, -0.1, 0.02, 75, FRACTUS_HENON_MAX_STEPS, 8, 200, {1, -1.2, 0.4, -0.123, 0.3}, FRACTUS_MAP_HENON};
+    fractus_attractor_2d_params p = {1.3999999999999997, 0.3, -0.1, 0.02, 75, FRACTUS_HENON_MAX_STEPS, 8, 200, {1, -1.2, 0.4, -0.123, 0.3}, FRACTUS_MAP_HENON, 0};
     fractus_graphic_metadata saved = fractus_graphic_metadata_from_henon(&p, 640, 480), loaded;
     TEST_ASSERT(fractus_graphic_metadata_save_json(path, &saved) == FRACTUS_STATUS_OK, "Save Henon");
     TEST_ASSERT(fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK, "Load Henon");
-    fractus_henon_params q = loaded.params.henon;
+    fractus_attractor_2d_params q = loaded.params.henon;
     TEST_ASSERT(loaded.kind == FRACTUS_GRAPHIC_KIND_HENON && loaded.width == 640 && loaded.height == 480 &&
                 q.a == p.a && q.b == p.b && q.x0 == p.x0 && q.y0 == p.y0 && q.burn_in == p.burn_in &&
                 q.iterations == p.iterations && q.palette_offset == p.palette_offset &&
@@ -276,7 +276,14 @@ static int test_henon_metadata(void)
                 loaded.params.henon.a == p.a && loaded.params.henon.b == p.b &&
                 loaded.params.henon.iterations == p.iterations && loaded.params.henon.window.xmin == p.window.xmin,
                 "Ikeda round trip");
-    fractus_lorenz_params lorenz = {.sigma = 10, .rho = 28, .beta = 8.0 / 3.0, .dt = 0.01,
+    p = (fractus_attractor_2d_params){0.008, 0.05, 1, 1, 2000, 1000000, 1, 255, {0}, FRACTUS_MAP_GUMOWSKI_MIRA, -0.496};
+    saved = fractus_graphic_metadata_from_henon(&p, 640, 480);
+    TEST_ASSERT(fractus_graphic_metadata_save_json(path, &saved) == FRACTUS_STATUS_OK &&
+                fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK &&
+                loaded.kind == FRACTUS_GRAPHIC_KIND_GUMOWSKI_MIRA && loaded.params.henon.kind == p.kind &&
+                loaded.params.henon.mu == p.mu && loaded.params.henon.a == p.a && loaded.params.henon.b == p.b,
+                "Gumowski-Mira round trip");
+    fractus_attractor_3d_params lorenz = {.sigma = 10, .rho = 28, .beta = 8.0 / 3.0, .dt = 0.01,
         .iterations = 10000, .window = {1, -12.125, 3.5, 15, 42}};
     saved = fractus_graphic_metadata_from_lorenz(&lorenz, 640, 480);
     TEST_ASSERT(fractus_graphic_metadata_save_json(path, &saved) == FRACTUS_STATUS_OK, "Save Lorenz window");

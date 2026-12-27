@@ -54,10 +54,9 @@ En el menú principal puedes cambiar la **Resolución de los dibujos** y el **Fo
 
 Para rotar el plano donde se proyectan los aceleradores tridimensionales, mantén pulsado el botón izquierdo y mueve el ratón en vertical o en horizontal para definir la orientación. La rueda tiene función de zoom sobre el punto donde está el puntero del ratón.
 
-
-En Hénon e Ikeda, pulsa **A** para ver una estela de puntos sobre el dibujo atenuado. La órbita comienza con un punto y cada punto se desvanece en cuatro segundos. Pulsa **A** de nuevo para recuperar el dibujo completo conservando el punto de vista inicial.
-
 En Lorenz y Rössler, pulsa **A** para animar el dibujo con una estela que se desvanece siguiendo la trayectoria de los puntos. Pulsa **A** de nuevo para volver al dibujo completo conservando el punto de vista y la orientación iniciales.
+
+En Hénon, Ikeda y Gumowski-Mira, pulsa **A** para ver una estela de puntos sobre el dibujo atenuado. La órbita comienza con un punto y cada punto se desvanece en cuatro segundos. Pulsa **A** de nuevo para recuperar el dibujo completo conservando el punto de vista inicial.
 
 ### Grabar una animación de Julia en MP4
 

@@ -185,7 +185,8 @@ typedef enum fractus_graphic_kind {
     FRACTUS_GRAPHIC_KIND_PLASMA_FRACTINT,
     FRACTUS_GRAPHIC_KIND_HENON,
     FRACTUS_GRAPHIC_KIND_ROSSLER,
-    FRACTUS_GRAPHIC_KIND_IKEDA
+    FRACTUS_GRAPHIC_KIND_IKEDA,
+    FRACTUS_GRAPHIC_KIND_GUMOWSKI_MIRA
 } fractus_graphic_kind;
 
 typedef struct fractus_graphic_metadata {
@@ -200,8 +201,8 @@ typedef struct fractus_graphic_metadata {
         fractus_biomorph_params biomorph;
         fractus_plasma_params plasma_rectangular;
         fractus_plasma_circular_params plasma_circular;
-        fractus_henon_params henon;
-        fractus_lorenz_params lorenz;
+        fractus_attractor_2d_params henon;
+        fractus_attractor_3d_params lorenz;
         fractus_plasma_params plasma_fractint;
     } params;
 } fractus_graphic_metadata;
@@ -239,12 +240,12 @@ fractus_graphic_metadata fractus_graphic_metadata_from_plasma_fractint(
     uint32_t width,
     uint32_t height);
 fractus_graphic_metadata fractus_graphic_metadata_from_henon(
-    const fractus_henon_params *params,
+    const fractus_attractor_2d_params *params,
     uint32_t width,
     uint32_t height);
 
 fractus_graphic_metadata fractus_graphic_metadata_from_lorenz(
-    const fractus_lorenz_params *params,
+    const fractus_attractor_3d_params *params,
     uint32_t width,
     uint32_t height);
 

@@ -332,12 +332,16 @@ static int test_henon_rendering(void)
 {
     uint8_t pixels[101 * 105];
     fractus_framebuffer fb = {0};
-    fractus_henon_params p = {1.4, 0.3, 0, 0, 0, 3, 10, 21, {0}, FRACTUS_MAP_HENON};
+    fractus_attractor_2d_params p = {1.4, 0.3, 0, 0, 0, 3, 10, 21, {0}, FRACTUS_MAP_HENON, 0};
     fb.initialized = 1;
     fb.size = (fractus_size_u32){101, 101};
     fb.pitch_pixels = 105;
     fb.index_pixels = pixels;
-    fractus_henon_params ikeda = {0.9, 0.4, 0, 0, 0, 2, 10, 21, {1, -2, 2, -2, 2}, FRACTUS_MAP_IKEDA};
+    fractus_attractor_2d_params gm = {0.008, 0.05, 1, 1, 0, 2, 10, 21, {1, 0, 4, -2, 2}, FRACTUS_MAP_GUMOWSKI_MIRA, -0.496};
+    TEST_ASSERT(fractus_fractal_render_henon(&fb, &gm) == FRACTUS_STATUS_OK, "Gumowski-Mira render");
+    /* (2.0076, 0.40145), (1.80609, -0.61344) */
+    TEST_ASSERT(pixels[40 * 105 + 50] == 30 && pixels[65 * 105 + 45] == 10, "Gumowski-Mira orbit");
+    fractus_attractor_2d_params ikeda = {0.9, 0.4, 0, 0, 0, 2, 10, 21, {1, -2, 2, -2, 2}, FRACTUS_MAP_IKEDA, 0};
     TEST_ASSERT(fractus_fractal_render_henon(&fb, &ikeda) == FRACTUS_STATUS_OK, "Ikeda render");
     /* First two iterates from the origin: (1,0) and (0.2288,-0.4640). */
     TEST_ASSERT(pixels[50 * 105 + 75] == 30 && pixels[62 * 105 + 56] == 10, "Ikeda orbit");
@@ -397,13 +401,13 @@ static int test_lorenz_rendering(void)
 {
     fractus_framebuffer fb;
     fractus_size_u32 size = {80, 60};
-    fractus_lorenz_params params;
+    fractus_attractor_3d_params params;
     uint32_t i;
     int has_non_zero_pixel = 0;
 
     TEST_ASSERT(fractus_framebuffer_init(&fb, size) == FRACTUS_STATUS_OK, "Framebuffer init failed");
 
-    params = (fractus_lorenz_params){
+    params = (fractus_attractor_3d_params){
         10.0, 28.0, 8.0 / 3.0, 0.01,
         1000u, FRACTUS_LORENZ_PROJECTION_XZ,
         35.0, 45.0, 0.0,

@@ -134,13 +134,14 @@ fractus_graphic_metadata fractus_graphic_metadata_from_plasma_circular(
 }
 
 fractus_graphic_metadata fractus_graphic_metadata_from_henon(
-    const fractus_henon_params *params,
+    const fractus_attractor_2d_params *params,
     uint32_t width,
     uint32_t height)
 {
     fractus_graphic_metadata meta;
     memset(&meta, 0, sizeof(meta));
-    meta.kind = params && params->kind == FRACTUS_MAP_IKEDA ? FRACTUS_GRAPHIC_KIND_IKEDA : FRACTUS_GRAPHIC_KIND_HENON;
+    meta.kind = params && params->kind == FRACTUS_MAP_GUMOWSKI_MIRA ? FRACTUS_GRAPHIC_KIND_GUMOWSKI_MIRA :
+        params && params->kind == FRACTUS_MAP_IKEDA ? FRACTUS_GRAPHIC_KIND_IKEDA : FRACTUS_GRAPHIC_KIND_HENON;
     meta.width = width;
     meta.height = height;
     if (params != NULL) {
@@ -150,7 +151,7 @@ fractus_graphic_metadata fractus_graphic_metadata_from_henon(
 }
 
 fractus_graphic_metadata fractus_graphic_metadata_from_lorenz(
-    const fractus_lorenz_params *params,
+    const fractus_attractor_3d_params *params,
     uint32_t width,
     uint32_t height)
 {
@@ -411,15 +412,19 @@ static fractus_status save_json(const char *path, const fractus_graphic_metadata
         fprintf(file, "  }\n");
         break;
 
+    case FRACTUS_GRAPHIC_KIND_GUMOWSKI_MIRA:
     case FRACTUS_GRAPHIC_KIND_IKEDA:
     case FRACTUS_GRAPHIC_KIND_HENON:
-        fprintf(file, "  \"fractal_type\": \"%s\",\n", metadata->kind == FRACTUS_GRAPHIC_KIND_IKEDA ? "ikeda" : "henon");
+        fprintf(file, "  \"fractal_type\": \"%s\",\n", metadata->kind == FRACTUS_GRAPHIC_KIND_GUMOWSKI_MIRA ? "gumowski_mira" :
+            metadata->kind == FRACTUS_GRAPHIC_KIND_IKEDA ? "ikeda" : "henon");
         fprintf(file, "  \"resolution\": {\n");
         fprintf(file, "    \"width\": %u,\n", (unsigned)metadata->width);
         fprintf(file, "    \"height\": %u\n", (unsigned)metadata->height);
         fprintf(file, "  },\n");
         fprintf(file, "  \"parameters\": {\n");
         save_attractor_window(file, &metadata->params.henon.window);
+        if (metadata->kind == FRACTUS_GRAPHIC_KIND_GUMOWSKI_MIRA)
+            fprintf(file, "    \"mu\": %.17g,\n", metadata->params.henon.mu);
         fprintf(file, "    \"%s\": %.17g,\n", metadata->kind == FRACTUS_GRAPHIC_KIND_IKEDA ? "u" : "a", metadata->params.henon.a);
         fprintf(file, "    \"%s\": %.17g,\n", metadata->kind == FRACTUS_GRAPHIC_KIND_IKEDA ? "phase" : "b", metadata->params.henon.b);
         fprintf(file, "    \"x0\": %.17g,\n", metadata->params.henon.x0);
@@ -787,12 +792,14 @@ fractus_status fractus_graphic_metadata_load_json(
         fractus_json_parse_int32(buffer, "max_radius", &metadata->params.plasma_circular.max_radius);
         fractus_json_parse_uint16(buffer, "palette_offset", &metadata->params.plasma_circular.palette_offset);
         fractus_json_parse_uint16(buffer, "palette_span", &metadata->params.plasma_circular.palette_span);
-    } else if (strcmp(type_str, "henon") == 0 || strcmp(type_str, "ikeda") == 0) {
+    } else if (strcmp(type_str, "henon") == 0 || strcmp(type_str, "ikeda") == 0 || strcmp(type_str, "gumowski_mira") == 0) {
+        int gm = strcmp(type_str, "gumowski_mira") == 0;
         int ikeda = strcmp(type_str, "ikeda") == 0;
-        fractus_henon_params *p = &metadata->params.henon;
-        p->kind = ikeda ? FRACTUS_MAP_IKEDA : FRACTUS_MAP_HENON;
+        fractus_attractor_2d_params *p = &metadata->params.henon;
+        p->kind = gm ? FRACTUS_MAP_GUMOWSKI_MIRA : ikeda ? FRACTUS_MAP_IKEDA : FRACTUS_MAP_HENON;
         double burn_in, iterations, offset, span;
-        if (!fractus_json_parse_double(buffer, ikeda ? "u" : "a", &p->a) ||
+        if ((gm && !fractus_json_parse_double(buffer, "mu", &p->mu)) ||
+            !fractus_json_parse_double(buffer, ikeda ? "u" : "a", &p->a) ||
             !fractus_json_parse_double(buffer, ikeda ? "phase" : "b", &p->b) ||
             !fractus_json_parse_double(buffer, "x0", &p->x0) ||
             !fractus_json_parse_double(buffer, "y0", &p->y0) ||
@@ -813,7 +820,7 @@ fractus_status fractus_graphic_metadata_load_json(
         if (!load_attractor_window(buffer, &p->window) || !fractus_henon_valid(p)) {
             return FRACTUS_STATUS_INVALID_ARGUMENT;
         }
-        metadata->kind = ikeda ? FRACTUS_GRAPHIC_KIND_IKEDA : FRACTUS_GRAPHIC_KIND_HENON;
+        metadata->kind = gm ? FRACTUS_GRAPHIC_KIND_GUMOWSKI_MIRA : ikeda ? FRACTUS_GRAPHIC_KIND_IKEDA : FRACTUS_GRAPHIC_KIND_HENON;
     } else if (strcmp(type_str, "lorenz") == 0 || strcmp(type_str, "rossler") == 0) {
         int rossler = strcmp(type_str, "rossler") == 0;
         metadata->kind = rossler ? FRACTUS_GRAPHIC_KIND_ROSSLER : FRACTUS_GRAPHIC_KIND_LORENZ;

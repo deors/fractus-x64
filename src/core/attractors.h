@@ -19,7 +19,7 @@ typedef struct fractus_attractor_window {
 
 int fractus_attractor_window_valid(const fractus_attractor_window *window);
 
-typedef struct fractus_lorenz_params {
+typedef struct fractus_attractor_3d_params {
     double sigma;
     double rho;
     double beta;
@@ -34,25 +34,25 @@ typedef struct fractus_lorenz_params {
     fractus_attractor_window window;
     /* The shared 3D controls store Rössler a,b,c in sigma,rho,beta. */
     int rossler;
-} fractus_lorenz_params;
+} fractus_attractor_3d_params;
 
 typedef struct fractus_lorenz_cache {
     struct fractus_lorenz_sample *samples;
     struct fractus_lorenz_trail *trail;
-    fractus_lorenz_params source;
+    fractus_attractor_3d_params source;
     double z_center;
 } fractus_lorenz_cache;
 
-int fractus_lorenz_draw_trail(fractus_framebuffer *fb, const fractus_lorenz_params *camera,
+int fractus_lorenz_draw_trail(fractus_framebuffer *fb, const fractus_attractor_3d_params *camera,
     fractus_lorenz_cache *cache, uint64_t now_ms);
 void fractus_lorenz_reset_trail(fractus_lorenz_cache *cache);
 void fractus_lorenz_cache_clear(fractus_lorenz_cache *cache);
 fractus_status fractus_lorenz_render_cached(
-    fractus_framebuffer *framebuffer, const fractus_lorenz_params *params,
+    fractus_framebuffer *framebuffer, const fractus_attractor_3d_params *params,
     fractus_attractor_window *visible, fractus_lorenz_cache *cache);
 
 fractus_status fractus_fractal_render_lorenz_view(
-    fractus_framebuffer *framebuffer, const fractus_lorenz_params *params,
+    fractus_framebuffer *framebuffer, const fractus_attractor_3d_params *params,
     fractus_attractor_window *visible);
 
 void fractus_lorenz_project_point_3d(
@@ -67,14 +67,15 @@ void fractus_lorenz_project_point_3d(
 
 fractus_status fractus_fractal_render_lorenz(
     fractus_framebuffer *framebuffer,
-    const fractus_lorenz_params *params);
+    const fractus_attractor_3d_params *params);
 
 typedef enum fractus_map_kind {
     FRACTUS_MAP_HENON,
-    FRACTUS_MAP_IKEDA
+    FRACTUS_MAP_IKEDA,
+    FRACTUS_MAP_GUMOWSKI_MIRA
 } fractus_map_kind;
 
-typedef struct fractus_henon_params {
+typedef struct fractus_attractor_2d_params {
     /* Hénon: a, b. Ikeda: contraction u and phase in radians. */
     double a, b;
     double x0, y0;
@@ -83,7 +84,8 @@ typedef struct fractus_henon_params {
     uint16_t palette_offset, palette_span;
     fractus_attractor_window window;
     fractus_map_kind kind;
-} fractus_henon_params;
+    double mu;
+} fractus_attractor_2d_params;
 
 #define FRACTUS_HENON_MIN_EXPONENT 2
 #define FRACTUS_HENON_MAX_EXPONENT 12
@@ -91,16 +93,16 @@ typedef struct fractus_henon_params {
 #define FRACTUS_HENON_MAX_BURN_IN 1000000u
 
 fractus_status fractus_fractal_render_henon_progress(
-    fractus_framebuffer *fb, const fractus_henon_params *params,
+    fractus_framebuffer *fb, const fractus_attractor_2d_params *params,
     const fractus_render_progress *progress, fractus_attractor_window *visible);
 
 typedef struct fractus_map_trail fractus_map_trail;
-int fractus_map_draw_trail(fractus_framebuffer *fb, const fractus_henon_params *params,
+int fractus_map_draw_trail(fractus_framebuffer *fb, const fractus_attractor_2d_params *params,
     fractus_map_trail **trail, uint64_t now_ms, int new_background);
 void fractus_map_stop_trail(fractus_framebuffer *fb, fractus_map_trail **trail);
 
-int fractus_henon_valid(const fractus_henon_params *params);
+int fractus_henon_valid(const fractus_attractor_2d_params *params);
 fractus_status fractus_fractal_render_henon(
-    fractus_framebuffer *framebuffer, const fractus_henon_params *params);
+    fractus_framebuffer *framebuffer, const fractus_attractor_2d_params *params);
 
 #endif

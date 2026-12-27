@@ -55,7 +55,7 @@ static orbit_xyz advance(orbit_xyz p, orbit_xyz k, double dt)
     return (orbit_xyz){p.x + dt * k.x, p.y + dt * k.y, p.z + dt * k.z};
 }
 
-static void orbit_step(double *x, double *y, double *z, const fractus_lorenz_params *params)
+static void orbit_step(double *x, double *y, double *z, const fractus_attractor_3d_params *params)
 {
     double a = params->sigma, b = params->rho, c = params->beta, dt = params->dt;
     if (!params->rossler) {
@@ -151,7 +151,7 @@ typedef struct projected_point {
     double x, y;
 } projected_point;
 
-static projected_point lorenz_project(const fractus_lorenz_params *params,
+static projected_point lorenz_project(const fractus_attractor_3d_params *params,
     double x, double y, double z, double z_center)
 {
     projected_point p;
@@ -203,7 +203,7 @@ static void lorenz_segment(fractus_framebuffer *fb, const fractus_attractor_wind
 
 fractus_status fractus_fractal_render_lorenz(
     fractus_framebuffer *framebuffer,
-    const fractus_lorenz_params *params)
+    const fractus_attractor_3d_params *params)
 {
     return fractus_fractal_render_lorenz_view(framebuffer, params, NULL);
 }
@@ -233,7 +233,7 @@ void fractus_lorenz_cache_clear(fractus_lorenz_cache *cache)
     *cache = (fractus_lorenz_cache){0};
 }
 
-static int same_orbit(const fractus_lorenz_params *a, const fractus_lorenz_params *b)
+static int same_orbit(const fractus_attractor_3d_params *a, const fractus_attractor_3d_params *b)
 {
     return a->rossler == b->rossler && a->sigma == b->sigma && a->rho == b->rho && a->beta == b->beta &&
         a->dt == b->dt && a->iterations == b->iterations &&
@@ -242,7 +242,7 @@ static int same_orbit(const fractus_lorenz_params *a, const fractus_lorenz_param
 
 /* Keep the recent trajectory in a circular buffer. Only new samples
    require integration, even while the user moves the camera. */
-int fractus_lorenz_draw_trail(fractus_framebuffer *fb, const fractus_lorenz_params *camera,
+int fractus_lorenz_draw_trail(fractus_framebuffer *fb, const fractus_attractor_3d_params *camera,
     fractus_lorenz_cache *cache, uint64_t now_ms)
 {
     if (!cache->samples || !same_orbit(camera, &cache->source) ||
@@ -316,7 +316,7 @@ int fractus_lorenz_draw_trail(fractus_framebuffer *fb, const fractus_lorenz_para
     return 1;
 }
 
-static void redraw_orbit(fractus_framebuffer *fb, const fractus_lorenz_params *params,
+static void redraw_orbit(fractus_framebuffer *fb, const fractus_attractor_3d_params *params,
     const fractus_lorenz_cache *cache)
 {
     /* Project the basis once per view, including the offset of planar views. */
@@ -343,14 +343,14 @@ static void redraw_orbit(fractus_framebuffer *fb, const fractus_lorenz_params *p
 }
 
 fractus_status fractus_fractal_render_lorenz_view(
-    fractus_framebuffer *framebuffer, const fractus_lorenz_params *params,
+    fractus_framebuffer *framebuffer, const fractus_attractor_3d_params *params,
     fractus_attractor_window *visible)
 {
     return fractus_lorenz_render_cached(framebuffer, params, visible, NULL);
 }
 
 fractus_status fractus_lorenz_render_cached(
-    fractus_framebuffer *framebuffer, const fractus_lorenz_params *params,
+    fractus_framebuffer *framebuffer, const fractus_attractor_3d_params *params,
     fractus_attractor_window *visible, fractus_lorenz_cache *cache)
 {
     int32_t width;
@@ -575,8 +575,18 @@ typedef struct map_bounds {
     map_point start, min, max;
 } map_bounds;
 
-static map_point map_step(map_point p, const fractus_henon_params *params)
+static double gumowski_g(double x, double mu)
 {
+    double square = x * x;
+    return mu * x + 2.0 * (1.0 - mu) * square / (1.0 + square);
+}
+
+static map_point map_step(map_point p, const fractus_attractor_2d_params *params)
+{
+    if (params->kind == FRACTUS_MAP_GUMOWSKI_MIRA) {
+        double x = p.y + params->a * p.y * (1.0 - params->b * p.y * p.y) + gumowski_g(p.x, params->mu);
+        return (map_point){x, gumowski_g(x, params->mu) - p.x};
+    }
     if (params->kind == FRACTUS_MAP_IKEDA) {
         double angle = params->b - 6.0 / (1.0 + p.x * p.x + p.y * p.y);
         double c = cos(angle), s = sin(angle);
@@ -630,7 +640,7 @@ static void map_trail_palette(fractus_framebuffer *fb)
     fb->palette_dirty = 1;
 }
 
-int fractus_map_draw_trail(fractus_framebuffer *fb, const fractus_henon_params *params,
+int fractus_map_draw_trail(fractus_framebuffer *fb, const fractus_attractor_2d_params *params,
     fractus_map_trail **trail, uint64_t now_ms, int new_background)
 {
     const fractus_attractor_window *v = &params->window;
@@ -709,12 +719,14 @@ int fractus_attractor_window_valid(const fractus_attractor_window *window)
         isfinite(window->xmax - window->xmin) && isfinite(window->ymax - window->ymin);
 }
 
-static fractus_status map_measure(const fractus_henon_params *params, map_bounds *bounds,
+static fractus_status map_measure(const fractus_attractor_2d_params *params, map_bounds *bounds,
     const fractus_render_progress *progress)
 {
     if (!params || (params->window.enabled && !fractus_attractor_window_valid(&params->window)) ||
         !isfinite(params->a) || !isfinite(params->b) ||
-        (params->kind != FRACTUS_MAP_HENON && params->kind != FRACTUS_MAP_IKEDA) ||
+        (params->kind != FRACTUS_MAP_HENON && params->kind != FRACTUS_MAP_IKEDA &&
+            params->kind != FRACTUS_MAP_GUMOWSKI_MIRA) ||
+        (params->kind == FRACTUS_MAP_GUMOWSKI_MIRA && !isfinite(params->mu)) ||
         (params->kind == FRACTUS_MAP_IKEDA && (params->a < 0 || params->a > 1)) ||
         !isfinite(params->x0) || !isfinite(params->y0) ||
         !params->iterations || params->iterations > FRACTUS_HENON_MAX_STEPS ||
@@ -749,24 +761,24 @@ static fractus_status map_measure(const fractus_henon_params *params, map_bounds
     return FRACTUS_STATUS_OK;
 }
 
-int fractus_henon_valid(const fractus_henon_params *params)
+int fractus_henon_valid(const fractus_attractor_2d_params *params)
 {
     /* Keep form submission and loading metadata bounded even for 10^12 points. */
     if (!params || params->iterations > FRACTUS_HENON_MAX_STEPS) return 0;
-    fractus_henon_params sample = *params;
+    fractus_attractor_2d_params sample = *params;
     if (sample.iterations > MAP_BLOCK) sample.iterations = MAP_BLOCK;
     map_bounds bounds;
     return map_measure(&sample, &bounds, NULL) == FRACTUS_STATUS_OK;
 }
 
 fractus_status fractus_fractal_render_henon(
-    fractus_framebuffer *fb, const fractus_henon_params *params)
+    fractus_framebuffer *fb, const fractus_attractor_2d_params *params)
 {
     return fractus_fractal_render_henon_progress(fb, params, NULL, NULL);
 }
 
 fractus_status fractus_fractal_render_henon_progress(
-    fractus_framebuffer *fb, const fractus_henon_params *params,
+    fractus_framebuffer *fb, const fractus_attractor_2d_params *params,
     const fractus_render_progress *progress, fractus_attractor_window *visible)
 {
     map_bounds bounds = {0};
