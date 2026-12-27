@@ -38,9 +38,10 @@ En el menú principal puedes cambiar la **Resolución de los dibujos** y el **Fo
 
 | Control | Acción |
 |---|---|
-| Rueda del ratón | Acercar o alejar el plano en Mandelbrot, Julia y biomorfos |
-| Arrastre con el botón derecho | Desplazar el plano |
-| `G` | Grabar el dibujo actual |
+| Rueda del ratón | Acercar o alejar el punto de vista |
+| Arrastre con el botón derecho | Desplazar el punto de vista |
+| `S` | Seleccionar un nuevo punto de vista mediante una zona rectangular definida con dos clicks adicionales de ratón: el primero marca la esquina superior-izquierda y el segundo la esquina inferior-derecha |
+| `G` | Grabar el dibujo actual en pantalla |
 | `F` | Activar o detener la rotación de la paleta |
 | `+` y `-` | Ajustar la velocidad de rotación |
 | Retroceso | Invertir el sentido de rotación |
@@ -49,13 +50,14 @@ En el menú principal puedes cambiar la **Resolución de los dibujos** y el **Fo
 | `H` | Mostrar u ocultar la ayuda al pie del dibujo |
 | Esc | Cancelar una selección en curso o volver al menú desde el dibujo |
 
-En **Atractores dinámicos**, elige **Ikeda** para dibujar el mapa bidimensional. El valor inicial de `u` es 0,9 y la fase es 0,4 radianes. El exponente 6 genera un millón de puntos. Puedes cambiarlo entre 2 y 12, ampliar con la rueda o con **S** y guardar el dibujo y sus parámetros con **G**.
+### Controles adicionales en conjuntos específicos
 
-En **Atractores dinámicos**, elige **Rossler** para explorar el sistema de Rössler. La vista inicial utiliza a = 0,20, b = 0,20, c = 5,70, paso 0,01 y 50 000 iteraciones. El color representa la altura Z.
+Para rotar el plano donde se proyectan los aceleradores tridimensionales, mantén pulsado el botón izquierdo y mueve el ratón en vertical o en horizontal para definir la orientación. La rueda tiene función de zoom sobre el punto donde está el puntero del ratón.
 
-En Lorenz y Rössler, pulsa **A** para animar el dibujo con una estela que se desvanece. Pulsa **A** de nuevo para volver al dibujo completo conservando la orientación y el zoom.
 
-Para girar la vista, mantén pulsado el botón izquierdo y arrastra desde la perspectiva elegida. La rueda conserva su función de zoom. Pulsa **S** para seleccionar una zona o **G** para guardar la vista actual.
+En Hénon e Ikeda, pulsa **A** para ver una estela de puntos sobre el dibujo atenuado. La órbita comienza con un punto y cada punto se desvanece en cuatro segundos. Pulsa **A** de nuevo para recuperar el dibujo completo conservando el punto de vista inicial.
+
+En Lorenz y Rössler, pulsa **A** para animar el dibujo con una estela que se desvanece siguiendo la trayectoria de los puntos. Pulsa **A** de nuevo para volver al dibujo completo conservando el punto de vista y la orientación iniciales.
 
 ### Grabar una animación de Julia en MP4
 
