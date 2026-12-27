@@ -332,11 +332,17 @@ static int test_henon_rendering(void)
 {
     uint8_t pixels[101 * 105];
     fractus_framebuffer fb = {0};
-    fractus_henon_params p = {1.4, 0.3, 0, 0, 0, 3, 10, 21, {0}};
+    fractus_henon_params p = {1.4, 0.3, 0, 0, 0, 3, 10, 21, {0}, FRACTUS_MAP_HENON};
     fb.initialized = 1;
     fb.size = (fractus_size_u32){101, 101};
     fb.pitch_pixels = 105;
     fb.index_pixels = pixels;
+    fractus_henon_params ikeda = {0.9, 0.4, 0, 0, 0, 2, 10, 21, {1, -2, 2, -2, 2}, FRACTUS_MAP_IKEDA};
+    TEST_ASSERT(fractus_fractal_render_henon(&fb, &ikeda) == FRACTUS_STATUS_OK, "Ikeda render");
+    /* First two iterates from the origin: (1,0) and (0.2288,-0.4640). */
+    TEST_ASSERT(pixels[50 * 105 + 75] == 30 && pixels[62 * 105 + 56] == 10, "Ikeda orbit");
+    ikeda.a = 1.01;
+    TEST_ASSERT(!fractus_henon_valid(&ikeda), "Reject invalid Ikeda contraction");
     memset(pixels, 99, sizeof(pixels));
     TEST_ASSERT(fractus_fractal_render_henon(&fb, &p) == FRACTUS_STATUS_OK, "Henon render");
     /* (1, 0), (-0.4, 0.3), (1.076, -0.12) in a 90 pixel span. */

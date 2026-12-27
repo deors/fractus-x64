@@ -296,6 +296,7 @@ void fractus_app_fill_drawing_hud(
             case FRACTUS_GRAPHIC_KIND_PLASMA_RECTANGULAR:
             case FRACTUS_GRAPHIC_KIND_PLASMA_FRACTINT:
             case FRACTUS_GRAPHIC_KIND_PLASMA_CIRCULAR:
+            case FRACTUS_GRAPHIC_KIND_IKEDA:
             case FRACTUS_GRAPHIC_KIND_HENON:
             case FRACTUS_GRAPHIC_KIND_ROSSLER:
             case FRACTUS_GRAPHIC_KIND_LORENZ:
@@ -903,10 +904,11 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
             (int)metadata->params.plasma_circular.circle_count, (int)metadata->params.plasma_circular.max_radius);
         break;
 
+    case FRACTUS_GRAPHIC_KIND_IKEDA:
     case FRACTUS_GRAPHIC_KIND_HENON:
-        (void)snprintf(title, sizeof(title), "Atractor de Henon");
+        (void)snprintf(title, sizeof(title), "Atractor de %s", metadata->kind == FRACTUS_GRAPHIC_KIND_IKEDA ? "Ikeda" : "Henon");
         (void)snprintf(lines[line_count++], sizeof(lines[0]), "Resolucion: %ux%u", (unsigned)metadata->width, (unsigned)metadata->height);
-        (void)snprintf(lines[line_count++], sizeof(lines[0]), "a: %.6g | b: %.6g", metadata->params.henon.a, metadata->params.henon.b);
+        (void)snprintf(lines[line_count++], sizeof(lines[0]), metadata->kind == FRACTUS_GRAPHIC_KIND_IKEDA ? "u: %.6g | Fase: %.6g" : "a: %.6g | b: %.6g", metadata->params.henon.a, metadata->params.henon.b);
         (void)snprintf(lines[line_count++], sizeof(lines[0]), "Inicio: (%.6g, %.6g)", metadata->params.henon.x0, metadata->params.henon.y0);
         (void)snprintf(lines[line_count++], sizeof(lines[0]), "Descarte: %u | Puntos: %llu",
             (unsigned)metadata->params.henon.burn_in, (unsigned long long)metadata->params.henon.iterations);

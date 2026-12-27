@@ -124,7 +124,8 @@ void fractus_app_draw_attractor(fractus_app_state *state, fractus_drawing_frame 
         state->drawing_footer_visible = 0;
         state->graphic_metadata_panel_visible = 0;
     }
-    fractus_henon_params current = state->henon_params;
+    fractus_henon_params current = state->attractor_selected_method == FRACTUS_APP_ATTRACTOR_METHOD_IKEDA
+        ? state->ikeda_params : state->henon_params;
     fractus_lorenz_params lorenz = state->lorenz_camera;
     current.window = lorenz.window = state->attractor_visible;
 

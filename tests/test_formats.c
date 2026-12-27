@@ -255,7 +255,7 @@ static int test_graphic_metadata_json_save(void)
 static int test_henon_metadata(void)
 {
     const char *path = "test_henon.json";
-    fractus_henon_params p = {1.3999999999999997, 0.3, -0.1, 0.02, 75, FRACTUS_HENON_MAX_STEPS, 8, 200, {1, -1.2, 0.4, -0.123, 0.3}};
+    fractus_henon_params p = {1.3999999999999997, 0.3, -0.1, 0.02, 75, FRACTUS_HENON_MAX_STEPS, 8, 200, {1, -1.2, 0.4, -0.123, 0.3}, FRACTUS_MAP_HENON};
     fractus_graphic_metadata saved = fractus_graphic_metadata_from_henon(&p, 640, 480), loaded;
     TEST_ASSERT(fractus_graphic_metadata_save_json(path, &saved) == FRACTUS_STATUS_OK, "Save Henon");
     TEST_ASSERT(fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK, "Load Henon");
@@ -266,6 +266,16 @@ static int test_henon_metadata(void)
                 q.palette_span == p.palette_span && q.window.enabled &&
                 q.window.xmin == p.window.xmin && q.window.xmax == p.window.xmax &&
                 q.window.ymin == p.window.ymin && q.window.ymax == p.window.ymax, "Henon round trip");
+    p.kind = FRACTUS_MAP_IKEDA;
+    p.a = 0.9;
+    p.b = 0.4;
+    saved = fractus_graphic_metadata_from_henon(&p, 640, 480);
+    TEST_ASSERT(fractus_graphic_metadata_save_json(path, &saved) == FRACTUS_STATUS_OK &&
+                fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK &&
+                loaded.kind == FRACTUS_GRAPHIC_KIND_IKEDA && loaded.params.henon.kind == FRACTUS_MAP_IKEDA &&
+                loaded.params.henon.a == p.a && loaded.params.henon.b == p.b &&
+                loaded.params.henon.iterations == p.iterations && loaded.params.henon.window.xmin == p.window.xmin,
+                "Ikeda round trip");
     fractus_lorenz_params lorenz = {.sigma = 10, .rho = 28, .beta = 8.0 / 3.0, .dt = 0.01,
         .iterations = 10000, .window = {1, -12.125, 3.5, 15, 42}};
     saved = fractus_graphic_metadata_from_lorenz(&lorenz, 640, 480);

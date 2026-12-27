@@ -80,6 +80,7 @@ const char *fractus_app_attractor_method_name(fractus_app_attractor_method metho
 
 fractus_status fractus_app_run_attractors_menu_view(
     fractus_lorenz_params *rossler_params,
+    fractus_henon_params *ikeda_params,
     fractus_framebuffer *framebuffer,
     const fractus_font_library *fonts,
     fractus_ui_context *ui,

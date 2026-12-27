@@ -69,13 +69,20 @@ fractus_status fractus_fractal_render_lorenz(
     fractus_framebuffer *framebuffer,
     const fractus_lorenz_params *params);
 
+typedef enum fractus_map_kind {
+    FRACTUS_MAP_HENON,
+    FRACTUS_MAP_IKEDA
+} fractus_map_kind;
+
 typedef struct fractus_henon_params {
+    /* Hénon: a, b. Ikeda: contraction u and phase in radians. */
     double a, b;
     double x0, y0;
     uint32_t burn_in;
     uint64_t iterations;
     uint16_t palette_offset, palette_span;
     fractus_attractor_window window;
+    fractus_map_kind kind;
 } fractus_henon_params;
 
 #define FRACTUS_HENON_MIN_EXPONENT 2

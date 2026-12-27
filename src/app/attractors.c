@@ -365,19 +365,24 @@ static int read_henon_exponent(const fractus_ui_numeric_field *field)
     return (int)value;
 }
 
-static void init_henon_field(fractus_ui_numeric_field *field, int index, double value)
+static void init_map_field(fractus_ui_numeric_field *field, int index, double value, int ikeda)
 {
     fractus_rect_i32 rect = {attractor_x0 + 264, attractor_y0 + 48 + 26 * index, 60, 20};
     if (index == 2) {
         (void)fractus_ui_numeric_field_init_int(field, rect, (int32_t)value,
             FRACTUS_HENON_MIN_EXPONENT, FRACTUS_HENON_MAX_EXPONENT);
     } else {
-        (void)fractus_ui_numeric_field_init_float(field, rect, value, -2.0, 2.0, 4);
+        if (ikeda && index == 0) {
+            (void)fractus_ui_numeric_field_init_float(field, rect, value, 0.0, 1.0, 4);
+        } else {
+            (void)fractus_ui_numeric_field_init_float(field, rect, value, -2.0, 2.0, 4);
+        }
     }
 }
 
 fractus_status fractus_app_run_attractors_menu_view(
     fractus_lorenz_params *rossler_params,
+    fractus_henon_params *ikeda_params,
     fractus_framebuffer *framebuffer,
     const fractus_font_library *fonts,
     fractus_ui_context *ui,
@@ -397,7 +402,7 @@ fractus_status fractus_app_run_attractors_menu_view(
     const int32_t y0 = attractor_y0;
 
     if (framebuffer == NULL || fonts == NULL || ui == NULL ||
-        rossler_params == NULL || lorenz_params == NULL || lorenz_pending == NULL || henon_params == NULL || attractor_fields == NULL || selected_method == NULL || view == NULL) {
+        ikeda_params == NULL || rossler_params == NULL || lorenz_params == NULL || lorenz_pending == NULL || henon_params == NULL || attractor_fields == NULL || selected_method == NULL || view == NULL) {
         return FRACTUS_STATUS_INVALID_ARGUMENT;
     }
 
@@ -417,12 +422,24 @@ fractus_status fractus_app_run_attractors_menu_view(
     if (fractus_ui_menu(ui, options, method_count + 2u, &selected_menu, &cancelled)) {
         if (cancelled || selected_menu == (int)(method_count + 1u)) {
             *view = FRACTUS_APP_VIEW_MAIN_MENU;
-        } else if (selected_menu == FRACTUS_APP_ATTRACTOR_METHOD_HENON) {
-            *selected_method = FRACTUS_APP_ATTRACTOR_METHOD_HENON;
-            init_henon_field(&attractor_fields->henon[0], 0, henon_params->a);
-            init_henon_field(&attractor_fields->henon[1], 1, henon_params->b);
-            init_henon_field(&attractor_fields->henon[2], 2, henon_exponent(henon_params->iterations));
-            fractus_attractor_panel_init(&attractor_fields->panel, henon_params->window, 0, FRACTUS_LORENZ_PROJECTION_XY);
+        } else if (selected_menu == FRACTUS_APP_ATTRACTOR_METHOD_HENON ||
+                   selected_menu == FRACTUS_APP_ATTRACTOR_METHOD_IKEDA) {
+            int ikeda = selected_menu == FRACTUS_APP_ATTRACTOR_METHOD_IKEDA;
+            *selected_method = (fractus_app_attractor_method)selected_menu;
+            if (ikeda && ikeda_params->kind != FRACTUS_MAP_IKEDA) {
+                *ikeda_params = (fractus_henon_params){
+                    0.9, 0.4, 0, 0, 1000, 1000000, 1, 255, {0}, FRACTUS_MAP_IKEDA};
+            }
+            const fractus_henon_params *map = ikeda ? ikeda_params : henon_params;
+            init_map_field(&attractor_fields->henon[0], 0, map->a, ikeda);
+            init_map_field(&attractor_fields->henon[1], 1, map->b, ikeda);
+            init_map_field(&attractor_fields->henon[2], 2, henon_exponent(map->iterations), ikeda);
+            fractus_attractor_window window = map->window;
+            if (ikeda && !window.enabled) {
+                window = (fractus_attractor_window){1, -1, 2, -2, 1.5};
+            }
+            fractus_attractor_panel_init(&attractor_fields->panel, window, 0, FRACTUS_LORENZ_PROJECTION_XY);
+            attractor_fields->panel.manual = map->window.enabled;
             attractor_fields->henon_error = 0;
             *view = FRACTUS_APP_VIEW_ATTRACTORS_CONFIG;
         } else if (selected_menu == FRACTUS_APP_ATTRACTOR_METHOD_LORENZ ||
@@ -894,12 +911,14 @@ static fractus_status fractus_app_run_lorenz_config_view(
     return FRACTUS_STATUS_OK;
 }
 
-static fractus_status run_henon_config(
+static fractus_status run_map_config(
     fractus_framebuffer *fb, const fractus_font_library *fonts, fractus_ui_context *ui,
     fractus_henon_params *params, fractus_app_attractor_fields *fields, fractus_app_view *view)
 {
     const int32_t x = attractor_x0, y = attractor_y0;
-    const char *labels[] = {"a (-2-2)", "b (-2-2)", "Puntos (exponente 2-12)"};
+    int ikeda = params->kind == FRACTUS_MAP_IKEDA;
+    fractus_app_attractor_method method = ikeda ? FRACTUS_APP_ATTRACTOR_METHOD_IKEDA : FRACTUS_APP_ATTRACTOR_METHOD_HENON;
+    const char *labels[] = {ikeda ? "u (0-1)" : "a (-2-2)", ikeda ? "Fase (-2-2)" : "b (-2-2)", "Puntos (exponente 2-12)"};
     enum { HENON_DRAW = 6, HENON_CANCEL, HENON_BUTTONS };
     fractus_app_menu_entry entries[HENON_BUTTONS] = {
         {FRACTUS_APP_RECT(x + 329, y + 48, x + 359, y + 68), 8u, 0u, "-"},
@@ -916,9 +935,9 @@ static fractus_status run_henon_config(
     fractus_app_build_options_from_entries(options, entries, HENON_BUTTONS);
     size_t count = HENON_BUTTONS + fractus_attractor_panel_options(&fields->panel, options + HENON_BUTTONS);
     int active = fractus_ui_active_menu_index(ui, options, count);
-    if (fractus_app_render_attractors_base(fb, fonts, FRACTUS_APP_ATTRACTOR_METHOD_HENON, 1) != FRACTUS_STATUS_OK ||
+    if (fractus_app_render_attractors_base(fb, fonts, method, 1) != FRACTUS_STATUS_OK ||
         fractus_ui_draw_group_box(fb, fonts, x + 123, y + 32, x + 404, y + 314,
-            8u, 0u, "Parámetros del atractor de Hénon") != FRACTUS_STATUS_OK ||
+            8u, 0u, ikeda ? "Parámetros del atractor de Ikeda" : "Parámetros del atractor de Hénon") != FRACTUS_STATUS_OK ||
         fractus_attractor_panel_draw(&fields->panel, fb, fonts, ui, active - HENON_BUTTONS,
             FRACTUS_LORENZ_PROJECTION_XY, &panel_editing) != FRACTUS_STATUS_OK ||
         fractus_ui_draw_button_list(fb, fonts, entries, HENON_BUTTONS, active < HENON_BUTTONS ? active : -1) != FRACTUS_STATUS_OK) {
@@ -967,7 +986,7 @@ static fractus_status run_henon_config(
         }
     }
     if (click && fractus_ui_point_in_rect(ui->release_event.position,
-            fractus_app_attractor_method_buttons[FRACTUS_APP_ATTRACTOR_METHOD_HENON].bounds)) {
+            fractus_app_attractor_method_buttons[method].bounds)) {
         *view = FRACTUS_APP_VIEW_ATTRACTORS_MENU;
         return FRACTUS_STATUS_OK;
     }
@@ -1007,9 +1026,11 @@ static fractus_status run_henon_config(
             value = fractus_app_clamp_i32(exponent + direction,
                 FRACTUS_HENON_MIN_EXPONENT, FRACTUS_HENON_MAX_EXPONENT);
         } else {
-            value = fractus_app_clamp_f64(value + direction * 0.01, -2.0, 2.0);
+            value = ikeda && index == 0
+                ? fractus_app_clamp_f64(value + direction * 0.01, 0.0, 1.0)
+                : fractus_app_clamp_f64(value + direction * 0.01, -2.0, 2.0);
         }
-        init_henon_field(&fields->henon[index], index, value);
+        init_map_field(&fields->henon[index], index, value, ikeda);
     }
     return FRACTUS_STATUS_OK;
 }
@@ -1029,8 +1050,8 @@ fractus_status fractus_app_run_attractors_config_view(
         return FRACTUS_STATUS_INVALID_ARGUMENT;
     }
 
-    if (*selected_method == FRACTUS_APP_ATTRACTOR_METHOD_HENON) {
-        return run_henon_config(framebuffer, fonts, ui, henon_params, attractor_fields, view);
+    if (*selected_method == FRACTUS_APP_ATTRACTOR_METHOD_HENON || *selected_method == FRACTUS_APP_ATTRACTOR_METHOD_IKEDA) {
+        return run_map_config(framebuffer, fonts, ui, henon_params, attractor_fields, view);
     }
 
     if (*selected_method == FRACTUS_APP_ATTRACTOR_METHOD_LORENZ ||

@@ -49,6 +49,8 @@ En el menú principal puedes cambiar la **Resolución de los dibujos** y el **Fo
 | `H` | Mostrar u ocultar la ayuda al pie del dibujo |
 | Esc | Cancelar una selección en curso o volver al menú desde el dibujo |
 
+En **Atractores dinámicos**, elige **Ikeda** para dibujar el mapa bidimensional. El valor inicial de `u` es 0,9 y la fase es 0,4 radianes. El exponente 6 genera un millón de puntos. Puedes cambiarlo entre 2 y 12, ampliar con la rueda o con **S** y guardar el dibujo y sus parámetros con **G**.
+
 En **Atractores dinámicos**, elige **Rossler** para explorar el sistema de Rössler. La vista inicial utiliza a = 0,20, b = 0,20, c = 5,70, paso 0,01 y 50 000 iteraciones. El color representa la altura Z.
 
 En Lorenz y Rössler, pulsa **A** para animar el dibujo con una estela que se desvanece. Pulsa **A** de nuevo para volver al dibujo completo conservando la orientación y el zoom.

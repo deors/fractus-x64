@@ -370,7 +370,9 @@ static void fractus_app_transition(fractus_app_state *state, fractus_app_view pr
                 ? state->rossler_params : state->lorenz_params;
             state->lorenz_dragging = 0;
             state->attractor_visible = state->view == FRACTUS_APP_VIEW_HENON
-                ? state->henon_params.window : state->lorenz_camera.window;
+                ? (state->attractor_selected_method == FRACTUS_APP_ATTRACTOR_METHOD_IKEDA
+                    ? state->ikeda_params.window : state->henon_params.window)
+                : state->lorenz_camera.window;
             fractus_app_zoom_history_clear(&state->zoom_history);
             state->zone_selection.active = 0;
             state->zone_selection.has_first_corner = 0;
@@ -603,6 +605,7 @@ void fractus_app_dispatch(fractus_app_state *state)
     } else if (state->view == FRACTUS_APP_VIEW_ATTRACTORS_MENU) {
         if (fractus_app_run_attractors_menu_view(
                 &state->rossler_params,
+                &state->ikeda_params,
                 &state->core.ui_framebuffer,
                 &state->fonts,
                 &state->ui,
@@ -623,7 +626,8 @@ void fractus_app_dispatch(fractus_app_state *state)
                 state->attractor_selected_method == FRACTUS_APP_ATTRACTOR_METHOD_ROSSLER
                     ? &state->rossler_params : &state->lorenz_params,
                 &state->lorenz_pending,
-                &state->henon_params,
+                state->attractor_selected_method == FRACTUS_APP_ATTRACTOR_METHOD_IKEDA
+                    ? &state->ikeda_params : &state->henon_params,
                 &state->attractor_fields,
                 &state->attractor_selected_method,
                 &state->view) != FRACTUS_STATUS_OK) {

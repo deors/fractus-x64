@@ -567,26 +567,32 @@ fractus_status fractus_lorenz_render_cached(
     return FRACTUS_STATUS_OK;
 }
 
-typedef struct henon_point {
+typedef struct map_point {
     double x, y;
-} henon_point;
+} map_point;
 
-typedef struct henon_bounds {
-    henon_point start, min, max;
-} henon_bounds;
+typedef struct map_bounds {
+    map_point start, min, max;
+} map_bounds;
 
-static henon_point henon_step(henon_point p, const fractus_henon_params *params)
+static map_point map_step(map_point p, const fractus_henon_params *params)
 {
-    return (henon_point){1.0 - params->a * p.x * p.x + p.y, params->b * p.x};
+    if (params->kind == FRACTUS_MAP_IKEDA) {
+        double angle = params->b - 6.0 / (1.0 + p.x * p.x + p.y * p.y);
+        double c = cos(angle), s = sin(angle);
+        return (map_point){1.0 + params->a * (p.x * c - p.y * s),
+                             params->a * (p.x * s + p.y * c)};
+    }
+    return (map_point){1.0 - params->a * p.x * p.x + p.y, params->b * p.x};
 }
 
 /* Both passes report in blocks so the progress API can keep 32-bit counters. */
-#define HENON_BLOCK 65536u
+#define MAP_BLOCK 65536u
 
-static int henon_cancelled(const fractus_render_progress *progress, uint64_t done, uint64_t total)
+static int map_cancelled(const fractus_render_progress *progress, uint64_t done, uint64_t total)
 {
-    return fractus_render_progress_report(progress, (uint32_t)(done / HENON_BLOCK),
-        (uint32_t)((2 * total + HENON_BLOCK - 1) / HENON_BLOCK));
+    return fractus_render_progress_report(progress, (uint32_t)(done / MAP_BLOCK),
+        (uint32_t)((2 * total + MAP_BLOCK - 1) / MAP_BLOCK));
 }
 
 int fractus_attractor_window_valid(const fractus_attractor_window *window)
@@ -595,11 +601,13 @@ int fractus_attractor_window_valid(const fractus_attractor_window *window)
         isfinite(window->xmax - window->xmin) && isfinite(window->ymax - window->ymin);
 }
 
-static fractus_status henon_measure(const fractus_henon_params *params, henon_bounds *bounds,
+static fractus_status map_measure(const fractus_henon_params *params, map_bounds *bounds,
     const fractus_render_progress *progress)
 {
     if (!params || (params->window.enabled && !fractus_attractor_window_valid(&params->window)) ||
         !isfinite(params->a) || !isfinite(params->b) ||
+        (params->kind != FRACTUS_MAP_HENON && params->kind != FRACTUS_MAP_IKEDA) ||
+        (params->kind == FRACTUS_MAP_IKEDA && (params->a < 0 || params->a > 1)) ||
         !isfinite(params->x0) || !isfinite(params->y0) ||
         !params->iterations || params->iterations > FRACTUS_HENON_MAX_STEPS ||
         params->burn_in > FRACTUS_HENON_MAX_BURN_IN || !params->palette_span ||
@@ -608,16 +616,16 @@ static fractus_status henon_measure(const fractus_henon_params *params, henon_bo
         return FRACTUS_STATUS_INVALID_ARGUMENT;
     }
 
-    henon_point p = {params->x0, params->y0};
+    map_point p = {params->x0, params->y0};
     for (uint64_t i = 0; i < params->burn_in + params->iterations; ++i) {
-        if (i >= params->burn_in && (i - params->burn_in) % HENON_BLOCK == 0 &&
-            henon_cancelled(progress, i - params->burn_in, params->iterations)) {
+        if (i >= params->burn_in && (i - params->burn_in) % MAP_BLOCK == 0 &&
+            map_cancelled(progress, i - params->burn_in, params->iterations)) {
             return FRACTUS_STATUS_CANCELLED;
         }
         if (i == params->burn_in) {
             bounds->start = p;
         }
-        p = henon_step(p, params);
+        p = map_step(p, params);
         if (!isfinite(p.x) || !isfinite(p.y) || fabs(p.x) > 1e100 || fabs(p.y) > 1e100) {
             return FRACTUS_STATUS_INVALID_ARGUMENT;
         }
@@ -638,9 +646,9 @@ int fractus_henon_valid(const fractus_henon_params *params)
     /* Keep form submission and loading metadata bounded even for 10^12 points. */
     if (!params || params->iterations > FRACTUS_HENON_MAX_STEPS) return 0;
     fractus_henon_params sample = *params;
-    if (sample.iterations > HENON_BLOCK) sample.iterations = HENON_BLOCK;
-    henon_bounds bounds;
-    return henon_measure(&sample, &bounds, NULL) == FRACTUS_STATUS_OK;
+    if (sample.iterations > MAP_BLOCK) sample.iterations = MAP_BLOCK;
+    map_bounds bounds;
+    return map_measure(&sample, &bounds, NULL) == FRACTUS_STATUS_OK;
 }
 
 fractus_status fractus_fractal_render_henon(
@@ -653,13 +661,13 @@ fractus_status fractus_fractal_render_henon_progress(
     fractus_framebuffer *fb, const fractus_henon_params *params,
     const fractus_render_progress *progress, fractus_attractor_window *visible)
 {
-    henon_bounds bounds = {0};
+    map_bounds bounds = {0};
     if (!fb || !fb->initialized || !fb->index_pixels || !fb->size.width || !fb->size.height ||
         fb->pitch_pixels < fb->size.width) {
         return FRACTUS_STATUS_INVALID_ARGUMENT;
     }
 
-    fractus_status status = henon_measure(params, &bounds, progress);
+    fractus_status status = map_measure(params, &bounds, progress);
     if (status != FRACTUS_STATUS_OK) return status;
 
     const double w = fb->size.width - 1u, h = fb->size.height - 1u;
@@ -680,19 +688,19 @@ fractus_status fractus_fractal_render_henon_progress(
     }
     const unsigned first = params->palette_offset ? params->palette_offset : 1u;
     const unsigned last = params->palette_offset + params->palette_span - 1u;
-    henon_point p = bounds.start;
+    map_point p = bounds.start;
 
     for (uint32_t row = 0; row < fb->size.height; ++row) {
         memset(fb->index_pixels + (size_t)row * fb->pitch_pixels, 0, fb->size.width);
     }
     for (uint64_t i = 0; i < params->iterations; ++i) {
-        if (i % HENON_BLOCK == 0) {
+        if (i % MAP_BLOCK == 0) {
             fb->pixels_dirty = 1;
-            if (henon_cancelled(progress, params->iterations + i, params->iterations)) {
+            if (map_cancelled(progress, params->iterations + i, params->iterations)) {
                 return FRACTUS_STATUS_CANCELLED;
             }
         }
-        p = henon_step(p, params);
+        p = map_step(p, params);
         if (p.x < window.xmin || p.x > window.xmax || p.y < window.ymin || p.y > window.ymax) {
             continue;
         }
