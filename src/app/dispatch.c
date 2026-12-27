@@ -37,7 +37,8 @@ static void fractus_app_dispatch_drawing(fractus_app_state *state)
             state->zone_selection.has_first_corner = 0;
             selection_cancelled = 1;
         } else if (escape_pressed ||
-            (right_click && (fractus_app_view_is_attractor(state->view) || !fractus_app_view_supports_zone_selection(state->view)))) {
+            (fractus_app_view_is_attractor(state->view) && fractus_app_attractor_right_click(state)) ||
+            (right_click && !fractus_app_view_supports_zone_selection(state->view))) {
             state->zone_selection.active = 0;
             state->zone_selection.has_first_corner = 0;
             fractus_app_clear_palette_flow(
@@ -379,6 +380,7 @@ static void fractus_app_transition(fractus_app_state *state, fractus_app_view pr
             state->attractor_needs_render = 1;
             state->lorenz_camera = *fractus_active_flow(state);
             state->lorenz_dragging = 0;
+            state->attractor_panning = 0;
             state->attractor_visible = state->view == FRACTUS_APP_VIEW_HENON
                 ? fractus_active_map(state)->window
                 : state->lorenz_camera.window;

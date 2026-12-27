@@ -39,8 +39,8 @@ En el menú principal puedes cambiar la **Resolución de los dibujos** y el **Fo
 | Control | Acción |
 |---|---|
 | Rueda del ratón | Acercar o alejar el punto de vista |
-| Arrastre con el botón derecho | Desplazar el punto de vista |
-| `S` | Seleccionar un nuevo punto de vista mediante una zona rectangular definida con dos clicks adicionales de ratón: el primero marca la esquina superior-izquierda y el segundo la esquina inferior-derecha |
+| Arrastre con el botón derecho | Desplazar el punto de vista; en el caso de conjuntos tridimensionales, mantiene la orientación de la proyección |
+| `S` | Seleccionar un nuevo punto de vista mediante una zona rectangular definida con dos clicks adicionales de ratón: el primero marca la esquina superior-izquierda y el segundo la esquina inferior-derecha; en el caso de conjuntos tridimensionales, mantiene la orientación de la proyección |
 | `G` | Grabar el dibujo actual en pantalla |
 | `F` | Activar o detener la rotación de la paleta |
 | `+` y `-` | Ajustar la velocidad de rotación |

@@ -131,6 +131,8 @@ typedef struct fractus_app_state {
     fractus_attractor_2d_params ikeda_params;
     fractus_attractor_2d_params gumowski_params;
     fractus_attractor_window attractor_visible;
+    int attractor_panning, attractor_pan_moved;
+    fractus_point_i32 attractor_pan_start, attractor_pan_end;
     fractus_lorenz_cache lorenz_cache;
     int lorenz_animating;
     int map_animating;

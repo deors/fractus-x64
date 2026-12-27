@@ -13,11 +13,13 @@ static void click(fractus_app_state *state, int x, int y)
     fractus_ui_context *ui = &state->ui;
     fractus_ui_begin_frame(ui);
     ui->press_pending = 1;
+    ui->press_event.buttons.right = 0;
     ui->press_event.buttons.left = 1;
     ui->press_event.position = (fractus_point_i32){x, y};
     fractus_app_dispatch(state);
     fractus_ui_begin_frame(ui);
     ui->release_pending = 1;
+    ui->release_event.buttons.right = 0;
     ui->release_event.buttons.left = 1;
     ui->release_event.position = ui->press_event.position;
     fractus_app_dispatch(state);
@@ -29,6 +31,51 @@ static void press_key(fractus_app_state *state, uint32_t key)
     state->ui.key_press_pending = 1;
     state->ui.key_pressed = key;
     fractus_app_dispatch(state);
+}
+
+static void right_button(fractus_app_state *state, int x, int y, int down)
+{
+    fractus_ui_context *ui = &state->ui;
+    fractus_ui_begin_frame(ui);
+    ui->pointer_position = (fractus_point_i32){x, y};
+    if (down && !ui->buttons_down.right) {
+        ui->press_event.buttons.left = 0;
+        ui->press_pending = ui->press_event.buttons.right = 1;
+        ui->press_event.position = ui->pointer_position;
+    } else if (!down) {
+        ui->release_event.buttons.left = 0;
+        ui->release_pending = ui->release_event.buttons.right = 1;
+        ui->release_event.position = ui->pointer_position;
+    }
+    ui->buttons_down.right = down;
+    fractus_app_dispatch(state);
+}
+
+static int check_pan(fractus_app_state *state)
+{
+    fractus_attractor_window initial = state->attractor_visible;
+    fractus_app_view view = state->view;
+    double angle = state->lorenz_camera.rot_y;
+    int count = state->zoom_history.count;
+    right_button(state, 100, 100, 1);
+    right_button(state, 120, 110, 1);
+    CHECK(state->attractor_panning && state->present_framebuffer == &state->zone_overlay_framebuffer);
+    CHECK(state->zoom_history.count == count && state->attractor_visible.xmin == initial.xmin);
+    right_button(state, 145, 130, 0);
+    fractus_attractor_window moved = state->attractor_visible;
+    CHECK(!state->attractor_panning && state->view == view && state->zoom_history.count == count + 1);
+    CHECK(moved.xmin < initial.xmin && moved.ymin > initial.ymin && state->lorenz_camera.rot_y == angle);
+    CHECK(fabs((moved.xmax - moved.xmin) - (initial.xmax - initial.xmin)) < 1e-10);
+    CHECK(fabs((moved.ymax - moved.ymin) - (initial.ymax - initial.ymin)) < 1e-10);
+    press_key(state, 'x');
+    CHECK(state->attractor_visible.xmin == initial.xmin && state->attractor_visible.ymin == initial.ymin);
+    press_key(state, 'z');
+    CHECK(state->attractor_visible.xmin == moved.xmin && state->attractor_visible.ymin == moved.ymin);
+    press_key(state, 's');
+    right_button(state, 100, 100, 1);
+    right_button(state, 100, 100, 0);
+    CHECK(state->view == view && !state->zone_selection.active && !state->attractor_panning);
+    return 0;
 }
 
 static int check_map_trail(fractus_app_state *state)
@@ -143,6 +190,7 @@ int main(void)
     press_key(&state, 'a');
     CHECK(!state.map_trail && state.attractor_visible.xmin == zoom.xmin);
     CHECK(!state.henon_params.window.enabled);
+    CHECK(check_pan(&state) == 0);
     press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
     CHECK(state.view != FRACTUS_APP_VIEW_HENON);
 
@@ -292,7 +340,10 @@ int main(void)
     CHECK(state.attractor_visible.xmin == -34);
     press_key(&state, 'z');
     CHECK(state.attractor_visible.ymax == 32 - center);
-    press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
+    CHECK(check_pan(&state) == 0);
+    right_button(&state, 100, 100, 1);
+    right_button(&state, 100, 100, 0);
+    CHECK(state.view == FRACTUS_APP_VIEW_MAIN_MENU);
     CHECK(!state.lorenz_cache.samples && !state.lorenz_cache.trail && !state.lorenz_animating);
     CHECK(memcmp(&original, &fb->palette, sizeof(original)) == 0);
 

@@ -12,6 +12,62 @@
 
 #include "core/plane.h"
 
+/* Defer the menu action until release so a drag can use the same button. */
+int fractus_app_attractor_right_click(fractus_app_state *state)
+{
+    const fractus_ui_context *ui = &state->ui;
+    const fractus_framebuffer *fb = &state->core.drawing_framebuffer;
+    if (state->zone_selection.active || state->lorenz_dragging || !state->zoom_history.count ||
+        ui->wheel_delta || ui->key_press_pending) {
+        state->attractor_panning = 0;
+        return 0;
+    }
+    if (fractus_app_pan_start(&state->platform, fb, ui, &state->attractor_pan_start)) {
+        state->attractor_panning = 1;
+        state->attractor_pan_moved = 0;
+        state->attractor_pan_end = state->attractor_pan_start;
+    }
+    if (!state->attractor_panning) return 0;
+
+    fractus_point_i32 start = state->attractor_pan_start;
+    fractus_app_pan_position(&state->platform, fb, ui, &state->attractor_pan_end);
+    fractus_point_i32 end = state->attractor_pan_end;
+    if (start.x != end.x || start.y != end.y) state->attractor_pan_moved = 1;
+    if (!fractus_app_pan_finished(ui)) return 0;
+
+    state->attractor_panning = 0;
+    if (!state->attractor_pan_moved)
+        return ui->release_pending && ui->release_event.buttons.right;
+
+    fractus_attractor_window next = state->attractor_visible;
+    if (fractus_plane_pan(&next.xmin, &next.xmax, &next.ymin, &next.ymax,
+            fb->size.width, fb->size.height, start.x, start.y, end.x, end.y) &&
+        fractus_attractor_window_valid(&next) &&
+        fractus_app_zoom_history_push(&state->zoom_history, next.xmin, next.xmax, next.ymin, next.ymax, NULL)) {
+        state->attractor_visible = next;
+        state->attractor_needs_render = 1;
+        state->drawing_presented_once = 0;
+    }
+    return 0;
+}
+
+/* Translate the visible pixels while dragging. Even a trillion-point map
+   only needs a new render when the user releases the button. */
+static void preview_pan(fractus_framebuffer *dst, const fractus_framebuffer *src,
+    fractus_point_i32 start, fractus_point_i32 end)
+{
+    int dx = end.x - start.x, dy = end.y - start.y;
+    int w = (int)src->size.width, h = (int)src->size.height;
+    memset(dst->index_pixels, 0, (size_t)dst->pitch_pixels * h);
+    if (dx <= -w || dx >= w || dy <= -h || dy >= h) return;
+    int left = dx > 0 ? dx : 0, right = dx < 0 ? w + dx : w;
+    int top = dy > 0 ? dy : 0, bottom = dy < 0 ? h + dy : h;
+    for (int y = top; y < bottom; ++y) {
+        memcpy(dst->index_pixels + (size_t)y * dst->pitch_pixels + left,
+            src->index_pixels + (size_t)(y - dy) * src->pitch_pixels + (left - dx), right - left);
+    }
+}
+
 static int rotate_lorenz(fractus_app_state *state, const fractus_framebuffer *fb)
 {
     const fractus_ui_context *ui = &state->ui;
@@ -115,7 +171,7 @@ void fractus_app_draw_attractor(fractus_app_state *state, fractus_drawing_frame 
 
     fractus_framebuffer *fb = &state->core.drawing_framebuffer;
     int henon = state->view == FRACTUS_APP_VIEW_HENON;
-    if ((!henon && rotate_lorenz(state, fb)) || handle_attractor_zoom(state, fb)) {
+    if (!state->attractor_panning && ((!henon && rotate_lorenz(state, fb)) || handle_attractor_zoom(state, fb))) {
         state->attractor_needs_render = 1;
         state->drawing_presented_once = 0;
         state->save_next_graphic = 0;
@@ -198,17 +254,20 @@ void fractus_app_draw_attractor(fractus_app_state *state, fractus_drawing_frame 
         state->running = 0;
         return;
     }
-    if (state->drawing_footer_visible || state->graphic_metadata_panel_visible || state->zone_selection.active) {
+    int preview = state->attractor_panning && state->attractor_pan_moved;
+    if (preview || state->drawing_footer_visible || state->graphic_metadata_panel_visible || state->zone_selection.active) {
         if (fractus_app_copy_framebuffer_for_overlay(&state->zone_overlay_framebuffer, &state->core.drawing_framebuffer) != FRACTUS_STATUS_OK) {
             fractus_app_log("runtime: attractor overlay copy failed");
             state->running = 0;
         } else {
+            if (preview) preview_pan(&state->zone_overlay_framebuffer, fb,
+                state->attractor_pan_start, state->attractor_pan_end);
             if (state->drawing_footer_visible) {
                 (void)fractus_app_draw_drawing_footer_ex(
                     &state->zone_overlay_framebuffer,
                     &state->fonts,
-                    henon ? "ESC: menú - A: estela - S: zona - rueda: zoom - X/Z: atrás/adelante\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información"
-                    : "ESC: menú - A: estela - Arrastrar: girar - S: zona - rueda: zoom - X/Z: historial\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información",
+                    henon ? "ESC: menú - A: estela - Arrastre derecho: desplazar - S: zona - rueda: zoom - X/Z: historial\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información"
+                    : "ESC: menú - A: estela - Izq: girar - Der: desplazar - S: zona - rueda: zoom - X/Z: historial\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información",
                     state->last_saved_filename,
                     1);
             }

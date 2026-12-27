@@ -38,6 +38,12 @@ void fractus_app_commit_plane_drag(
     const fractus_julia_dem_params *julia_dem,
     const fractus_biomorph_params *biomorph);
 
+int fractus_app_pan_start(const fractus_platform_context *platform, const fractus_framebuffer *fb,
+    const fractus_ui_context *ui, fractus_point_i32 *pixel);
+int fractus_app_pan_position(const fractus_platform_context *platform, const fractus_framebuffer *fb,
+    const fractus_ui_context *ui, fractus_point_i32 *pixel);
+int fractus_app_pan_finished(const fractus_ui_context *ui);
+
 int fractus_app_handle_plane_pointer(
     fractus_app_view view,
     const fractus_platform_context *platform,

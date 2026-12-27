@@ -415,6 +415,27 @@ void fractus_app_commit_plane_drag(
     *drag_moved = 0;
 }
 
+int fractus_app_pan_start(const fractus_platform_context *platform, const fractus_framebuffer *fb,
+    const fractus_ui_context *ui, fractus_point_i32 *pixel)
+{
+    if (!ui->press_pending || !ui->press_event.buttons.right) return 0;
+    return fractus_app_map_drawing_window_point(platform, fb, ui->press_event.position, pixel);
+}
+
+int fractus_app_pan_position(const fractus_platform_context *platform, const fractus_framebuffer *fb,
+    const fractus_ui_context *ui, fractus_point_i32 *pixel)
+{
+    fractus_point_i32 position = ui->release_pending && ui->release_event.buttons.right
+        ? ui->release_event.position : ui->pointer_position;
+    return fractus_app_map_drawing_window_point_unclamped(platform, fb, position, pixel);
+}
+
+int fractus_app_pan_finished(const fractus_ui_context *ui)
+{
+    return (ui->release_pending && ui->release_event.buttons.right) ||
+        (!ui->buttons_down.right && !(ui->press_pending && ui->press_event.buttons.right));
+}
+
 int fractus_app_handle_plane_pointer(
     fractus_app_view view,
     const fractus_platform_context *platform,
@@ -473,8 +494,7 @@ int fractus_app_handle_plane_pointer(
     }
 
     if (!*drag_active && !selection_cancelled && selection != NULL && !selection->active &&
-        ui->press_pending && ui->press_event.buttons.right &&
-        fractus_app_map_drawing_window_point(platform, framebuffer, ui->press_event.position, drag_pixel)) {
+        fractus_app_pan_start(platform, framebuffer, ui, drag_pixel)) {
         *drag_active = 1;
         *drag_moved = 0;
         *drag_view = view;
@@ -485,7 +505,7 @@ int fractus_app_handle_plane_pointer(
             view, mandelbrot, mandelbrot_dem, julia, julia_dem, biomorph);
         if (window != NULL &&
             fractus_app_read_plane_bounds(view, mandelbrot, mandelbrot_dem, julia, julia_dem, biomorph, &xmin, &xmax, &ymin, &ymax) &&
-            fractus_app_map_drawing_window_point_unclamped(platform, framebuffer, ui->pointer_position, &pixel)) {
+            fractus_app_pan_position(platform, framebuffer, ui, &pixel)) {
             fractus_hp_window_adopt_doubles(window, xmin, xmax, ymin, ymax);
             if (fractus_hp_plane_pan(
                     window,
@@ -507,9 +527,7 @@ int fractus_app_handle_plane_pointer(
         }
     }
 
-    if (*drag_active &&
-        ((ui->release_pending && ui->release_event.buttons.right) ||
-         (!ui->buttons_down.right && !(ui->press_pending && ui->press_event.buttons.right)))) {
+    if (*drag_active && fractus_app_pan_finished(ui)) {
         fractus_app_commit_plane_drag(
             drag_active, drag_moved, *drag_view, history,
             mandelbrot, mandelbrot_dem, julia, julia_dem, biomorph);
@@ -563,7 +581,10 @@ static int fractus_app_map_drawing_window_point_ex(
         return 0;
     }
 
-    if (fractus_platform_get_output_size(platform, &output_size) != FRACTUS_STATUS_OK ||
+    /* Without a window, pointer coordinates are already framebuffer pixels. */
+    if (!platform->initialized) {
+        output_size = framebuffer->size;
+    } else if (fractus_platform_get_output_size(platform, &output_size) != FRACTUS_STATUS_OK ||
         output_size.width == 0u || output_size.height == 0u) {
         return 0;
     }
