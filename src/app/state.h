@@ -143,6 +143,7 @@ typedef struct fractus_app_state {
     fractus_attractor_3d_params lorenz_params;
     fractus_attractor_3d_params lorenz_pending;
     fractus_attractor_3d_params rossler_params;
+    fractus_attractor_3d_params aizawa_params;
     fractus_app_attractor_fields attractor_fields;
     fractus_app_attractor_method attractor_selected_method;
     fractus_graphic_metadata loaded_graphic_metadata;
@@ -158,6 +159,15 @@ typedef struct fractus_app_state {
     size_t palette_file_count;
     size_t palette_file_page;
 } fractus_app_state;
+
+static inline fractus_attractor_3d_params *fractus_active_flow(fractus_app_state *state)
+{
+    switch (state->attractor_selected_method) {
+    case FRACTUS_APP_ATTRACTOR_METHOD_ROSSLER: return &state->rossler_params;
+    case FRACTUS_APP_ATTRACTOR_METHOD_AIZAWA: return &state->aizawa_params;
+    default: return &state->lorenz_params;
+    }
+}
 
 static inline fractus_attractor_2d_params *fractus_active_map(fractus_app_state *state)
 {

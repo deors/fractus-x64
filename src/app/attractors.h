@@ -42,7 +42,8 @@ typedef enum fractus_app_lorenz_dialog_action {
 } fractus_app_lorenz_dialog_action;
 
 typedef struct fractus_app_lorenz_fields {
-    int rossler;
+    fractus_flow_kind kind;
+    fractus_ui_numeric_field coefficients[6];
     fractus_ui_numeric_field sigma;
     fractus_ui_numeric_field rho;
     fractus_ui_numeric_field beta;
@@ -80,6 +81,7 @@ const char *fractus_app_attractor_method_name(fractus_app_attractor_method metho
 
 fractus_status fractus_app_run_attractors_menu_view(
     fractus_attractor_3d_params *rossler_params,
+    fractus_attractor_3d_params *aizawa_params,
     fractus_attractor_2d_params *ikeda_params,
     fractus_attractor_2d_params *gumowski_params,
     fractus_framebuffer *framebuffer,

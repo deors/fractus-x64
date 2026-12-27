@@ -186,7 +186,8 @@ typedef enum fractus_graphic_kind {
     FRACTUS_GRAPHIC_KIND_HENON,
     FRACTUS_GRAPHIC_KIND_ROSSLER,
     FRACTUS_GRAPHIC_KIND_IKEDA,
-    FRACTUS_GRAPHIC_KIND_GUMOWSKI_MIRA
+    FRACTUS_GRAPHIC_KIND_GUMOWSKI_MIRA,
+    FRACTUS_GRAPHIC_KIND_AIZAWA
 } fractus_graphic_kind;
 
 typedef struct fractus_graphic_metadata {

@@ -299,6 +299,7 @@ void fractus_app_fill_drawing_hud(
             case FRACTUS_GRAPHIC_KIND_GUMOWSKI_MIRA:
             case FRACTUS_GRAPHIC_KIND_IKEDA:
             case FRACTUS_GRAPHIC_KIND_HENON:
+            case FRACTUS_GRAPHIC_KIND_AIZAWA:
             case FRACTUS_GRAPHIC_KIND_ROSSLER:
             case FRACTUS_GRAPHIC_KIND_LORENZ:
             case FRACTUS_GRAPHIC_KIND_UNKNOWN:
@@ -924,13 +925,18 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
             (void)snprintf(lines[line_count++], sizeof(lines[0]), "Y: %.15g ... %.15g", window->ymin, window->ymax);
         }
         break;
+    case FRACTUS_GRAPHIC_KIND_AIZAWA:
     case FRACTUS_GRAPHIC_KIND_ROSSLER:
     case FRACTUS_GRAPHIC_KIND_LORENZ:
         (void)snprintf(title, sizeof(title), "Atractor de %s (3D)",
+            metadata->kind == FRACTUS_GRAPHIC_KIND_AIZAWA ? "Aizawa" :
             metadata->kind == FRACTUS_GRAPHIC_KIND_ROSSLER ? "Rossler" : "Lorenz");
         (void)snprintf(lines[line_count++], sizeof(lines[0]), "Resolucion: %ux%u", (unsigned)metadata->width, (unsigned)metadata->height);
-        (void)snprintf(lines[line_count++], sizeof(lines[0]), metadata->kind == FRACTUS_GRAPHIC_KIND_ROSSLER ? "a: %.4g | b: %.4g | c: %.4g" : "Sigma: %.4g | Rho: %.4g | Beta: %.4g",
+        (void)snprintf(lines[line_count++], sizeof(lines[0]), metadata->kind != FRACTUS_GRAPHIC_KIND_LORENZ ? "a: %.4g | b: %.4g | c: %.4g" : "Sigma: %.4g | Rho: %.4g | Beta: %.4g",
             metadata->params.lorenz.sigma, metadata->params.lorenz.rho, metadata->params.lorenz.beta);
+        if (metadata->kind == FRACTUS_GRAPHIC_KIND_AIZAWA)
+            (void)snprintf(lines[line_count++], sizeof(lines[0]), "d: %.4g | e: %.4g | f: %.4g",
+                metadata->params.lorenz.d, metadata->params.lorenz.e, metadata->params.lorenz.f);
         (void)snprintf(lines[line_count++], sizeof(lines[0]), "dt: %.4g | Iteraciones: %u",
             metadata->params.lorenz.dt, (unsigned)metadata->params.lorenz.iterations);
         {

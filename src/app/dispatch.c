@@ -377,8 +377,7 @@ static void fractus_app_transition(fractus_app_state *state, fractus_app_view pr
             state->plasma_circular_needs_render = 1;
         } else if (fractus_app_view_is_attractor(state->view)) {
             state->attractor_needs_render = 1;
-            state->lorenz_camera = state->attractor_selected_method == FRACTUS_APP_ATTRACTOR_METHOD_ROSSLER
-                ? state->rossler_params : state->lorenz_params;
+            state->lorenz_camera = *fractus_active_flow(state);
             state->lorenz_dragging = 0;
             state->attractor_visible = state->view == FRACTUS_APP_VIEW_HENON
                 ? fractus_active_map(state)->window
@@ -615,6 +614,7 @@ void fractus_app_dispatch(fractus_app_state *state)
     } else if (state->view == FRACTUS_APP_VIEW_ATTRACTORS_MENU) {
         if (fractus_app_run_attractors_menu_view(
                 &state->rossler_params,
+                &state->aizawa_params,
                 &state->ikeda_params,
                 &state->gumowski_params,
                 &state->core.ui_framebuffer,
@@ -634,8 +634,7 @@ void fractus_app_dispatch(fractus_app_state *state)
                 &state->core.ui_framebuffer,
                 &state->fonts,
                 &state->ui,
-                state->attractor_selected_method == FRACTUS_APP_ATTRACTOR_METHOD_ROSSLER
-                    ? &state->rossler_params : &state->lorenz_params,
+                fractus_active_flow(state),
                 &state->lorenz_pending,
                 fractus_active_map(state),
                 &state->attractor_fields,

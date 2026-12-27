@@ -269,7 +269,7 @@ void fractus_app_reset_fractal_parameters(
             0.0,
             FRACTUS_PALETTE_OFFSET,
             FRACTUS_PALETTE_SPAN,
-            {0}, 0
+            {0}, FRACTUS_FLOW_LORENZ, 0, 0, 0
         };
     }
 }

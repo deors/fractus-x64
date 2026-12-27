@@ -45,8 +45,18 @@ static void fractus_lorenz_rk4_step(
 
 typedef struct orbit_xyz { double x, y, z; } orbit_xyz;
 
-static orbit_xyz rossler_rate(orbit_xyz p, double a, double b, double c)
+static orbit_xyz flow_rate(orbit_xyz p, const fractus_attractor_3d_params *params)
 {
+    double a = params->sigma, b = params->rho, c = params->beta;
+    if (params->kind == FRACTUS_FLOW_AIZAWA) {
+        double x = p.x, y = p.y, z = p.z;
+        return (orbit_xyz){
+            (z - b) * x - params->d * y,
+            params->d * x + (z - b) * y,
+            c + a * z - z*z*z / 3.0 - (x*x + y*y) * (1.0 + params->e * z)
+                + params->f * z * x*x*x
+        };
+    }
     return (orbit_xyz){-p.y - p.z, p.x + a * p.y, b + p.z * (p.x - c)};
 }
 
@@ -58,15 +68,15 @@ static orbit_xyz advance(orbit_xyz p, orbit_xyz k, double dt)
 static void orbit_step(double *x, double *y, double *z, const fractus_attractor_3d_params *params)
 {
     double a = params->sigma, b = params->rho, c = params->beta, dt = params->dt;
-    if (!params->rossler) {
+    if (params->kind == FRACTUS_FLOW_LORENZ) {
         fractus_lorenz_rk4_step(x, y, z, a, b, c, dt);
         return;
     }
     orbit_xyz p = {*x, *y, *z};
-    orbit_xyz k1 = rossler_rate(p, a, b, c);
-    orbit_xyz k2 = rossler_rate(advance(p, k1, dt / 2), a, b, c);
-    orbit_xyz k3 = rossler_rate(advance(p, k2, dt / 2), a, b, c);
-    orbit_xyz k4 = rossler_rate(advance(p, k3, dt), a, b, c);
+    orbit_xyz k1 = flow_rate(p, params);
+    orbit_xyz k2 = flow_rate(advance(p, k1, dt / 2), params);
+    orbit_xyz k3 = flow_rate(advance(p, k2, dt / 2), params);
+    orbit_xyz k4 = flow_rate(advance(p, k3, dt), params);
     *x += dt / 6 * (k1.x + 2*k2.x + 2*k3.x + k4.x);
     *y += dt / 6 * (k1.y + 2*k2.y + 2*k3.y + k4.y);
     *z += dt / 6 * (k1.z + 2*k2.z + 2*k3.z + k4.z);
@@ -235,7 +245,8 @@ void fractus_lorenz_cache_clear(fractus_lorenz_cache *cache)
 
 static int same_orbit(const fractus_attractor_3d_params *a, const fractus_attractor_3d_params *b)
 {
-    return a->rossler == b->rossler && a->sigma == b->sigma && a->rho == b->rho && a->beta == b->beta &&
+    return a->kind == b->kind && a->d == b->d && a->e == b->e && a->f == b->f &&
+         a->sigma == b->sigma && a->rho == b->rho && a->beta == b->beta &&
         a->dt == b->dt && a->iterations == b->iterations &&
         a->palette_offset == b->palette_offset && a->palette_span == b->palette_span;
 }
@@ -250,7 +261,7 @@ int fractus_lorenz_draw_trail(fractus_framebuffer *fb, const fractus_attractor_3
     fractus_lorenz_trail *t = cache->trail;
     if (!t) {
         uint32_t base_length = (uint32_t)fmin(camera->iterations, fmax(1, round(8.0 / camera->dt)));
-        uint32_t length = camera->rossler ? 4u * base_length : base_length;
+        uint32_t length = camera->kind == FRACTUS_FLOW_ROSSLER ? 4u * base_length : base_length;
         t = calloc(1, sizeof(*t) + (length + 1u) * sizeof(*t->points));
         if (!t) return 0;
         t->length = length;
@@ -261,7 +272,7 @@ int fractus_lorenz_draw_trail(fractus_framebuffer *fb, const fractus_attractor_3
     uint32_t capacity = t->length + 1;
     double elapsed = now_ms >= t->last_ms ? fmin(now_ms - t->last_ms, 100) : 0;
     t->last_ms = now_ms;
-    const double units_per_second = camera->rossler ? 4.0 : 2.0;
+    const double units_per_second = camera->kind == FRACTUS_FLOW_ROSSLER ? 4.0 : 2.0;
     t->remainder += elapsed * units_per_second / 1000.0;
     while (t->remainder >= camera->dt) {
         fractus_lorenz_sample next = t->points[(t->first + t->used) % capacity];
@@ -334,7 +345,7 @@ static void redraw_orbit(fractus_framebuffer *fb, const fractus_attractor_3d_par
         double x = origin.x + (s->z - center) * w.x;
         double y = origin.y + (s->z - center) * w.y;
         projected_point pair[2] = {{x + dx, y + dy}, {x - dx, y - dy}};
-        for (int j = 0; j < (params->rossler ? 1 : 2); ++j) {
+        for (int j = 0; j < (params->kind != FRACTUS_FLOW_LORENZ ? 1 : 2); ++j) {
             if (i) lorenz_segment(fb, &params->window, previous[j], pair[j], s->color);
             previous[j] = pair[j];
         }
@@ -397,7 +408,7 @@ fractus_status fractus_lorenz_render_cached(
     }
 
     /* Rössler spirals outward slowly from the initial point. */
-    uint32_t warmup = params->rossler ? (uint32_t)fmin(100000, ceil(100.0 / params->dt)) : 2000u;
+    uint32_t warmup = params->kind != FRACTUS_FLOW_LORENZ ? (uint32_t)fmin(100000, ceil(100.0 / params->dt)) : 2000u;
     for (i = 0u; i < warmup; ++i) {
         orbit_step(&x, &y, &z, params);
     }
@@ -452,7 +463,7 @@ fractus_status fractus_lorenz_render_cached(
             double u1, v1, u2, v2;
             orbit_step(&sx, &sy, &sz, params);
             fractus_lorenz_project_point_3d(sx, sy, sz - z_center, params->rot_x, params->rot_y, params->rot_z, &u1, &v1);
-            if (params->rossler) {
+            if (params->kind != FRACTUS_FLOW_LORENZ) {
                 u2 = u1;
                 v2 = v1;
             } else {
@@ -532,7 +543,7 @@ fractus_status fractus_lorenz_render_cached(
 
             if (!isfinite(x) || !isfinite(y) || !isfinite(z)) return FRACTUS_STATUS_INVALID_ARGUMENT;
 
-            if (params->rossler) {
+            if (params->kind != FRACTUS_FLOW_LORENZ) {
                 /* Bring out height differences near the flat part of the spiral. */
                 norm = 1.0 - sqrt(fmax(0, (z - z_min_s) / (z_max_s - z_min_s)));
             } else {
@@ -548,13 +559,13 @@ fractus_status fractus_lorenz_render_cached(
             if (cidx >= FRACTUS_PALETTE_SIZE) {
                 cidx = FRACTUS_PALETTE_SIZE - 1u;
             }
-            if (params->rossler && !cidx) cidx = 1;
+            if (params->kind != FRACTUS_FLOW_LORENZ && !cidx) cidx = 1;
             color_val = (uint8_t)cidx;
             if (cache && cache->samples) {
                 cache->samples[i + 1] = (fractus_lorenz_sample){x, y, z, color_val};
             }
 
-            for (int orbit = 0; orbit < (params->rossler ? 1 : 2); ++orbit) {
+            for (int orbit = 0; orbit < (params->kind != FRACTUS_FLOW_LORENZ ? 1 : 2); ++orbit) {
                 projected_point point = lorenz_project(params, orbit ? -x : x, orbit ? -y : y, z, z_center);
                 lorenz_segment(framebuffer, &window, previous[orbit], point, color_val);
                 previous[orbit] = point;

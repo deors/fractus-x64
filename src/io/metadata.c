@@ -157,7 +157,8 @@ fractus_graphic_metadata fractus_graphic_metadata_from_lorenz(
 {
     fractus_graphic_metadata meta;
     memset(&meta, 0, sizeof(meta));
-    meta.kind = params && params->rossler ? FRACTUS_GRAPHIC_KIND_ROSSLER : FRACTUS_GRAPHIC_KIND_LORENZ;
+    meta.kind = params && params->kind == FRACTUS_FLOW_AIZAWA ? FRACTUS_GRAPHIC_KIND_AIZAWA :
+        params && params->kind == FRACTUS_FLOW_ROSSLER ? FRACTUS_GRAPHIC_KIND_ROSSLER : FRACTUS_GRAPHIC_KIND_LORENZ;
     meta.width = width;
     meta.height = height;
     if (params != NULL) {
@@ -436,9 +437,11 @@ static fractus_status save_json(const char *path, const fractus_graphic_metadata
         fprintf(file, "  }\n");
         break;
 
+    case FRACTUS_GRAPHIC_KIND_AIZAWA:
     case FRACTUS_GRAPHIC_KIND_ROSSLER:
     case FRACTUS_GRAPHIC_KIND_LORENZ:
         fprintf(file, "  \"fractal_type\": \"%s\",\n",
+            metadata->kind == FRACTUS_GRAPHIC_KIND_AIZAWA ? "aizawa" :
             metadata->kind == FRACTUS_GRAPHIC_KIND_ROSSLER ? "rossler" : "lorenz");
         fprintf(file, "  \"resolution\": {\n");
         fprintf(file, "    \"width\": %u,\n", (unsigned)metadata->width);
@@ -446,9 +449,14 @@ static fractus_status save_json(const char *path, const fractus_graphic_metadata
         fprintf(file, "  },\n");
         fprintf(file, "  \"parameters\": {\n");
         save_attractor_window(file, &metadata->params.lorenz.window);
-        fprintf(file, "    \"%s\": %.16g,\n", metadata->kind == FRACTUS_GRAPHIC_KIND_ROSSLER ? "a" : "sigma", metadata->params.lorenz.sigma);
-        fprintf(file, "    \"%s\": %.16g,\n", metadata->kind == FRACTUS_GRAPHIC_KIND_ROSSLER ? "b" : "rho", metadata->params.lorenz.rho);
-        fprintf(file, "    \"%s\": %.16g,\n", metadata->kind == FRACTUS_GRAPHIC_KIND_ROSSLER ? "c" : "beta", metadata->params.lorenz.beta);
+        if (metadata->kind == FRACTUS_GRAPHIC_KIND_AIZAWA) {
+            fprintf(file, "    \"d\": %.17g,\n", metadata->params.lorenz.d);
+            fprintf(file, "    \"e\": %.17g,\n", metadata->params.lorenz.e);
+            fprintf(file, "    \"f\": %.17g,\n", metadata->params.lorenz.f);
+        }
+        fprintf(file, "    \"%s\": %.16g,\n", metadata->kind != FRACTUS_GRAPHIC_KIND_LORENZ ? "a" : "sigma", metadata->params.lorenz.sigma);
+        fprintf(file, "    \"%s\": %.16g,\n", metadata->kind != FRACTUS_GRAPHIC_KIND_LORENZ ? "b" : "rho", metadata->params.lorenz.rho);
+        fprintf(file, "    \"%s\": %.16g,\n", metadata->kind != FRACTUS_GRAPHIC_KIND_LORENZ ? "c" : "beta", metadata->params.lorenz.beta);
         fprintf(file, "    \"dt\": %.16g,\n", metadata->params.lorenz.dt);
         fprintf(file, "    \"iterations\": %u,\n", (unsigned)metadata->params.lorenz.iterations);
         {
@@ -821,14 +829,18 @@ fractus_status fractus_graphic_metadata_load_json(
             return FRACTUS_STATUS_INVALID_ARGUMENT;
         }
         metadata->kind = gm ? FRACTUS_GRAPHIC_KIND_GUMOWSKI_MIRA : ikeda ? FRACTUS_GRAPHIC_KIND_IKEDA : FRACTUS_GRAPHIC_KIND_HENON;
-    } else if (strcmp(type_str, "lorenz") == 0 || strcmp(type_str, "rossler") == 0) {
+    } else if (strcmp(type_str, "lorenz") == 0 || strcmp(type_str, "rossler") == 0 || strcmp(type_str, "aizawa") == 0) {
+        int aizawa = strcmp(type_str, "aizawa") == 0;
         int rossler = strcmp(type_str, "rossler") == 0;
-        metadata->kind = rossler ? FRACTUS_GRAPHIC_KIND_ROSSLER : FRACTUS_GRAPHIC_KIND_LORENZ;
-        metadata->params.lorenz.rossler = rossler;
+        metadata->kind = aizawa ? FRACTUS_GRAPHIC_KIND_AIZAWA : rossler ? FRACTUS_GRAPHIC_KIND_ROSSLER : FRACTUS_GRAPHIC_KIND_LORENZ;
+        metadata->params.lorenz.kind = aizawa ? FRACTUS_FLOW_AIZAWA : rossler ? FRACTUS_FLOW_ROSSLER : FRACTUS_FLOW_LORENZ;
+        if (aizawa && (!fractus_json_parse_double(buffer, "d", &metadata->params.lorenz.d) ||
+            !fractus_json_parse_double(buffer, "e", &metadata->params.lorenz.e) ||
+            !fractus_json_parse_double(buffer, "f", &metadata->params.lorenz.f))) return FRACTUS_STATUS_INVALID_ARGUMENT;
         if (!load_attractor_window(buffer, &metadata->params.lorenz.window)) return FRACTUS_STATUS_INVALID_ARGUMENT;
-        fractus_json_parse_double(buffer, rossler ? "a" : "sigma", &metadata->params.lorenz.sigma);
-        fractus_json_parse_double(buffer, rossler ? "b" : "rho", &metadata->params.lorenz.rho);
-        fractus_json_parse_double(buffer, rossler ? "c" : "beta", &metadata->params.lorenz.beta);
+        fractus_json_parse_double(buffer, (rossler || aizawa) ? "a" : "sigma", &metadata->params.lorenz.sigma);
+        fractus_json_parse_double(buffer, (rossler || aizawa) ? "b" : "rho", &metadata->params.lorenz.rho);
+        fractus_json_parse_double(buffer, (rossler || aizawa) ? "c" : "beta", &metadata->params.lorenz.beta);
         fractus_json_parse_double(buffer, "dt", &metadata->params.lorenz.dt);
         fractus_json_parse_uint32(buffer, "iterations", &metadata->params.lorenz.iterations);
         if (fractus_json_parse_string(buffer, "projection", proj_str, sizeof(proj_str))) {
