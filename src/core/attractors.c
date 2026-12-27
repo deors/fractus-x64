@@ -586,6 +586,114 @@ static map_point map_step(map_point p, const fractus_henon_params *params)
     return (map_point){1.0 - params->a * p.x * p.x + p.y, params->b * p.x};
 }
 
+/* Discrete maps jump between points. Keep the last four seconds without
+   joining consecutive samples or recomputing the full static drawing. */
+enum { MAP_POINTS_PER_SECOND = 1200, MAP_TRAIL_SIZE = 4 * MAP_POINTS_PER_SECOND };
+
+struct fractus_map_trail {
+    uint64_t last_ms;
+    unsigned fraction, count, head;
+    map_point points[MAP_TRAIL_SIZE];
+    size_t bytes;
+    uint8_t pixels[]; /* Original indices followed by the dim background. */
+};
+
+void fractus_map_stop_trail(fractus_framebuffer *fb, fractus_map_trail **trail)
+{
+    fractus_map_trail *t = *trail;
+    if (!t) return;
+    if (fb && fb->index_pixels && t->bytes == (size_t)fb->pitch_pixels * fb->size.height) {
+        memcpy(fb->index_pixels, t->pixels, t->bytes);
+        fb->pixels_dirty = 1;
+    }
+    free(t);
+    *trail = NULL;
+}
+
+static void map_trail_palette(fractus_framebuffer *fb)
+{
+    fractus_palette source = fb->palette;
+    fractus_color_rgba8 bg = source.entries[0];
+    int light = bg.r + 2 * bg.g + bg.b < 512 ? 255 : 0;
+    for (unsigned i = 1; i < 256; ++i) {
+        /* Reserve 1..63 for the static map and 64..255 for point age. */
+        int base = i < 64;
+        double level = base ? 0.22 : (i - 63) / 192.0;
+        double highlight = base ? 0.18 : 0.45 + 0.55 * level * level;
+        fractus_color_rgba8 c = source.entries[base ? i * 4 : 1 + (i - 64) * 254 / 191];
+        double hue = level * (1 - highlight), glow = light * level * highlight;
+        fb->palette.entries[i] = (fractus_color_rgba8){
+            (uint8_t)round(bg.r * (1 - level) + hue * c.r + glow),
+            (uint8_t)round(bg.g * (1 - level) + hue * c.g + glow),
+            (uint8_t)round(bg.b * (1 - level) + hue * c.b + glow), 255};
+    }
+    fb->palette_dirty = 1;
+}
+
+int fractus_map_draw_trail(fractus_framebuffer *fb, const fractus_henon_params *params,
+    fractus_map_trail **trail, uint64_t now_ms, int new_background)
+{
+    const fractus_attractor_window *v = &params->window;
+    if (!fractus_attractor_window_valid(v)) return 0;
+    size_t bytes = (size_t)fb->pitch_pixels * fb->size.height;
+    fractus_map_trail *t = *trail;
+    if (t && t->bytes != bytes) {
+        fractus_map_stop_trail(NULL, trail);
+        t = NULL;
+    }
+    if (!t) {
+        if (bytes > (SIZE_MAX - sizeof(*t)) / 2) return 0;
+        t = calloc(1, sizeof(*t) + 2 * bytes);
+        if (!t) return 0;
+        *trail = t;
+        t->bytes = bytes;
+        map_point p = {params->x0, params->y0};
+        for (uint32_t i = 0; i < params->burn_in; ++i) p = map_step(p, params);
+        t->points[0] = map_step(p, params);
+        t->count = 1;
+        new_background = 1;
+    }
+    if (new_background) {
+        memcpy(t->pixels, fb->index_pixels, bytes);
+        for (size_t i = 0; i < bytes; ++i) {
+            unsigned c = t->pixels[i];
+            t->pixels[bytes + i] = c ? 1 + (c - 1) * 62 / 254 : 0;
+        }
+        t->last_ms = now_ms;
+    }
+    unsigned elapsed = now_ms > t->last_ms ? (unsigned)fmin(100, now_ms - t->last_ms) : 0;
+    t->last_ms = now_ms;
+    t->fraction += elapsed * MAP_POINTS_PER_SECOND;
+    while (t->fraction >= 1000) {
+        map_point next = map_step(t->points[t->head], params);
+        if (!isfinite(next.x) || !isfinite(next.y)) return 0;
+        t->head = (t->head + 1) % MAP_TRAIL_SIZE;
+        t->points[t->head] = next;
+        if (t->count < MAP_TRAIL_SIZE) ++t->count;
+        t->fraction -= 1000;
+    }
+    map_trail_palette(fb);
+    memcpy(fb->index_pixels, t->pixels + bytes, bytes);
+    int radius = (int)(fmin(fb->size.width, fb->size.height) / 850);
+    for (unsigned age = t->count; age-- > 0;) {
+        map_point p = t->points[(t->head + MAP_TRAIL_SIZE - age) % MAP_TRAIL_SIZE];
+        if (p.x < v->xmin || p.x > v->xmax || p.y < v->ymin || p.y > v->ymax) continue;
+        int x = (int)window_pixel(p.x, v->xmin, v->xmax, fb->size.width - 1);
+        int y = (int)window_pixel(p.y, v->ymax, v->ymin, fb->size.height - 1);
+        int r = age == 0 ? radius + 2 : radius;
+        uint8_t color = (uint8_t)(255 - age * 191 / (MAP_TRAIL_SIZE - 1));
+        for (int dy = -r; dy <= r; ++dy) {
+            for (int dx = -r; dx <= r; ++dx) {
+                if (dx * dx + dy * dy <= r * r && (unsigned)(x + dx) < fb->size.width &&
+                    (unsigned)(y + dy) < fb->size.height)
+                    fb->index_pixels[(size_t)(y + dy) * fb->pitch_pixels + (x + dx)] = color;
+            }
+        }
+    }
+    fb->pixels_dirty = 1;
+    return 1;
+}
+
 /* Both passes report in blocks so the progress API can keep 32-bit counters. */
 #define MAP_BLOCK 65536u
 

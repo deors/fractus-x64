@@ -130,10 +130,10 @@ void fractus_app_draw_attractor(fractus_app_state *state, fractus_drawing_frame 
     current.window = lorenz.window = state->attractor_visible;
 
     if (!henon && state->lorenz_animating && state->lorenz_cache.samples) {
-        state->lorenz_palette = fb->palette;
+        state->trail_palette = fb->palette;
         if (fractus_lorenz_draw_trail(fb, &lorenz, &state->lorenz_cache,
                 fractus_platform_get_ticks_ms(&state->platform))) {
-            state->lorenz_palette_saved = 1;
+            state->trail_palette_saved = 1;
             state->attractor_needs_render = 0;
             state->has_render_time = 0;
         } else {
@@ -141,6 +141,7 @@ void fractus_app_draw_attractor(fractus_app_state *state, fractus_drawing_frame 
             state->attractor_needs_render = 1;
         }
     }
+    int new_background = state->attractor_needs_render;
     if (state->attractor_needs_render) {
         state->render_started_ms = fractus_platform_get_ticks_ms(&state->platform);
         fractus_app_render_feedback feedback;
@@ -170,6 +171,17 @@ void fractus_app_draw_attractor(fractus_app_state *state, fractus_drawing_frame 
         if (frame->render_aborted) return;
     }
     current.window = lorenz.window = state->attractor_visible;
+    if (henon && state->map_animating) {
+        state->trail_palette = fb->palette;
+        if (fractus_map_draw_trail(fb, &current, &state->map_trail,
+                fractus_platform_get_ticks_ms(&state->platform), new_background)) {
+            state->trail_palette_saved = 1;
+        } else {
+            fractus_map_stop_trail(fb, &state->map_trail);
+            state->map_animating = 0;
+            fractus_app_log("runtime: map trail unavailable");
+        }
+    }
     if (!state->zoom_history.count) {
         fractus_app_zoom_history_reset(&state->zoom_history, current.window.xmin, current.window.xmax,
             current.window.ymin, current.window.ymax, NULL);
@@ -196,7 +208,7 @@ void fractus_app_draw_attractor(fractus_app_state *state, fractus_drawing_frame 
                 (void)fractus_app_draw_drawing_footer_ex(
                     &state->zone_overlay_framebuffer,
                     &state->fonts,
-                    henon ? "ESC: menú - S: seleccionar zona - rueda: zoom - X/Z: atrás/adelante\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información"
+                    henon ? "ESC: menú - A: estela - S: zona - rueda: zoom - X/Z: atrás/adelante\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información"
                     : "ESC: menú - A: estela - Arrastrar: girar - S: zona - rueda: zoom - X/Z: historial\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información",
                     state->last_saved_filename,
                     1);

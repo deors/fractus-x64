@@ -132,8 +132,10 @@ typedef struct fractus_app_state {
     fractus_attractor_window attractor_visible;
     fractus_lorenz_cache lorenz_cache;
     int lorenz_animating;
-    int lorenz_palette_saved;
-    fractus_palette lorenz_palette;
+    int map_animating;
+    fractus_map_trail *map_trail;
+    int trail_palette_saved;
+    fractus_palette trail_palette;
     fractus_lorenz_params lorenz_camera;
     int lorenz_dragging;
     fractus_point_i32 lorenz_pointer;

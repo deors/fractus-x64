@@ -103,6 +103,13 @@ static void fractus_app_dispatch_drawing(fractus_app_state *state)
 
         if (k == 27u || (state->playback.active && (k == ' ' || k == 'v' || k == 'V'))) {
             has_assigned_action = 1;
+        } else if (state->view == FRACTUS_APP_VIEW_HENON && (k == 'a' || k == 'A')) {
+            has_assigned_action = 1;
+            if (!state->ui.key_press_repeat) {
+                state->map_animating = !state->map_animating;
+                if (!state->map_animating)
+                    fractus_map_stop_trail(&state->core.drawing_framebuffer, &state->map_trail);
+            }
         } else if (state->view == FRACTUS_APP_VIEW_LORENZ && (k == 'a' || k == 'A')) {
             has_assigned_action = 1;
             if (!state->ui.key_press_repeat) {
@@ -279,6 +286,10 @@ static void fractus_app_dispatch_drawing(fractus_app_state *state)
 
 static void fractus_app_transition(fractus_app_state *state, fractus_app_view previous_view)
 {
+    if (previous_view == FRACTUS_APP_VIEW_HENON && state->view != previous_view) {
+        state->map_animating = 0;
+        fractus_map_stop_trail(&state->core.drawing_framebuffer, &state->map_trail);
+    }
     if (previous_view == FRACTUS_APP_VIEW_LORENZ && state->view != previous_view) {
         state->lorenz_animating = 0;
         fractus_lorenz_cache_clear(&state->lorenz_cache);
@@ -397,10 +408,10 @@ void fractus_app_dispatch(fractus_app_state *state)
     fractus_app_view previous_view = state->view;
 
     /* Palette cycling and static drawings always use the unshaded palette. */
-    if (state->lorenz_palette_saved) {
-        state->core.drawing_framebuffer.palette = state->lorenz_palette;
+    if (state->trail_palette_saved) {
+        state->core.drawing_framebuffer.palette = state->trail_palette;
         state->core.drawing_framebuffer.palette_dirty = 1;
-        state->lorenz_palette_saved = 0;
+        state->trail_palette_saved = 0;
     }
 
     if ((fractus_app_view_is_generated_drawing(state->view) || state->view == FRACTUS_APP_VIEW_GRAPHIC) &&

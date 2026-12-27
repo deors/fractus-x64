@@ -94,6 +94,11 @@ fractus_status fractus_fractal_render_henon_progress(
     fractus_framebuffer *fb, const fractus_henon_params *params,
     const fractus_render_progress *progress, fractus_attractor_window *visible);
 
+typedef struct fractus_map_trail fractus_map_trail;
+int fractus_map_draw_trail(fractus_framebuffer *fb, const fractus_henon_params *params,
+    fractus_map_trail **trail, uint64_t now_ms, int new_background);
+void fractus_map_stop_trail(fractus_framebuffer *fb, fractus_map_trail **trail);
+
 int fractus_henon_valid(const fractus_henon_params *params);
 fractus_status fractus_fractal_render_henon(
     fractus_framebuffer *framebuffer, const fractus_henon_params *params);

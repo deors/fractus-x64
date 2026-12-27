@@ -30,6 +30,36 @@ static void press_key(fractus_app_state *state, uint32_t key)
     fractus_app_dispatch(state);
 }
 
+static int check_map_trail(fractus_app_state *state)
+{
+    fractus_framebuffer *fb = &state->core.drawing_framebuffer;
+    size_t bytes = (size_t)fb->pitch_pixels * fb->size.height;
+    uint8_t *saved = malloc(bytes);
+    CHECK(saved);
+    memcpy(saved, fb->index_pixels, bytes);
+    fractus_palette palette = fb->palette;
+    press_key(state, 'a');
+    CHECK(state->map_animating && state->map_trail && state->trail_palette_saved);
+    size_t lit = 0;
+    for (size_t i = 0; i < bytes; ++i) lit += fb->index_pixels[i] >= 64;
+    CHECK(lit == 13);
+    fractus_henon_params map = state->attractor_selected_method == FRACTUS_APP_ATTRACTOR_METHOD_IKEDA
+        ? state->ikeda_params : state->henon_params;
+    map.window = state->attractor_visible;
+    for (unsigned i = 0; i < 45; ++i) {
+        fb->palette = palette;
+        CHECK(fractus_map_draw_trail(fb, &map, &state->map_trail, 1000 + 100*i, 0));
+    }
+    size_t older = 0;
+    for (size_t i = 0; i < bytes; ++i) older += fb->index_pixels[i] >= 64 && fb->index_pixels[i] < 200;
+    CHECK(older > 100);
+    press_key(state, 'A');
+    CHECK(!state->map_animating && !state->map_trail && !state->trail_palette_saved);
+    CHECK(!memcmp(saved, fb->index_pixels, bytes) && !memcmp(&palette, &fb->palette, sizeof(palette)));
+    free(saved);
+    return 0;
+}
+
 int main(void)
 {
     static fractus_app_state state;
@@ -88,6 +118,7 @@ int main(void)
     CHECK(state.running && state.present_is_drawing && !state.attractor_needs_render);
     CHECK(state.attractor_visible.enabled && state.zoom_history.count == 1);
     CHECK(state.attractor_visible.xmin < -1.28 && state.attractor_visible.xmax > 1.27);
+    CHECK(check_map_trail(&state) == 0);
     press_key(&state, 's');
     CHECK(state.zone_selection.active);
     press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
@@ -101,11 +132,16 @@ int main(void)
         (fractus_point_i32){20, 20}, (fractus_point_i32){140, 110}));
     CHECK(zoom.xmin > initial.xmin && zoom.xmax < initial.xmax && zoom.ymax < initial.ymax);
     CHECK(fractus_app_zoom_history_push(&state.zoom_history, zoom.xmin, zoom.xmax, zoom.ymin, zoom.ymax, NULL));
+    press_key(&state, 'a');
+    CHECK(state.map_animating && state.map_trail);
     state.attractor_visible = zoom;
     press_key(&state, 'x');
     CHECK(state.attractor_visible.xmin == initial.xmin && state.attractor_visible.ymax == initial.ymax);
     press_key(&state, 'z');
     CHECK(state.attractor_visible.xmin == zoom.xmin && state.attractor_visible.ymax == zoom.ymax);
+    CHECK(state.map_animating && state.map_trail);
+    press_key(&state, 'a');
+    CHECK(!state.map_trail && state.attractor_visible.xmin == zoom.xmin);
     CHECK(!state.henon_params.window.enabled);
     press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
     CHECK(state.view != FRACTUS_APP_VIEW_HENON);
@@ -213,7 +249,7 @@ int main(void)
     fb->palette = original;
     memcpy(fb->index_pixels, before, bytes);
     press_key(&state, 'a');
-    CHECK(state.lorenz_animating && state.lorenz_cache.trail && state.lorenz_palette_saved);
+    CHECK(state.lorenz_animating && state.lorenz_cache.trail && state.trail_palette_saved);
     CHECK(memcmp(before, fb->index_pixels, bytes) != 0);
     CHECK(memcmp(&original, &fb->palette, sizeof(original)) != 0);
     fractus_ui_begin_frame(&state.ui);
@@ -222,7 +258,7 @@ int main(void)
     fractus_app_dispatch(&state);
     CHECK(state.lorenz_animating);
     press_key(&state, 'A');
-    CHECK(!state.lorenz_animating && !state.lorenz_palette_saved && !state.lorenz_cache.trail);
+    CHECK(!state.lorenz_animating && !state.trail_palette_saved && !state.lorenz_cache.trail);
     CHECK(memcmp(before, fb->index_pixels, bytes) == 0);
     CHECK(memcmp(&original, &fb->palette, sizeof(original)) == 0);
     press_key(&state, 'a');
@@ -295,6 +331,7 @@ int main(void)
     CHECK(state.running && state.view == FRACTUS_APP_VIEW_HENON && state.zoom_history.count == 1);
     CHECK(state.ikeda_params.iterations == 100000 && state.henon_params.window.xmin == -0.7);
     CHECK(state.attractor_visible.ymin < -1 && state.attractor_visible.xmax > 1);
+    CHECK(check_map_trail(&state) == 0);
     press_key(&state, 's');
     CHECK(state.zone_selection.active);
     press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
