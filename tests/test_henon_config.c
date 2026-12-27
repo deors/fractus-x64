@@ -1,5 +1,6 @@
 #include "app/dispatch.h"
 #include "app/zoom.h"
+#include "app/attractor_view.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -188,6 +189,18 @@ int main(void)
         0, 0, 0, 0, 256, {0}, FRACTUS_FLOW_LORENZ, 0, 0, 0};
     click(&state, 55, 109);
     CHECK(state.attractor_selected_method == FRACTUS_APP_ATTRACTOR_METHOD_LORENZ);
+    CHECK(strcmp(fractus_projection_axes(state.lorenz_pending.projection), "XZ") == 0);
+    click(&state, 300, 240);
+    CHECK(strcmp(fractus_projection_axes(state.lorenz_pending.projection), "XY") == 0);
+    click(&state, 340, 240);
+    CHECK(strcmp(fractus_projection_axes(state.lorenz_pending.projection), "YZ") == 0);
+    double u, v;
+    fractus_lorenz_project_point_3d(1, 2, 3, state.lorenz_pending.rot_x, state.lorenz_pending.rot_y,
+        state.lorenz_pending.rot_z, &u, &v);
+    CHECK(fabs(u - 2) < 1e-10 && fabs(v - 3) < 1e-10);
+    click(&state, 390, 240);
+    CHECK(strcmp(fractus_projection_axes(state.lorenz_pending.projection), "UV") == 0);
+    click(&state, 250, 240);
     CHECK(!state.attractor_fields.panel.manual);
     click(&state, 460, 137);
     CHECK(state.attractor_fields.panel.manual);

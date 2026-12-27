@@ -14,6 +14,8 @@ typedef struct fractus_attractor_panel {
     double range;
 } fractus_attractor_panel;
 
+const char *fractus_projection_axes(fractus_lorenz_projection projection);
+
 void fractus_attractor_panel_init(fractus_attractor_panel *panel, fractus_attractor_window window,
     int lorenz, fractus_lorenz_projection projection);
 

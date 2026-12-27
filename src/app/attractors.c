@@ -10,7 +10,7 @@ static const int32_t attractor_y0 = 55;
 
 static const fractus_app_menu_entry fractus_app_attractor_method_buttons[] = {
     {FRACTUS_APP_RECT(attractor_x0 + 11, attractor_y0 + 44, attractor_x0 + 109, attractor_y0 + 64), 8u, 0u, "Lorenz"},
-    {FRACTUS_APP_RECT(attractor_x0 + 11, attractor_y0 + 68, attractor_x0 + 109, attractor_y0 + 88), 8u, 0u, "Henon"},
+    {FRACTUS_APP_RECT(attractor_x0 + 11, attractor_y0 + 68, attractor_x0 + 109, attractor_y0 + 88), 8u, 0u, "Hénon"},
     {FRACTUS_APP_RECT(attractor_x0 + 11, attractor_y0 + 92, attractor_x0 + 109, attractor_y0 + 112), 8u, 0u, "Rossler"},
     {FRACTUS_APP_RECT(attractor_x0 + 11, attractor_y0 + 116, attractor_x0 + 109, attractor_y0 + 136), 8u, 0u, "Ikeda"},
     {FRACTUS_APP_RECT(attractor_x0 + 11, attractor_y0 + 140, attractor_x0 + 109, attractor_y0 + 160), 8u, 0u, "Gumowski-Mira"},
@@ -28,7 +28,7 @@ const char *fractus_app_attractor_method_name(fractus_app_attractor_method metho
     case FRACTUS_APP_ATTRACTOR_METHOD_LORENZ:
         return "Lorenz";
     case FRACTUS_APP_ATTRACTOR_METHOD_HENON:
-        return "Henon";
+        return "Hénon";
     case FRACTUS_APP_ATTRACTOR_METHOD_ROSSLER:
         return "Rossler";
     case FRACTUS_APP_ATTRACTOR_METHOD_IKEDA:
@@ -257,6 +257,18 @@ static fractus_status fractus_app_render_attractors_base(
         fractus_ui_draw_text_centered(framebuffer, fonts, FRACTUS_FONT_ARIAL, x0 + 304, y0 + 4, 15u, "Atractores dinámicos") != FRACTUS_STATUS_OK ||
         fractus_ui_draw_group_box(framebuffer, fonts, x0 + 5, y0 + 32, x0 + 115, y0 + 314, 8u, 0u, "Tipo de atractor") != FRACTUS_STATUS_OK) {
         return FRACTUS_STATUS_ERROR;
+    }
+
+    if (is_config_view) {
+        char title[80];
+        snprintf(title, sizeof(title), "Parámetros del atractor de %s",
+            fractus_app_attractor_method_name(selected_method));
+        if (fractus_ui_draw_group_box(framebuffer, fonts, x0 + 123, y0 + 32, x0 + 404, y0 + 314,
+                8u, 0u, title) != FRACTUS_STATUS_OK ||
+            fractus_ui_draw_text_centered(framebuffer, fonts, FRACTUS_FONT_SMALL,
+                x0 + 304, y0 + 322, 0u, "Pulsa A en el dibujo para activar o desactivar la estela.") != FRACTUS_STATUS_OK) {
+            return FRACTUS_STATUS_ERROR;
+        }
     }
 
     for (i = 0u; i < method_count; ++i) {
@@ -567,17 +579,7 @@ static fractus_status fractus_app_run_lorenz_config_view(
     is_3d_active = (pending->projection == FRACTUS_LORENZ_PROJECTION_CUSTOM);
 
     /* 1. Base y panel derecho */
-    if (fractus_app_render_attractors_base(
-            framebuffer,
-            fonts,
-            method,
-            1) != FRACTUS_STATUS_OK ||
-        fractus_ui_draw_group_box(
-            framebuffer,
-            fonts,
-            x0 + 123, y0 + 32, x0 + 404, y0 + 314,
-            8u, 0u,
-            aizawa ? "Parámetros del atractor de Aizawa" : pending->kind == FRACTUS_FLOW_ROSSLER ? "Parámetros del atractor de Rossler" : "Parámetros del atractor de Lorenz") != FRACTUS_STATUS_OK) {
+    if (fractus_app_render_attractors_base(framebuffer, fonts, method, 1) != FRACTUS_STATUS_OK) {
         return FRACTUS_STATUS_ERROR;
     }
 
@@ -627,14 +629,8 @@ static fractus_status fractus_app_run_lorenz_config_view(
         fractus_ui_draw_text_left(framebuffer, fonts, FRACTUS_FONT_SMALL, x0 + 240, y0 + 265, 0u, "Ángulo Z") != FRACTUS_STATUS_OK ||
         fractus_ui_draw_numeric_field(framebuffer, fonts, &fields->rot_z) != FRACTUS_STATUS_OK ||
         fractus_ui_draw_text_centered(framebuffer, fonts, FRACTUS_FONT_SMALL, x0 + 309, y0 + 290, 7u, "Punto inicial: (0.1, 0.0, 0.0)") != FRACTUS_STATUS_OK ||
-        fractus_ui_draw_text_centered(
-            framebuffer,
-            fonts,
-            FRACTUS_FONT_SMALL,
-            x0 + 304,
-            y0 + 322,
-            0u,
-            aizawa ? "Parámetros a-f (-10-10). Paso de ajuste 0.01." : "Estos valores solo afectan al dibujo actual y no cambian la cfg global.") != FRACTUS_STATUS_OK ||
+        (aizawa && fractus_ui_draw_text_centered(framebuffer, fonts, FRACTUS_FONT_SMALL,
+            x0 + 309, y0 + 302, 7u, "a-f (-10-10)") != FRACTUS_STATUS_OK) ||
         fractus_ui_draw_button_list(
             framebuffer,
             fonts,
@@ -990,7 +986,7 @@ static fractus_status fractus_app_run_lorenz_config_view(
         } else if (selected_menu == FRACTUS_APP_LORENZ_PROJ_YZ) {
             pending->projection = FRACTUS_LORENZ_PROJECTION_YZ;
             pending->rot_x = 0.0;
-            pending->rot_y = 90.0;
+            pending->rot_y = -90.0;
             pending->rot_z = 0.0;
             fractus_app_init_lorenz_fields(fields, pending->sigma, pending->rho, pending->beta, pending->dt, pending->iterations, pending->rot_x, pending->rot_y, pending->rot_z);
         } else if (selected_menu == FRACTUS_APP_LORENZ_PROJ_3D) {
@@ -1033,8 +1029,6 @@ static fractus_status run_map_config(
     size_t count = buttons + fractus_attractor_panel_options(&fields->panel, options + buttons);
     int active = fractus_ui_active_menu_index(ui, options, count);
     if (fractus_app_render_attractors_base(fb, fonts, method, 1) != FRACTUS_STATUS_OK ||
-        fractus_ui_draw_group_box(fb, fonts, x + 123, y + 32, x + 404, y + 314,
-            8u, 0u, gm ? "Atractor de Gumowski-Mira" : ikeda ? "Parámetros del atractor de Ikeda" : "Parámetros del atractor de Hénon") != FRACTUS_STATUS_OK ||
         fractus_attractor_panel_draw(&fields->panel, fb, fonts, ui, active - buttons,
             FRACTUS_LORENZ_PROJECTION_XY, &panel_editing) != FRACTUS_STATUS_OK ||
         fractus_ui_draw_button_list(fb, fonts, entries, buttons, active < buttons ? active : -1) != FRACTUS_STATUS_OK) {
@@ -1057,7 +1051,7 @@ static fractus_status run_map_config(
             "Introduzca un entero de 2 a 12.");
     }
     if (fields->henon_error && exponent) {
-        (void)fractus_ui_draw_text_left(fb, fonts, FRACTUS_FONT_SMALL, x + 133, y + 320, 4u,
+        (void)fractus_ui_draw_text_left(fb, fonts, FRACTUS_FONT_SMALL, x + 133, y + 290, 4u,
             "Revise los valores. Órbita no válida.");
     }
     int click = ui->release_pending && ui->release_event.buttons.left;

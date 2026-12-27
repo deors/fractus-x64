@@ -1,4 +1,5 @@
 #include "app/zoom.h"
+#include "app/attractor_view.h"
 #include "app/app.h"
 #include "app/commons.h"
 #include "app/config.h"
@@ -945,7 +946,7 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
             case FRACTUS_LORENZ_PROJECTION_XZ: proj_name = "Plano X-Z"; break;
             case FRACTUS_LORENZ_PROJECTION_XY: proj_name = "Plano X-Y"; break;
             case FRACTUS_LORENZ_PROJECTION_YZ: proj_name = "Plano Y-Z"; break;
-            case FRACTUS_LORENZ_PROJECTION_CUSTOM: proj_name = "Rotacion libre 3D"; break;
+            case FRACTUS_LORENZ_PROJECTION_CUSTOM: proj_name = "Vista 3D (U-V)"; break;
             }
             (void)snprintf(lines[line_count++], sizeof(lines[0]), "Proyeccion: %s", proj_name);
         }
@@ -953,8 +954,9 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
             metadata->params.lorenz.rot_x, metadata->params.lorenz.rot_y, metadata->params.lorenz.rot_z);
         if (metadata->params.lorenz.window.enabled) {
             const fractus_attractor_window *window = &metadata->params.lorenz.window;
-            (void)snprintf(lines[line_count++], sizeof(lines[0]), "Horizontal: %.15g ... %.15g", window->xmin, window->xmax);
-            (void)snprintf(lines[line_count++], sizeof(lines[0]), "Vertical: %.15g ... %.15g", window->ymin, window->ymax);
+            const char *axes = fractus_projection_axes(metadata->params.lorenz.projection);
+            (void)snprintf(lines[line_count++], sizeof(lines[0]), "%c: %.15g ... %.15g", axes[0], window->xmin, window->xmax);
+            (void)snprintf(lines[line_count++], sizeof(lines[0]), "%c: %.15g ... %.15g", axes[1], window->ymin, window->ymax);
         }
         break;
 
