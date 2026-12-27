@@ -297,6 +297,7 @@ void fractus_app_fill_drawing_hud(
             case FRACTUS_GRAPHIC_KIND_PLASMA_FRACTINT:
             case FRACTUS_GRAPHIC_KIND_PLASMA_CIRCULAR:
             case FRACTUS_GRAPHIC_KIND_HENON:
+            case FRACTUS_GRAPHIC_KIND_ROSSLER:
             case FRACTUS_GRAPHIC_KIND_LORENZ:
             case FRACTUS_GRAPHIC_KIND_UNKNOWN:
             default:
@@ -915,10 +916,12 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
             (void)snprintf(lines[line_count++], sizeof(lines[0]), "Y: %.15g ... %.15g", window->ymin, window->ymax);
         }
         break;
+    case FRACTUS_GRAPHIC_KIND_ROSSLER:
     case FRACTUS_GRAPHIC_KIND_LORENZ:
-        (void)snprintf(title, sizeof(title), "Atractor de Lorenz (3D)");
+        (void)snprintf(title, sizeof(title), "Atractor de %s (3D)",
+            metadata->kind == FRACTUS_GRAPHIC_KIND_ROSSLER ? "Rossler" : "Lorenz");
         (void)snprintf(lines[line_count++], sizeof(lines[0]), "Resolucion: %ux%u", (unsigned)metadata->width, (unsigned)metadata->height);
-        (void)snprintf(lines[line_count++], sizeof(lines[0]), "Sigma: %.4g | Rho: %.4g | Beta: %.4g",
+        (void)snprintf(lines[line_count++], sizeof(lines[0]), metadata->kind == FRACTUS_GRAPHIC_KIND_ROSSLER ? "a: %.4g | b: %.4g | c: %.4g" : "Sigma: %.4g | Rho: %.4g | Beta: %.4g",
             metadata->params.lorenz.sigma, metadata->params.lorenz.rho, metadata->params.lorenz.beta);
         (void)snprintf(lines[line_count++], sizeof(lines[0]), "dt: %.4g | Iteraciones: %u",
             metadata->params.lorenz.dt, (unsigned)metadata->params.lorenz.iterations);

@@ -32,6 +32,8 @@ typedef struct fractus_lorenz_params {
     uint16_t palette_offset;
     uint16_t palette_span;
     fractus_attractor_window window;
+    /* The shared 3D controls store Rössler a,b,c in sigma,rho,beta. */
+    int rossler;
 } fractus_lorenz_params;
 
 typedef struct fractus_lorenz_cache {
@@ -43,6 +45,7 @@ typedef struct fractus_lorenz_cache {
 
 int fractus_lorenz_draw_trail(fractus_framebuffer *fb, const fractus_lorenz_params *camera,
     fractus_lorenz_cache *cache, uint64_t now_ms);
+void fractus_lorenz_reset_trail(fractus_lorenz_cache *cache);
 void fractus_lorenz_cache_clear(fractus_lorenz_cache *cache);
 fractus_status fractus_lorenz_render_cached(
     fractus_framebuffer *framebuffer, const fractus_lorenz_params *params,

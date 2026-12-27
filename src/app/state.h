@@ -138,6 +138,7 @@ typedef struct fractus_app_state {
     fractus_point_i32 lorenz_pointer;
     fractus_lorenz_params lorenz_params;
     fractus_lorenz_params lorenz_pending;
+    fractus_lorenz_params rossler_params;
     fractus_app_attractor_fields attractor_fields;
     fractus_app_attractor_method attractor_selected_method;
     fractus_graphic_metadata loaded_graphic_metadata;

@@ -273,6 +273,16 @@ static int test_henon_metadata(void)
     TEST_ASSERT(fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK &&
                 loaded.params.lorenz.window.enabled && loaded.params.lorenz.window.xmin == -12.125 &&
                 loaded.params.lorenz.window.ymax == 42, "Load Lorenz window");
+    lorenz.rossler = 1;
+    lorenz.sigma = 0.2;
+    lorenz.rho = 0.3;
+    lorenz.beta = 5.7;
+    saved = fractus_graphic_metadata_from_lorenz(&lorenz, 640, 480);
+    TEST_ASSERT(fractus_graphic_metadata_save_json(path, &saved) == FRACTUS_STATUS_OK, "Save Rossler");
+    TEST_ASSERT(fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK &&
+                loaded.kind == FRACTUS_GRAPHIC_KIND_ROSSLER && loaded.params.lorenz.rossler &&
+                loaded.params.lorenz.sigma == 0.2 && loaded.params.lorenz.rho == 0.3 &&
+                loaded.params.lorenz.beta == 5.7 && loaded.params.lorenz.window.ymax == 42, "Load Rossler");
     FILE *file = fopen(path, "w");
     TEST_ASSERT(file != NULL, "Open incomplete JSON");
     fputs("{\"fractal_type\":\"henon\",\"width\":640,\"height\":480}", file);

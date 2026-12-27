@@ -150,7 +150,7 @@ int main(void)
     state.view = FRACTUS_APP_VIEW_ATTRACTORS_MENU;
     state.lorenz_params = (fractus_lorenz_params){
         10, 28, 8.0 / 3.0, 0.01, 10000, FRACTUS_LORENZ_PROJECTION_XZ,
-        0, 0, 0, 0, 256, {0}};
+        0, 0, 0, 0, 256, {0}, 0};
     click(&state, 55, 109);
     CHECK(state.attractor_selected_method == FRACTUS_APP_ATTRACTOR_METHOD_LORENZ);
     CHECK(!state.attractor_fields.panel.manual);
@@ -203,6 +203,15 @@ int main(void)
     CHECK(fractus_fractal_render_lorenz(fb, &saved) == FRACTUS_STATUS_OK);
     CHECK(memcmp(before, fb->index_pixels, bytes) == 0);
     fractus_palette original = fb->palette;
+    fractus_lorenz_params full = saved;
+    full.window = (fractus_attractor_window){1, -40, 40, -30, 30};
+    CHECK(fractus_lorenz_draw_trail(fb, &full, &state.lorenz_cache, 0));
+    size_t initial_pixels = 0;
+    for (size_t i = 0; i < bytes; ++i) initial_pixels += fb->index_pixels[i] != 0;
+    CHECK(initial_pixels == 13);
+    fractus_lorenz_reset_trail(&state.lorenz_cache);
+    fb->palette = original;
+    memcpy(fb->index_pixels, before, bytes);
     press_key(&state, 'a');
     CHECK(state.lorenz_animating && state.lorenz_cache.trail && state.lorenz_palette_saved);
     CHECK(memcmp(before, fb->index_pixels, bytes) != 0);
@@ -213,7 +222,7 @@ int main(void)
     fractus_app_dispatch(&state);
     CHECK(state.lorenz_animating);
     press_key(&state, 'A');
-    CHECK(!state.lorenz_animating && !state.lorenz_palette_saved);
+    CHECK(!state.lorenz_animating && !state.lorenz_palette_saved && !state.lorenz_cache.trail);
     CHECK(memcmp(before, fb->index_pixels, bytes) == 0);
     CHECK(memcmp(&original, &fb->palette, sizeof(original)) == 0);
     press_key(&state, 'a');
@@ -238,6 +247,41 @@ int main(void)
     press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
     CHECK(!state.lorenz_cache.samples && !state.lorenz_cache.trail && !state.lorenz_animating);
     CHECK(memcmp(&original, &fb->palette, sizeof(original)) == 0);
+
+    state.view = FRACTUS_APP_VIEW_ATTRACTORS_MENU;
+    click(&state, 55, 157);
+    CHECK(state.attractor_selected_method == FRACTUS_APP_ATTRACTOR_METHOD_ROSSLER);
+    CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_CONFIG && state.lorenz_pending.rossler);
+    CHECK(state.lorenz_pending.sigma == 0.2 && state.lorenz_pending.rho == 0.2 && state.lorenz_pending.beta == 5.7);
+    click(&state, 393, 113);
+    CHECK(fabs(state.lorenz_pending.sigma - 0.21) < 1e-8);
+    click(&state, 358, 113);
+    click(&state, 260, 405);
+    fractus_ui_begin_frame(&state.ui);
+    fractus_app_dispatch(&state);
+    CHECK(state.running && state.lorenz_camera.rossler && state.lorenz_cache.samples);
+    CHECK(state.lorenz_params.sigma == 10 && !state.lorenz_params.rossler);
+    CHECK(state.zoom_history.count == 1 && state.attractor_visible.xmin < -5);
+    size_t lit = 0;
+    for (size_t i = 0; i < bytes; ++i) lit += fb->index_pixels[i] != 0;
+    CHECK(lit > 1000 && lit < bytes / 2);
+    double angle = state.lorenz_camera.rot_y;
+    fractus_ui_begin_frame(&state.ui);
+    state.ui.press_pending = state.ui.release_pending = 1;
+    state.ui.press_event.buttons.left = state.ui.release_event.buttons.left = 1;
+    state.ui.press_event.position = (fractus_point_i32){200, 200};
+    state.ui.release_event.position = (fractus_point_i32){240, 230};
+    fractus_app_dispatch(&state);
+    CHECK(state.lorenz_camera.rot_y != angle && state.lorenz_cache.source.rossler);
+    press_key(&state, 'a');
+    CHECK(state.lorenz_animating && state.lorenz_cache.trail);
+    lit = 0;
+    for (size_t i = 0; i < bytes; ++i) lit += fb->index_pixels[i] != 0;
+    CHECK(lit == 13); /* Only the initial marker at 640x480. */
+    press_key(&state, 'a');
+    CHECK(!state.lorenz_animating);
+    press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
+    CHECK(!state.lorenz_cache.samples);
 
     fractus_framebuffer_shutdown(&state.zone_overlay_framebuffer);
     fractus_font_library_shutdown(&state.fonts);

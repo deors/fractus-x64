@@ -183,7 +183,8 @@ typedef enum fractus_graphic_kind {
     FRACTUS_GRAPHIC_KIND_PLASMA_CIRCULAR,
     FRACTUS_GRAPHIC_KIND_LORENZ,
     FRACTUS_GRAPHIC_KIND_PLASMA_FRACTINT,
-    FRACTUS_GRAPHIC_KIND_HENON
+    FRACTUS_GRAPHIC_KIND_HENON,
+    FRACTUS_GRAPHIC_KIND_ROSSLER
 } fractus_graphic_kind;
 
 typedef struct fractus_graphic_metadata {

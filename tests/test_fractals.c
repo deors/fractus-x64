@@ -401,7 +401,7 @@ static int test_lorenz_rendering(void)
         10.0, 28.0, 8.0 / 3.0, 0.01,
         1000u, FRACTUS_LORENZ_PROJECTION_XZ,
         35.0, 45.0, 0.0,
-        FRACTUS_PALETTE_OFFSET, FRACTUS_PALETTE_SPAN, {0}
+        FRACTUS_PALETTE_OFFSET, FRACTUS_PALETTE_SPAN, {0}, 0
     };
 
     TEST_ASSERT(fractus_fractal_render_lorenz(&fb, &params) == FRACTUS_STATUS_OK, "Lorenz XZ rendering failed");
