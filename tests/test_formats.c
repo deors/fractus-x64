@@ -347,6 +347,13 @@ static int test_attractor_metadata(void)
     TEST_ASSERT(fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK &&
                 loaded.params.flow.window.enabled && loaded.params.flow.window.xmin == -12.125 &&
                 loaded.params.flow.window.ymax == 42, "Load Lorenz window");
+    flow.kind = FRACTUS_FLOW_SPROTT_F;
+    flow.sigma = 0.49;
+    saved = fractus_graphic_metadata_from_flow(&flow, 640, 480);
+    TEST_ASSERT(fractus_graphic_metadata_save_json(path, &saved) == FRACTUS_STATUS_OK, "Save Sprott F");
+    TEST_ASSERT(fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK &&
+                loaded.kind == FRACTUS_GRAPHIC_KIND_SPROTT_F && loaded.params.flow.kind == FRACTUS_FLOW_SPROTT_F &&
+                loaded.params.flow.sigma == 0.49 && loaded.params.flow.window.ymax == 42, "Load Sprott F");
     flow.kind = FRACTUS_FLOW_DADRAS;
     flow.sigma = 3;
     flow.rho = 2.7;

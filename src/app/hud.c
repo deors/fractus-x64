@@ -308,6 +308,7 @@ void fractus_app_fill_drawing_hud(
             case FRACTUS_GRAPHIC_KIND_HENON:
             case FRACTUS_GRAPHIC_KIND_DUFFING_3D:
             case FRACTUS_GRAPHIC_KIND_CHUA:
+            case FRACTUS_GRAPHIC_KIND_SPROTT_F:
             case FRACTUS_GRAPHIC_KIND_HALVORSEN:
             case FRACTUS_GRAPHIC_KIND_THOMAS:
             case FRACTUS_GRAPHIC_KIND_AIZAWA:
@@ -963,6 +964,7 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
         break;
     case FRACTUS_GRAPHIC_KIND_DUFFING_3D:
     case FRACTUS_GRAPHIC_KIND_CHUA:
+    case FRACTUS_GRAPHIC_KIND_SPROTT_F:
     case FRACTUS_GRAPHIC_KIND_HALVORSEN:
     case FRACTUS_GRAPHIC_KIND_THOMAS:
     case FRACTUS_GRAPHIC_KIND_AIZAWA:
@@ -973,6 +975,7 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
         (void)snprintf(title, sizeof(title), "Atractor de %s (3D)",
             metadata->kind == FRACTUS_GRAPHIC_KIND_DUFFING_3D ? "Georg Duffing" :
             metadata->kind == FRACTUS_GRAPHIC_KIND_CHUA ? "Leon O. Chua" :
+            metadata->kind == FRACTUS_GRAPHIC_KIND_SPROTT_F ? "Julien C. Sprott (Caso F)" :
             metadata->kind == FRACTUS_GRAPHIC_KIND_HALVORSEN ? "Arne Dehli Halvorsen" :
             metadata->kind == FRACTUS_GRAPHIC_KIND_THOMAS ? "René Thomas" :
             metadata->kind == FRACTUS_GRAPHIC_KIND_AIZAWA ? "Yoji Aizawa" :
@@ -989,7 +992,7 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
         } else if (metadata->kind == FRACTUS_GRAPHIC_KIND_CHUA)
             (void)snprintf(lines[line_count++], sizeof(lines[0]), "Alfa: %.2f | Beta: %.2f",
                 metadata->params.flow.sigma, metadata->params.flow.rho);
-        else if (metadata->kind == FRACTUS_GRAPHIC_KIND_HALVORSEN)
+        else if (metadata->kind == FRACTUS_GRAPHIC_KIND_HALVORSEN || metadata->kind == FRACTUS_GRAPHIC_KIND_SPROTT_F)
             (void)snprintf(lines[line_count++], sizeof(lines[0]), "a: %.2f", metadata->params.flow.sigma);
         else if (metadata->kind == FRACTUS_GRAPHIC_KIND_THOMAS)
             (void)snprintf(lines[line_count++], sizeof(lines[0]), "b: %.6f", metadata->params.flow.rho);

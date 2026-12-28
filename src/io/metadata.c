@@ -173,6 +173,7 @@ fractus_graphic_metadata fractus_graphic_metadata_from_flow(
     memset(&meta, 0, sizeof(meta));
     meta.kind = params && params->kind == FRACTUS_FLOW_DUFFING ? FRACTUS_GRAPHIC_KIND_DUFFING_3D :
         params && params->kind == FRACTUS_FLOW_CHUA ? FRACTUS_GRAPHIC_KIND_CHUA :
+        params && params->kind == FRACTUS_FLOW_SPROTT_F ? FRACTUS_GRAPHIC_KIND_SPROTT_F :
         params && params->kind == FRACTUS_FLOW_HALVORSEN ? FRACTUS_GRAPHIC_KIND_HALVORSEN :
         params && params->kind == FRACTUS_FLOW_THOMAS ? FRACTUS_GRAPHIC_KIND_THOMAS :
         params && params->kind == FRACTUS_FLOW_AIZAWA ? FRACTUS_GRAPHIC_KIND_AIZAWA :
@@ -479,6 +480,7 @@ static fractus_status save_json(const char *path, const fractus_graphic_metadata
 
     case FRACTUS_GRAPHIC_KIND_DUFFING_3D:
     case FRACTUS_GRAPHIC_KIND_CHUA:
+    case FRACTUS_GRAPHIC_KIND_SPROTT_F:
     case FRACTUS_GRAPHIC_KIND_HALVORSEN:
     case FRACTUS_GRAPHIC_KIND_THOMAS:
     case FRACTUS_GRAPHIC_KIND_AIZAWA:
@@ -489,6 +491,7 @@ static fractus_status save_json(const char *path, const fractus_graphic_metadata
         fprintf(file, "  \"fractal_type\": \"%s\",\n",
             metadata->kind == FRACTUS_GRAPHIC_KIND_DUFFING_3D ? "duffing_3d" :
             metadata->kind == FRACTUS_GRAPHIC_KIND_CHUA ? "chua" :
+            metadata->kind == FRACTUS_GRAPHIC_KIND_SPROTT_F ? "sprott_f" :
             metadata->kind == FRACTUS_GRAPHIC_KIND_HALVORSEN ? "halvorsen" :
             metadata->kind == FRACTUS_GRAPHIC_KIND_THOMAS ? "thomas" :
             metadata->kind == FRACTUS_GRAPHIC_KIND_AIZAWA ? "aizawa" :
@@ -519,9 +522,9 @@ static fractus_status save_json(const char *path, const fractus_graphic_metadata
         } else {
             if (metadata->kind != FRACTUS_GRAPHIC_KIND_THOMAS)
                 fprintf(file, "    \"%s\": %.16g,\n", metadata->kind != FRACTUS_GRAPHIC_KIND_LORENZ ? "a" : "sigma", metadata->params.flow.sigma);
-            if (metadata->kind != FRACTUS_GRAPHIC_KIND_HALVORSEN)
+            if (metadata->kind != FRACTUS_GRAPHIC_KIND_HALVORSEN && metadata->kind != FRACTUS_GRAPHIC_KIND_SPROTT_F)
                 fprintf(file, "    \"%s\": %.16g,\n", metadata->kind != FRACTUS_GRAPHIC_KIND_LORENZ ? "b" : "rho", metadata->params.flow.rho);
-            if (metadata->kind != FRACTUS_GRAPHIC_KIND_THOMAS && metadata->kind != FRACTUS_GRAPHIC_KIND_HALVORSEN)
+            if (metadata->kind != FRACTUS_GRAPHIC_KIND_THOMAS && metadata->kind != FRACTUS_GRAPHIC_KIND_HALVORSEN && metadata->kind != FRACTUS_GRAPHIC_KIND_SPROTT_F)
                 fprintf(file, "    \"%s\": %.16g,\n", metadata->kind != FRACTUS_GRAPHIC_KIND_LORENZ ? "c" : "beta", metadata->params.flow.beta);
         }
         fprintf(file, "    \"dt\": %.16g,\n", metadata->params.flow.dt);
@@ -921,9 +924,10 @@ fractus_status fractus_graphic_metadata_load_json(
         }
         metadata->kind = map_graphic_kind(p->kind);
     } else if (strcmp(type_str, "dadras") == 0 || strcmp(type_str, "chen") == 0 || strcmp(type_str, "lorenz") == 0 || strcmp(type_str, "rossler") == 0 || strcmp(type_str, "aizawa") == 0 || strcmp(type_str, "thomas") == 0 ||
-               strcmp(type_str, "halvorsen") == 0 || strcmp(type_str, "chua") == 0 || strcmp(type_str, "duffing_3d") == 0) {
+               strcmp(type_str, "sprott_f") == 0 || strcmp(type_str, "halvorsen") == 0 || strcmp(type_str, "chua") == 0 || strcmp(type_str, "duffing_3d") == 0) {
         int duffing_3d = strcmp(type_str, "duffing_3d") == 0;
         int chua = strcmp(type_str, "chua") == 0;
+        int sprott_f = strcmp(type_str, "sprott_f") == 0;
         int halvorsen = strcmp(type_str, "halvorsen") == 0;
         int thomas = strcmp(type_str, "thomas") == 0;
         int aizawa = strcmp(type_str, "aizawa") == 0;
@@ -931,10 +935,10 @@ fractus_status fractus_graphic_metadata_load_json(
         int chen = strcmp(type_str, "chen") == 0;
         int rossler = strcmp(type_str, "rossler") == 0;
         metadata->kind = duffing_3d ? FRACTUS_GRAPHIC_KIND_DUFFING_3D :
-            chua ? FRACTUS_GRAPHIC_KIND_CHUA : halvorsen ? FRACTUS_GRAPHIC_KIND_HALVORSEN :
+            chua ? FRACTUS_GRAPHIC_KIND_CHUA : sprott_f ? FRACTUS_GRAPHIC_KIND_SPROTT_F : halvorsen ? FRACTUS_GRAPHIC_KIND_HALVORSEN :
             thomas ? FRACTUS_GRAPHIC_KIND_THOMAS : aizawa ? FRACTUS_GRAPHIC_KIND_AIZAWA : dadras ? FRACTUS_GRAPHIC_KIND_DADRAS : chen ? FRACTUS_GRAPHIC_KIND_CHEN : rossler ? FRACTUS_GRAPHIC_KIND_ROSSLER : FRACTUS_GRAPHIC_KIND_LORENZ;
         metadata->params.flow.kind = duffing_3d ? FRACTUS_FLOW_DUFFING :
-            chua ? FRACTUS_FLOW_CHUA : halvorsen ? FRACTUS_FLOW_HALVORSEN :
+            chua ? FRACTUS_FLOW_CHUA : sprott_f ? FRACTUS_FLOW_SPROTT_F : halvorsen ? FRACTUS_FLOW_HALVORSEN :
             thomas ? FRACTUS_FLOW_THOMAS : aizawa ? FRACTUS_FLOW_AIZAWA : dadras ? FRACTUS_FLOW_DADRAS : chen ? FRACTUS_FLOW_CHEN : rossler ? FRACTUS_FLOW_ROSSLER : FRACTUS_FLOW_LORENZ;
         if (aizawa && (!fractus_json_parse_double(buffer, "d", &metadata->params.flow.d) ||
             !fractus_json_parse_double(buffer, "e", &metadata->params.flow.e) ||
@@ -961,8 +965,9 @@ fractus_status fractus_graphic_metadata_load_json(
             if (!fractus_json_parse_double(buffer, "alpha", &metadata->params.flow.sigma) ||
                 !fractus_json_parse_double(buffer, "beta", &metadata->params.flow.rho))
                 return FRACTUS_STATUS_INVALID_ARGUMENT;
-        } else if (halvorsen) {
-            if (!fractus_json_parse_double(buffer, "a", &metadata->params.flow.sigma))
+        } else if (halvorsen || sprott_f) {
+            if (!fractus_json_parse_double(buffer, "a", &metadata->params.flow.sigma) ||
+                (sprott_f && !(metadata->params.flow.sigma >= 0.10 && metadata->params.flow.sigma <= 0.51)))
                 return FRACTUS_STATUS_INVALID_ARGUMENT;
         } else if (thomas) {
             if (!fractus_json_parse_double(buffer, "b", &metadata->params.flow.rho))

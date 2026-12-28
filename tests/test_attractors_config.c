@@ -119,7 +119,7 @@ int main(void)
     state.running = 1;
     click(&state, 100, 160);
     CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_3D_MENU);
-    click(&state, 55, 325);
+    click(&state, 55, 349);
     CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_3D_MENU);
     click(&state, 55, 133);
     CHECK(state.attractor_selected_method == FRACTUS_APP_ATTRACTOR_METHOD_ROSSLER);
@@ -659,6 +659,24 @@ int main(void)
     fractus_app_dispatch(&state);
     CHECK(state.duffing_params.continuous && !state.duffing_cache && state.duffing_phase == 1);
     CHECK(check_map_trail(&state) == 0);
+    press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
+
+    state.view = FRACTUS_APP_VIEW_ATTRACTORS_3D_MENU;
+    click(&state, 55, 325);
+    CHECK(state.attractor_selected_method == FRACTUS_APP_ATTRACTOR_METHOD_SPROTT_F);
+    CHECK(state.flow_pending.kind == FRACTUS_FLOW_SPROTT_F && state.flow_pending.sigma == 0.5);
+    click(&state, 393, 113);
+    click(&state, 393, 113);
+    CHECK(state.flow_pending.sigma == 0.51);
+    click(&state, 358, 113);
+    click(&state, 260, 405);
+    fractus_ui_begin_frame(&state.ui);
+    fractus_app_dispatch(&state);
+    CHECK(state.running && state.flow_camera.kind == FRACTUS_FLOW_SPROTT_F && state.flow_cache.samples);
+    CHECK(state.sprott_f_params.sigma == 0.5 && state.flow_cache.z_center > 2 && state.flow_cache.z_center < 3);
+    CHECK(check_pan(&state) == 0);
+    press_key(&state, 'a');
+    CHECK(state.flow_animating && state.flow_cache.trail);
     press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
 
     state.view = FRACTUS_APP_VIEW_ATTRACTORS_3D_MENU;

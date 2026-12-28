@@ -26,7 +26,8 @@ typedef enum fractus_app_attractor_method {
     FRACTUS_APP_ATTRACTOR_METHOD_DUFFING_3D = 15,
     FRACTUS_APP_ATTRACTOR_METHOD_CHEN = 16,
     FRACTUS_APP_ATTRACTOR_METHOD_DADRAS = 17,
-    FRACTUS_APP_ATTRACTOR_METHOD_COUNT = 18
+    FRACTUS_APP_ATTRACTOR_METHOD_SPROTT_F = 18,
+    FRACTUS_APP_ATTRACTOR_METHOD_COUNT = 19
 } fractus_app_attractor_method;
 
 typedef enum fractus_app_flow_dialog_action {
@@ -94,6 +95,7 @@ fractus_status fractus_app_run_attractors_menu_view(
     fractus_attractor_3d_params *aizawa_params,
     fractus_attractor_3d_params *duffing_3d_params,
     fractus_attractor_3d_params *chua_params,
+    fractus_attractor_3d_params *sprott_f_params,
     fractus_attractor_3d_params *halvorsen_params,
     fractus_attractor_3d_params *thomas_params,
     fractus_attractor_2d_params *ikeda_params,
