@@ -119,7 +119,7 @@ int main(void)
     state.running = 1;
     click(&state, 100, 160);
     CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_3D_MENU);
-    click(&state, 55, 229);
+    click(&state, 55, 253);
     CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_3D_MENU);
     click(&state, 55, 133);
     CHECK(state.attractor_selected_method == FRACTUS_APP_ATTRACTOR_METHOD_ROSSLER);
@@ -580,6 +580,26 @@ int main(void)
     state.ui.release_pending = state.ui.release_event.buttons.left = 1;
     state.ui.release_event.position = state.ui.pointer_position;
     fractus_app_dispatch(&state);
+    CHECK(check_pan(&state) == 0);
+    press_key(&state, 'a');
+    CHECK(state.flow_animating && state.flow_cache.trail);
+    press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
+
+    state.view = FRACTUS_APP_VIEW_ATTRACTORS_3D_MENU;
+    click(&state, 55, 229);
+    CHECK(state.attractor_selected_method == FRACTUS_APP_ATTRACTOR_METHOD_CHUA);
+    CHECK(strcmp(state.attractor_fields.flow.sigma.text, "15.60") == 0);
+    click(&state, 393, 113);
+    CHECK(strcmp(state.attractor_fields.flow.sigma.text, "15.70") == 0);
+    click(&state, 358, 113);
+    click(&state, 358, 139);
+    CHECK(strcmp(state.attractor_fields.flow.rho.text, "27.90") == 0);
+    click(&state, 393, 139);
+    click(&state, 260, 405);
+    fractus_ui_begin_frame(&state.ui);
+    fractus_app_dispatch(&state);
+    CHECK(state.running && state.flow_camera.kind == FRACTUS_FLOW_CHUA && state.flow_cache.samples);
+    CHECK(state.attractor_visible.xmin < -2.2 && state.attractor_visible.xmax > 2.2);
     CHECK(check_pan(&state) == 0);
     press_key(&state, 'a');
     CHECK(state.flow_animating && state.flow_cache.trail);

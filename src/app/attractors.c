@@ -19,7 +19,8 @@ static const fractus_app_attractor_method methods_3d[] = {
     FRACTUS_APP_ATTRACTOR_METHOD_ROSSLER,
     FRACTUS_APP_ATTRACTOR_METHOD_AIZAWA,
     FRACTUS_APP_ATTRACTOR_METHOD_THOMAS,
-    FRACTUS_APP_ATTRACTOR_METHOD_HALVORSEN
+    FRACTUS_APP_ATTRACTOR_METHOD_HALVORSEN,
+    FRACTUS_APP_ATTRACTOR_METHOD_CHUA
 };
 static const attractor_dialog dialog_3d = {
     "Atractores 3D", methods_3d, FRACTUS_APP_ARRAY_COUNT(methods_3d)
@@ -73,6 +74,8 @@ const char *fractus_app_attractor_method_name(fractus_app_attractor_method metho
         return "Clifford A. Pickover";
     case FRACTUS_APP_ATTRACTOR_METHOD_TINKERBELL:
         return "Tinkerbell";
+    case FRACTUS_APP_ATTRACTOR_METHOD_CHUA:
+        return "Leon O. Chua";
     case FRACTUS_APP_ATTRACTOR_METHOD_HALVORSEN:
         return "Arne Dehli Halvorsen";
     case FRACTUS_APP_ATTRACTOR_METHOD_THOMAS:
@@ -234,6 +237,15 @@ void fractus_app_init_flow_fields(
     (void)fractus_ui_numeric_field_init_float(&fields->beta, (fractus_rect_i32){x0 + 264, y0 + 100, 60, 20}, beta, 0.10, 20.00, 2);
     (void)fractus_ui_numeric_field_init_float(&fields->dt, (fractus_rect_i32){x0 + 264, y0 + 126, 60, 20}, dt, 0.001, 0.100, 3);
     (void)fractus_ui_numeric_field_init_int(&fields->iterations, (fractus_rect_i32){x0 + 264, y0 + 152, 60, 20}, (int32_t)iterations, 1000, 99999);
+    if (fields->kind == FRACTUS_FLOW_CHUA) {
+        fields->beta.bounds = (fractus_rect_i32){0};
+        fields->dt.bounds.y -= 26;
+        fields->iterations.bounds.y -= 26;
+        (void)fractus_ui_numeric_field_init_float(&fields->sigma,
+            (fractus_rect_i32){x0 + 264, y0 + 48, 60, 20}, sigma, 14, 16, 2);
+        (void)fractus_ui_numeric_field_init_float(&fields->rho,
+            (fractus_rect_i32){x0 + 264, y0 + 74, 60, 20}, rho, 27, 32, 2);
+    }
     if (fields->kind == FRACTUS_FLOW_HALVORSEN) {
         fields->rho.bounds = fields->beta.bounds = (fractus_rect_i32){0};
         (void)fractus_ui_numeric_field_init_float(&fields->sigma,
@@ -442,6 +454,7 @@ static void init_coefficient(fractus_app_flow_fields *fields, int i, double valu
 fractus_status fractus_app_run_attractors_menu_view(
     fractus_attractor_3d_params *rossler_params,
     fractus_attractor_3d_params *aizawa_params,
+    fractus_attractor_3d_params *chua_params,
     fractus_attractor_3d_params *halvorsen_params,
     fractus_attractor_3d_params *thomas_params,
     fractus_attractor_2d_params *ikeda_params,
@@ -470,7 +483,7 @@ fractus_status fractus_app_run_attractors_menu_view(
     const int32_t y0 = attractor_y0;
 
     if (framebuffer == NULL || fonts == NULL || ui == NULL ||
-        tinkerbell_params == NULL || lozi_params == NULL || svensson_params == NULL || pickover_params == NULL || dejong_params == NULL || halvorsen_params == NULL || thomas_params == NULL || aizawa_params == NULL || gumowski_params == NULL || ikeda_params == NULL || rossler_params == NULL || flow_params == NULL || flow_pending == NULL || henon_params == NULL || attractor_fields == NULL || selected_method == NULL || view == NULL) {
+        tinkerbell_params == NULL || lozi_params == NULL || svensson_params == NULL || pickover_params == NULL || dejong_params == NULL || chua_params == NULL || halvorsen_params == NULL || thomas_params == NULL || aizawa_params == NULL || gumowski_params == NULL || ikeda_params == NULL || rossler_params == NULL || flow_params == NULL || flow_pending == NULL || henon_params == NULL || attractor_fields == NULL || selected_method == NULL || view == NULL) {
         return FRACTUS_STATUS_INVALID_ARGUMENT;
     }
 
@@ -562,7 +575,16 @@ fractus_status fractus_app_run_attractors_menu_view(
             *view = FRACTUS_APP_VIEW_ATTRACTORS_CONFIG;
         } else {
             *selected_method = (fractus_app_attractor_method)selected_menu;
-            if (selected_menu == FRACTUS_APP_ATTRACTOR_METHOD_HALVORSEN) {
+            if (selected_menu == FRACTUS_APP_ATTRACTOR_METHOD_CHUA) {
+                if (chua_params->kind != FRACTUS_FLOW_CHUA) {
+                    *chua_params = (fractus_attractor_3d_params){
+                        .sigma = 15.6, .rho = 28, .dt = 0.01, .iterations = 50000u,
+                        .projection = FRACTUS_FLOW_PROJECTION_CUSTOM, .rot_x = 68,
+                        .palette_offset = FRACTUS_PALETTE_OFFSET, .palette_span = FRACTUS_PALETTE_SPAN,
+                        .kind = FRACTUS_FLOW_CHUA};
+                }
+                flow_params = chua_params;
+            } else if (selected_menu == FRACTUS_APP_ATTRACTOR_METHOD_HALVORSEN) {
                 if (halvorsen_params->kind != FRACTUS_FLOW_HALVORSEN) {
                     *halvorsen_params = (fractus_attractor_3d_params){
                         .sigma = 1.4, .dt = 0.01, .iterations = 50000u,
@@ -599,6 +621,8 @@ fractus_status fractus_app_run_attractors_menu_view(
             attractor_fields->flow.kind = flow_params->kind;
             int aizawa = flow_params->kind == FRACTUS_FLOW_AIZAWA;
             fractus_attractor_window window = flow_params->window;
+            if (flow_params->kind == FRACTUS_FLOW_CHUA && !window.enabled)
+                window = (fractus_attractor_window){1, -3, 3, -3, 3};
             if (flow_params->kind == FRACTUS_FLOW_HALVORSEN && !window.enabled)
                 window = (fractus_attractor_window){1, -16, 16, -16, 16};
             if (flow_params->kind == FRACTUS_FLOW_THOMAS && !window.enabled)
@@ -608,7 +632,7 @@ fractus_status fractus_app_run_attractors_menu_view(
                 for (int i = 0; i < 6; ++i)
                     init_coefficient(&attractor_fields->flow, i, *coefficient(flow_pending, i));
             }
-            fractus_attractor_panel_init(&attractor_fields->panel, window, !aizawa, flow_params->projection);
+            fractus_attractor_panel_init(&attractor_fields->panel, window, !aizawa && flow_params->kind != FRACTUS_FLOW_CHUA, flow_params->projection);
             attractor_fields->panel.manual = flow_params->window.enabled;
             fractus_app_init_flow_fields(
                 &attractor_fields->flow,
@@ -663,19 +687,22 @@ static fractus_status fractus_app_run_flow_config_view(
     dialog_entry_count = fractus_app_build_flow_config_entries(dialog_entries, FRACTUS_APP_ARRAY_COUNT(dialog_entries));
     int aizawa = pending->kind == FRACTUS_FLOW_AIZAWA;
     int halvorsen = pending->kind == FRACTUS_FLOW_HALVORSEN;
-    fractus_app_attractor_method method = halvorsen ? FRACTUS_APP_ATTRACTOR_METHOD_HALVORSEN :
+    int chua = pending->kind == FRACTUS_FLOW_CHUA;
+    fractus_app_attractor_method method = chua ? FRACTUS_APP_ATTRACTOR_METHOD_CHUA :
+        halvorsen ? FRACTUS_APP_ATTRACTOR_METHOD_HALVORSEN :
         pending->kind == FRACTUS_FLOW_THOMAS ? FRACTUS_APP_ATTRACTOR_METHOD_THOMAS :
         aizawa ? FRACTUS_APP_ATTRACTOR_METHOD_AIZAWA :
         pending->kind == FRACTUS_FLOW_ROSSLER ? FRACTUS_APP_ATTRACTOR_METHOD_ROSSLER : FRACTUS_APP_ATTRACTOR_METHOD_LORENZ;
     const int extra = (int)dialog_entry_count;
     int thomas = pending->kind == FRACTUS_FLOW_THOMAS;
     int single_coefficient = thomas || halvorsen;
-    int first_button = single_coefficient ? FRACTUS_APP_FLOW_BETA_DEC : 0;
-    if (single_coefficient) {
+    int first_button = single_coefficient ? FRACTUS_APP_FLOW_BETA_DEC :
+        chua ? FRACTUS_APP_FLOW_RHO_DEC : 0;
+    if (first_button) {
         for (int i = 0; i < first_button; ++i)
             dialog_entries[i].bounds = (fractus_rect_i32){0};
         for (int i = first_button; i < 10; ++i)
-            dialog_entries[i].bounds.y -= 52;
+            dialog_entries[i].bounds.y -= 26 * (first_button / 2);
     }
     if (aizawa) {
         for (int i = 0; i < 6; ++i) {
@@ -708,6 +735,16 @@ static fractus_status fractus_app_run_flow_config_view(
         }
         if (fractus_ui_draw_button_list(framebuffer, fonts, dialog_entries + extra, 6,
                 active_index >= extra && active_index < extra + 6 ? active_index - extra : -1) != FRACTUS_STATUS_OK)
+            return FRACTUS_STATUS_ERROR;
+    } else if (chua) {
+        if (fractus_ui_draw_text_left(framebuffer, fonts, FRACTUS_FONT_SMALL,
+                x0 + 133, y0 + 53, 0u, "Alfa (14-16)") != FRACTUS_STATUS_OK ||
+            fractus_ui_draw_numeric_field(framebuffer, fonts, &fields->sigma) != FRACTUS_STATUS_OK ||
+            fractus_ui_draw_text_left(framebuffer, fonts, FRACTUS_FONT_SMALL,
+                x0 + 133, y0 + 79, 0u, "Beta (27-32)") != FRACTUS_STATUS_OK ||
+            fractus_ui_draw_numeric_field(framebuffer, fonts, &fields->rho) != FRACTUS_STATUS_OK ||
+            fractus_ui_draw_text_left(framebuffer, fonts, FRACTUS_FONT_SMALL,
+                x0 + 133, y0 + 157, 7u, "Doble espiral con alfa 15.60 y beta 28.00") != FRACTUS_STATUS_OK)
             return FRACTUS_STATUS_ERROR;
     } else if (single_coefficient) {
         if (fractus_ui_draw_text_left(framebuffer, fonts, FRACTUS_FONT_SMALL,
@@ -1058,6 +1095,14 @@ static fractus_status fractus_app_run_flow_config_view(
             if (!fractus_attractor_panel_read(panel, &pending->window)) return FRACTUS_STATUS_OK;
             *params = *pending;
             *view = FRACTUS_APP_VIEW_ATTRACTOR_3D;
+        } else if (chua && selected_menu >= first_button && selected_menu < FRACTUS_APP_FLOW_DT_DEC) {
+            double step = selected_menu % 2 ? 0.1 : -0.1;
+            if (selected_menu < first_button + 2)
+                pending->sigma = fractus_app_clamp_f64(pending->sigma + step, 14, 16);
+            else
+                pending->rho = fractus_app_clamp_f64(pending->rho + step, 27, 32);
+            fractus_app_init_flow_fields(fields, pending->sigma, pending->rho, pending->beta, pending->dt,
+                pending->iterations, pending->rot_x, pending->rot_y, pending->rot_z);
         } else if (selected_menu == FRACTUS_APP_FLOW_SIGMA_DEC) {
             pending->sigma = fractus_app_clamp_f64(pending->sigma - (pending->kind == FRACTUS_FLOW_ROSSLER ? 0.01 : 0.5),
                 pending->kind == FRACTUS_FLOW_ROSSLER ? 0.01 : 0.10, pending->kind == FRACTUS_FLOW_ROSSLER ? 1.0 : 50.00);
@@ -1300,6 +1345,7 @@ fractus_status fractus_app_run_attractors_config_view(
 
     if (*selected_method == FRACTUS_APP_ATTRACTOR_METHOD_LORENZ ||
         *selected_method == FRACTUS_APP_ATTRACTOR_METHOD_ROSSLER ||
+        *selected_method == FRACTUS_APP_ATTRACTOR_METHOD_CHUA ||
         *selected_method == FRACTUS_APP_ATTRACTOR_METHOD_HALVORSEN ||
         *selected_method == FRACTUS_APP_ATTRACTOR_METHOD_THOMAS ||
         *selected_method == FRACTUS_APP_ATTRACTOR_METHOD_AIZAWA) {

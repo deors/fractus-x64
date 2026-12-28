@@ -618,6 +618,7 @@ void fractus_app_dispatch(fractus_app_state *state)
         if (fractus_app_run_attractors_menu_view(
                 &state->rossler_params,
                 &state->aizawa_params,
+                &state->chua_params,
                 &state->halvorsen_params,
                 &state->thomas_params,
                 &state->ikeda_params,

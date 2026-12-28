@@ -365,6 +365,14 @@ static int test_attractor_metadata(void)
                 fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK &&
                 loaded.kind == FRACTUS_GRAPHIC_KIND_HALVORSEN && loaded.params.flow.kind == FRACTUS_FLOW_HALVORSEN &&
                 loaded.params.flow.sigma == 1.4 && loaded.params.flow.dt == flow.dt, "Halvorsen round trip");
+    flow.kind = FRACTUS_FLOW_CHUA;
+    flow.sigma = 15.6;
+    flow.rho = 28;
+    saved = fractus_graphic_metadata_from_flow(&flow, 640, 480);
+    TEST_ASSERT(fractus_graphic_metadata_save_json(path, &saved) == FRACTUS_STATUS_OK &&
+                fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK &&
+                loaded.kind == FRACTUS_GRAPHIC_KIND_CHUA && loaded.params.flow.kind == FRACTUS_FLOW_CHUA &&
+                loaded.params.flow.sigma == 15.6 && loaded.params.flow.rho == 28, "Chua round trip");
     FILE *file = fopen(path, "w");
     TEST_ASSERT(file != NULL, "Open incomplete JSON");
     fputs("{\"fractal_type\":\"henon\",\"width\":640,\"height\":480}", file);

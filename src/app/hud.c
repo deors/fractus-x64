@@ -305,6 +305,7 @@ void fractus_app_fill_drawing_hud(
             case FRACTUS_GRAPHIC_KIND_GUMOWSKI_MIRA:
             case FRACTUS_GRAPHIC_KIND_IKEDA:
             case FRACTUS_GRAPHIC_KIND_HENON:
+            case FRACTUS_GRAPHIC_KIND_CHUA:
             case FRACTUS_GRAPHIC_KIND_HALVORSEN:
             case FRACTUS_GRAPHIC_KIND_THOMAS:
             case FRACTUS_GRAPHIC_KIND_AIZAWA:
@@ -946,18 +947,23 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
             (void)snprintf(lines[line_count++], sizeof(lines[0]), "Y: %.15g ... %.15g", window->ymin, window->ymax);
         }
         break;
+    case FRACTUS_GRAPHIC_KIND_CHUA:
     case FRACTUS_GRAPHIC_KIND_HALVORSEN:
     case FRACTUS_GRAPHIC_KIND_THOMAS:
     case FRACTUS_GRAPHIC_KIND_AIZAWA:
     case FRACTUS_GRAPHIC_KIND_ROSSLER:
     case FRACTUS_GRAPHIC_KIND_LORENZ:
         (void)snprintf(title, sizeof(title), "Atractor de %s (3D)",
+            metadata->kind == FRACTUS_GRAPHIC_KIND_CHUA ? "Leon O. Chua" :
             metadata->kind == FRACTUS_GRAPHIC_KIND_HALVORSEN ? "Arne Dehli Halvorsen" :
             metadata->kind == FRACTUS_GRAPHIC_KIND_THOMAS ? "René Thomas" :
             metadata->kind == FRACTUS_GRAPHIC_KIND_AIZAWA ? "Yoji Aizawa" :
             metadata->kind == FRACTUS_GRAPHIC_KIND_ROSSLER ? "Otto E. Roessler" : "Edward N. Lorenz");
         (void)snprintf(lines[line_count++], sizeof(lines[0]), "Resolucion: %ux%u", (unsigned)metadata->width, (unsigned)metadata->height);
-        if (metadata->kind == FRACTUS_GRAPHIC_KIND_HALVORSEN)
+        if (metadata->kind == FRACTUS_GRAPHIC_KIND_CHUA)
+            (void)snprintf(lines[line_count++], sizeof(lines[0]), "Alfa: %.2f | Beta: %.2f",
+                metadata->params.flow.sigma, metadata->params.flow.rho);
+        else if (metadata->kind == FRACTUS_GRAPHIC_KIND_HALVORSEN)
             (void)snprintf(lines[line_count++], sizeof(lines[0]), "a: %.2f", metadata->params.flow.sigma);
         else if (metadata->kind == FRACTUS_GRAPHIC_KIND_THOMAS)
             (void)snprintf(lines[line_count++], sizeof(lines[0]), "b: %.6f", metadata->params.flow.rho);
