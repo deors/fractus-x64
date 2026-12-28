@@ -347,6 +347,16 @@ static int test_attractor_metadata(void)
     TEST_ASSERT(fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK &&
                 loaded.params.flow.window.enabled && loaded.params.flow.window.xmin == -12.125 &&
                 loaded.params.flow.window.ymax == 42, "Load Lorenz window");
+    flow.kind = FRACTUS_FLOW_CHEN;
+    flow.sigma = 35;
+    flow.rho = 3;
+    flow.beta = 28;
+    saved = fractus_graphic_metadata_from_flow(&flow, 640, 480);
+    TEST_ASSERT(fractus_graphic_metadata_save_json(path, &saved) == FRACTUS_STATUS_OK, "Save Chen");
+    TEST_ASSERT(fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK &&
+                loaded.kind == FRACTUS_GRAPHIC_KIND_CHEN && loaded.params.flow.kind == FRACTUS_FLOW_CHEN &&
+                loaded.params.flow.sigma == 35 && loaded.params.flow.rho == 3 &&
+                loaded.params.flow.beta == 28 && loaded.params.flow.window.ymax == 42, "Load Chen");
     flow.kind = FRACTUS_FLOW_ROSSLER;
     flow.sigma = 0.2;
     flow.rho = 0.3;

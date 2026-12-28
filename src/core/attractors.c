@@ -48,6 +48,9 @@ typedef struct orbit_xyz { double x, y, z; } orbit_xyz;
 static orbit_xyz flow_rate(orbit_xyz p, const fractus_attractor_3d_params *params)
 {
     double a = params->sigma, b = params->rho, c = params->beta;
+    if (params->kind == FRACTUS_FLOW_CHEN) {
+        return (orbit_xyz){a * (p.y - p.x), (c - a) * p.x - p.x * p.z + c * p.y, p.x * p.y - b * p.z};
+    }
     if (params->kind == FRACTUS_FLOW_CHUA) {
         /* Normalized Chua diode with breakpoints at +/-1. */
         const double inner = -8.0 / 7.0, outer = -5.0 / 7.0;

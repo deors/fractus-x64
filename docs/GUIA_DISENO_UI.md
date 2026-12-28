@@ -112,7 +112,7 @@ Cualquier diálogo nuevo que se añada a la aplicación en el futuro debe constr
   * Campos numéricos: `[x0 + 264, x0 + 324]`, ancho $60\text{ px}$.
   * Botón `[-]`: `[x0 + 329, x0 + 359]`, ancho $30\text{ px}$.
   * Botón `[+]`: `[x0 + 364, x0 + 394]`, ancho $30\text{ px}$ (margen dcho. 10 px al borde `404`).
-  * En 3D, Halvorsen y Thomas muestran un único coeficiente seguido del paso de integración y las iteraciones. Thomas amplía el campo de `b` a 80 px desde `x0 + 244` para mostrar seis decimales. Chua muestra Alfa y Beta, el paso de integración y las iteraciones. Aizawa distribuye sus seis coeficientes en dos columnas de tres campos de 54 px, en `x0 + 149` y `x0 + 286`. Duffing 3D distribuye sus cuatro coeficientes en dos columnas de 36 px en `x0 + 175` y `x0 + 311`. La fase inicial ocupa una fila propia antes del paso y las iteraciones.
+  * En 3D, Halvorsen y Thomas muestran un único coeficiente seguido del paso de integración y las iteraciones. Thomas amplía el campo de `b` a 80 px desde `x0 + 244` para mostrar seis decimales. Chen presenta `a`, `b` y `c` en tres filas con el mismo formato que Rössler. El máximo de `c` es 50 para admitir el valor inicial 28. Chua muestra Alfa y Beta, el paso de integración y las iteraciones. Aizawa distribuye sus seis coeficientes en dos columnas de tres campos de 54 px, en `x0 + 149` y `x0 + 286`. Duffing 3D distribuye sus cuatro coeficientes en dos columnas de 36 px en `x0 + 175` y `x0 + 311`. La fase inicial ocupa una fila propia antes del paso y las iteraciones.
 * **Gestión de Foco:** Solo un campo editable puede tener foco a la vez. Al interactuar con otros controles, el campo activo consolida su valor y cierra la edición.
 
 ### Botones Inferiores de Acción
@@ -164,7 +164,7 @@ En `src/app/navigation.c`, el grupo «Tipos de conjuntos» ocupa el rectángulo 
 
 | Botón y título del diálogo | Rectángulo del botón | Métodos en orden de aparición |
 |---|---|---|
-| **Atractores 3D** | `(10, 150, 312, 170)` | Lorenz, Rössler, Aizawa, Thomas, Halvorsen, Chua, Duffing |
+| **Atractores 3D** | `(10, 150, 312, 170)` | Lorenz, Rössler, Aizawa, Thomas, Halvorsen, Chua, Duffing, Chen |
 | **Atractores 2D** | `(10, 170, 312, 190)` | Hénon, Ikeda, Gumowski-Mira, Peter de Jong, Pickover, Tinkerbell, Svensson, Lozi, Duffing |
 
 Ambos diálogos usan la misma presentación en `src/app/attractors.c`. Las listas `methods_3d` y `methods_2d` determinan el orden de los botones y las zonas de clic. Las posiciones siguientes son absolutas en la pantalla lógica de 640 × 480 px.

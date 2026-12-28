@@ -311,6 +311,7 @@ void fractus_app_fill_drawing_hud(
             case FRACTUS_GRAPHIC_KIND_HALVORSEN:
             case FRACTUS_GRAPHIC_KIND_THOMAS:
             case FRACTUS_GRAPHIC_KIND_AIZAWA:
+            case FRACTUS_GRAPHIC_KIND_CHEN:
             case FRACTUS_GRAPHIC_KIND_ROSSLER:
             case FRACTUS_GRAPHIC_KIND_LORENZ:
             case FRACTUS_GRAPHIC_KIND_UNKNOWN:
@@ -964,6 +965,7 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
     case FRACTUS_GRAPHIC_KIND_HALVORSEN:
     case FRACTUS_GRAPHIC_KIND_THOMAS:
     case FRACTUS_GRAPHIC_KIND_AIZAWA:
+    case FRACTUS_GRAPHIC_KIND_CHEN:
     case FRACTUS_GRAPHIC_KIND_ROSSLER:
     case FRACTUS_GRAPHIC_KIND_LORENZ:
         (void)snprintf(title, sizeof(title), "Atractor de %s (3D)",
@@ -972,6 +974,7 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
             metadata->kind == FRACTUS_GRAPHIC_KIND_HALVORSEN ? "Arne Dehli Halvorsen" :
             metadata->kind == FRACTUS_GRAPHIC_KIND_THOMAS ? "René Thomas" :
             metadata->kind == FRACTUS_GRAPHIC_KIND_AIZAWA ? "Yoji Aizawa" :
+            metadata->kind == FRACTUS_GRAPHIC_KIND_CHEN ? "Guanrong Chen" :
             metadata->kind == FRACTUS_GRAPHIC_KIND_ROSSLER ? "Otto E. Roessler" : "Edward N. Lorenz");
         (void)snprintf(lines[line_count++], sizeof(lines[0]), "Resolucion: %ux%u", (unsigned)metadata->width, (unsigned)metadata->height);
         if (metadata->kind == FRACTUS_GRAPHIC_KIND_DUFFING_3D) {
