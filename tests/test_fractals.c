@@ -347,6 +347,11 @@ static int test_henon_rendering(void)
     TEST_ASSERT(fractus_fractal_render_henon(&fb, &pickover) == FRACTUS_STATUS_OK, "Pickover render");
     /* (-1.9,-0.4) and (2.52137,-0.02590) */
     TEST_ASSERT(pixels[60 * 105 + 18] == 30 && pixels[51 * 105 + 92] == 30, "Pickover orbit");
+    fractus_attractor_2d_params sv = {.kind = FRACTUS_MAP_SVENSSON, .a = 1.4, .b = 1.56, .c = 1.4, .d = -1.6,
+        .iterations = 3, .window = {1, -3, 3, -3, 3}, .palette_offset = 10, .palette_span = 21};
+    TEST_ASSERT(fractus_fractal_render_henon(&fb, &sv) == FRACTUS_STATUS_OK, "Svensson render");
+    TEST_ASSERT(pixels[10 * 105 + 50] == 30 && pixels[40 * 105 + 59] == 30 &&
+                pixels[23 * 105 + 18] == 30, "Svensson orbit");
     fractus_attractor_2d_params tb = {.kind = FRACTUS_MAP_TINKERBELL, .a = 0.9, .b = -0.6013, .c = 2, .d = 0.5,
         .x0 = -0.72, .y0 = -0.64, .iterations = 2, .window = {1, -1, 1, -1, 1}, .palette_offset = 10, .palette_span = 21};
     TEST_ASSERT(fractus_fractal_render_henon(&fb, &tb) == FRACTUS_STATUS_OK, "Tinkerbell render");

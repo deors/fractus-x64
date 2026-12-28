@@ -298,6 +298,7 @@ void fractus_app_fill_drawing_hud(
             case FRACTUS_GRAPHIC_KIND_PLASMA_FRACTINT:
             case FRACTUS_GRAPHIC_KIND_PLASMA_CIRCULAR:
             case FRACTUS_GRAPHIC_KIND_TINKERBELL:
+            case FRACTUS_GRAPHIC_KIND_SVENSSON:
             case FRACTUS_GRAPHIC_KIND_PICKOVER:
             case FRACTUS_GRAPHIC_KIND_PETER_DE_JONG:
             case FRACTUS_GRAPHIC_KIND_GUMOWSKI_MIRA:
@@ -912,12 +913,14 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
         break;
 
     case FRACTUS_GRAPHIC_KIND_TINKERBELL:
+    case FRACTUS_GRAPHIC_KIND_SVENSSON:
     case FRACTUS_GRAPHIC_KIND_PICKOVER:
     case FRACTUS_GRAPHIC_KIND_PETER_DE_JONG:
     case FRACTUS_GRAPHIC_KIND_GUMOWSKI_MIRA:
     case FRACTUS_GRAPHIC_KIND_IKEDA:
     case FRACTUS_GRAPHIC_KIND_HENON:
         (void)snprintf(title, sizeof(title), "Atractor de %s", metadata->kind == FRACTUS_GRAPHIC_KIND_TINKERBELL ? "Tinkerbell" :
+            metadata->kind == FRACTUS_GRAPHIC_KIND_SVENSSON ? "Svensson" :
             metadata->kind == FRACTUS_GRAPHIC_KIND_PICKOVER ? "Pickover" :
             metadata->kind == FRACTUS_GRAPHIC_KIND_PETER_DE_JONG ? "Peter de Jong" :
             metadata->kind == FRACTUS_GRAPHIC_KIND_GUMOWSKI_MIRA ? "Gumowski-Mira" :

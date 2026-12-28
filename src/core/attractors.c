@@ -604,6 +604,10 @@ static map_point map_step(map_point p, const fractus_attractor_2d_params *params
             2.0 * p.x * p.y + params->c * p.x + params->d * p.y
         };
     }
+    if (params->kind == FRACTUS_MAP_SVENSSON) {
+        double ax = params->a * p.x, by = params->b * p.y;
+        return (map_point){params->d * sin(ax) - sin(by), params->c * cos(ax) + cos(by)};
+    }
     if (params->kind == FRACTUS_MAP_PICKOVER) {
         return (map_point){sin(params->a * p.y) + params->c * cos(params->a * p.x),
                            sin(params->b * p.x) + params->d * cos(params->b * p.y)};

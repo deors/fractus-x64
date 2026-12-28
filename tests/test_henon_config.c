@@ -506,6 +506,21 @@ int main(void)
     CHECK(state.lorenz_animating && state.lorenz_cache.trail);
     press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
 
+    state.view = FRACTUS_APP_VIEW_ATTRACTORS_MENU;
+    click(&state, 55, 349);
+    CHECK(state.attractor_selected_method == FRACTUS_APP_ATTRACTOR_METHOD_SVENSSON);
+    CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_CONFIG && !state.attractor_fields.panel.manual);
+    CHECK(strcmp(state.attractor_fields.henon[4].text, "6") == 0);
+    click(&state, 260, 405);
+    fractus_ui_begin_frame(&state.ui);
+    fractus_app_dispatch(&state);
+    CHECK(state.running && state.view == FRACTUS_APP_VIEW_HENON);
+    CHECK(state.svensson_params.kind == FRACTUS_MAP_SVENSSON && state.svensson_params.iterations == 1000000);
+    CHECK(state.svensson_params.b == 1.56 && state.svensson_params.d == -1.6);
+    CHECK(check_map_trail(&state) == 0);
+    CHECK(check_pan(&state) == 0);
+    press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
+
     fractus_framebuffer_shutdown(&state.zone_overlay_framebuffer);
     fractus_font_library_shutdown(&state.fonts);
     fractus_ui_shutdown(&state.ui);
