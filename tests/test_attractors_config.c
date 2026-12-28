@@ -129,7 +129,7 @@ int main(void)
     CHECK(state.view == FRACTUS_APP_VIEW_MAIN_MENU);
     click(&state, 100, 180);
     CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_2D_MENU);
-    click(&state, 55, 301);
+    click(&state, 55, 325);
     CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_2D_MENU);
     state.henon_params = (fractus_attractor_2d_params){1.4, 0.3, 0, 0, 1000, 100000, 1, 255, {0}, FRACTUS_MAP_HENON, 0, 0, 0};
     state.lorenz_params.sigma = 10.0;
@@ -603,6 +603,24 @@ int main(void)
     CHECK(check_pan(&state) == 0);
     press_key(&state, 'a');
     CHECK(state.flow_animating && state.flow_cache.trail);
+    press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
+
+    state.view = FRACTUS_APP_VIEW_ATTRACTORS_2D_MENU;
+    click(&state, 55, 301);
+    CHECK(state.attractor_selected_method == FRACTUS_APP_ATTRACTOR_METHOD_DUFFING);
+    CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_CONFIG && !state.attractor_fields.panel.manual);
+    CHECK(strcmp(state.attractor_fields.map[4].text, "5") == 0);
+    click(&state, 393, 165);
+    CHECK(strcmp(state.attractor_fields.map[2].text, "1.0100") == 0);
+    click(&state, 358, 165);
+    click(&state, 260, 405);
+    fractus_ui_begin_frame(&state.ui);
+    fractus_app_dispatch(&state);
+    CHECK(state.running && state.view == FRACTUS_APP_VIEW_ATTRACTOR_2D);
+    CHECK(state.duffing_params.kind == FRACTUS_MAP_DUFFING && state.duffing_params.iterations == 100000);
+    CHECK(state.attractor_visible.xmin < -1.3 && state.attractor_visible.xmax > 1.3);
+    CHECK(check_map_trail(&state) == 0);
+    CHECK(check_pan(&state) == 0);
     press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
 
     fractus_framebuffer_shutdown(&state.zone_overlay_framebuffer);

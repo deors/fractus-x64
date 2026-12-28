@@ -83,17 +83,19 @@ typedef enum fractus_map_kind {
     FRACTUS_MAP_PICKOVER,
     FRACTUS_MAP_TINKERBELL,
     FRACTUS_MAP_SVENSSON,
-    FRACTUS_MAP_LOZI
+    FRACTUS_MAP_LOZI,
+    FRACTUS_MAP_DUFFING
 } fractus_map_kind;
 
 static inline int fractus_map_has_four_coefficients(fractus_map_kind kind)
 {
     return kind == FRACTUS_MAP_PETER_DE_JONG || kind == FRACTUS_MAP_PICKOVER ||
-           kind == FRACTUS_MAP_TINKERBELL || kind == FRACTUS_MAP_SVENSSON;
+           kind == FRACTUS_MAP_TINKERBELL || kind == FRACTUS_MAP_SVENSSON || kind == FRACTUS_MAP_DUFFING;
 }
 
 typedef struct fractus_attractor_2d_params {
     /* Hénon: a, b. Ikeda: contraction u and phase in radians. */
+    /* Duffing: damping a, drive amplitude b, angular frequency c, linear term d. */
     double a, b;
     double x0, y0;
     uint32_t burn_in;

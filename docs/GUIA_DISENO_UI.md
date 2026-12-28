@@ -112,7 +112,7 @@ Cualquier diálogo nuevo que se añada a la aplicación en el futuro debe constr
   * Campos numéricos: `[x0 + 264, x0 + 324]`, ancho $60\text{ px}$.
   * Botón `[-]`: `[x0 + 329, x0 + 359]`, ancho $30\text{ px}$.
   * Botón `[+]`: `[x0 + 364, x0 + 394]`, ancho $30\text{ px}$ (margen dcho. 10 px al borde `404`).
-  * En 3D, Halvorsen y Thomas muestran un único coeficiente seguido del paso de integración y las iteraciones. Thomas amplía el campo de `b` a 80 px desde `x0 + 244` para mostrar seis decimales. Chua muestra Alfa y Beta, el paso de integración y las iteraciones. La quinta fila recuerda los valores de la doble espiral en gris. Aizawa distribuye sus seis coeficientes en dos columnas de tres campos de 54 px, en `x0 + 149` y `x0 + 286`.
+  * En 3D, Halvorsen y Thomas muestran un único coeficiente seguido del paso de integración y las iteraciones. Thomas amplía el campo de `b` a 80 px desde `x0 + 244` para mostrar seis decimales. Chua muestra Alfa y Beta, el paso de integración y las iteraciones. Aizawa distribuye sus seis coeficientes en dos columnas de tres campos de 54 px, en `x0 + 149` y `x0 + 286`.
 * **Gestión de Foco:** Solo un campo editable puede tener foco a la vez. Al interactuar con otros controles, el campo activo consolida su valor y cierra la edición.
 
 ### Botones Inferiores de Acción
@@ -165,12 +165,12 @@ En `src/app/navigation.c`, el grupo «Tipos de conjuntos» ocupa el rectángulo 
 | Botón y título del diálogo | Rectángulo del botón | Métodos en orden de aparición |
 |---|---|---|
 | **Atractores 3D** | `(10, 150, 312, 170)` | Lorenz, Rössler, Aizawa, Thomas, Halvorsen, Chua |
-| **Atractores 2D** | `(10, 170, 312, 190)` | Hénon, Ikeda, Gumowski-Mira, Peter de Jong, Pickover, Tinkerbell, Svensson, Lozi |
+| **Atractores 2D** | `(10, 170, 312, 190)` | Hénon, Ikeda, Gumowski-Mira, Peter de Jong, Pickover, Tinkerbell, Svensson, Lozi, Duffing |
 
 Ambos diálogos usan la misma presentación en `src/app/attractors.c`. Las listas `methods_3d` y `methods_2d` determinan el orden de los botones y las zonas de clic. Las posiciones siguientes son absolutas en la pantalla lógica de 640 × 480 px.
 
 * **Selector izquierdo.** «Tipo de atractor» ocupa `x = 21..131`, `y = 87..369`. Los botones ocupan `x = 27..125`, miden 20 px de alto y empiezan en `y = 99` con un avance de 24 px por fila. El espacio sobrante queda libre y sin zonas de clic.
-* **Panel central.** Al elegir un método aparece «Parámetros del atractor de …» en `x = 139..420`, `y = 87..369`. El método activo queda pulsado y los demás se muestran en gris. En 2D se indica el exponente del número de puntos y su equivalencia en gris. En 3D se muestran el paso de integración, las iteraciones, la proyección y los ángulos.
+* **Panel central.** Al elegir un método aparece «Parámetros del atractor de …» en `x = 139..420`, `y = 87..369`. El método activo queda pulsado y los demás se muestran en gris. En 2D se indica el exponente del número de puntos y su equivalencia en gris. En Duffing, dos líneas grises bajo la equivalencia explican el muestreo por periodo y el significado de X e Y. En 3D se muestran el paso de integración, las iteraciones, la proyección y los ángulos.
 * **Pie y navegación.** En `y = 377` la ayuda invita a elegir un método y, al configurarlo, explica la tecla **A** para la estela. «Dibujar» permanece desactivado hasta elegir un método. «Cancelar» o **Esc** vuelve de la configuración al selector del mismo grupo y, desde allí, al menú principal.
 
 ### Encuadre común de atractores

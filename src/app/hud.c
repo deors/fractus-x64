@@ -299,6 +299,7 @@ void fractus_app_fill_drawing_hud(
             case FRACTUS_GRAPHIC_KIND_PLASMA_CIRCULAR:
             case FRACTUS_GRAPHIC_KIND_TINKERBELL:
             case FRACTUS_GRAPHIC_KIND_LOZI:
+            case FRACTUS_GRAPHIC_KIND_DUFFING:
             case FRACTUS_GRAPHIC_KIND_SVENSSON:
             case FRACTUS_GRAPHIC_KIND_PICKOVER:
             case FRACTUS_GRAPHIC_KIND_PETER_DE_JONG:
@@ -917,6 +918,7 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
 
     case FRACTUS_GRAPHIC_KIND_TINKERBELL:
     case FRACTUS_GRAPHIC_KIND_LOZI:
+    case FRACTUS_GRAPHIC_KIND_DUFFING:
     case FRACTUS_GRAPHIC_KIND_SVENSSON:
     case FRACTUS_GRAPHIC_KIND_PICKOVER:
     case FRACTUS_GRAPHIC_KIND_PETER_DE_JONG:
@@ -925,13 +927,19 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
     case FRACTUS_GRAPHIC_KIND_HENON:
         (void)snprintf(title, sizeof(title), "Atractor de %s", metadata->kind == FRACTUS_GRAPHIC_KIND_TINKERBELL ? "Tinkerbell" :
             metadata->kind == FRACTUS_GRAPHIC_KIND_LOZI ? "René Lozi" :
+            metadata->kind == FRACTUS_GRAPHIC_KIND_DUFFING ? "Georg Duffing" :
             metadata->kind == FRACTUS_GRAPHIC_KIND_SVENSSON ? "Johnny Svensson" :
             metadata->kind == FRACTUS_GRAPHIC_KIND_PICKOVER ? "Clifford A. Pickover" :
             metadata->kind == FRACTUS_GRAPHIC_KIND_PETER_DE_JONG ? "Peter de Jong" :
             metadata->kind == FRACTUS_GRAPHIC_KIND_GUMOWSKI_MIRA ? "Igor Gumowski y Christian Mira" :
             metadata->kind == FRACTUS_GRAPHIC_KIND_IKEDA ? "Kensuke Ikeda" : "Michel Hénon");
         (void)snprintf(lines[line_count++], sizeof(lines[0]), "Resolucion: %ux%u", (unsigned)metadata->width, (unsigned)metadata->height);
-        if (fractus_map_has_four_coefficients(metadata->params.map.kind))
+        if (metadata->kind == FRACTUS_GRAPHIC_KIND_DUFFING) {
+            (void)snprintf(lines[line_count++], sizeof(lines[0]), "Amortiguación: %.4g | Amplitud: %.4g",
+                metadata->params.map.a, metadata->params.map.b);
+            (void)snprintf(lines[line_count++], sizeof(lines[0]), "Frec. angular: %.4g | Término lineal: %.4g",
+                metadata->params.map.c, metadata->params.map.d);
+        } else if (fractus_map_has_four_coefficients(metadata->params.map.kind))
             (void)snprintf(lines[line_count++], sizeof(lines[0]), "a: %.6g | b: %.6g | c: %.6g | d: %.6g",
                 metadata->params.map.a, metadata->params.map.b, metadata->params.map.c, metadata->params.map.d);
         else if (metadata->kind == FRACTUS_GRAPHIC_KIND_GUMOWSKI_MIRA)

@@ -609,8 +609,42 @@ static double gumowski_g(double x, double mu)
     return mu * x + 2.0 * (1.0 - mu) * square / (1.0 + square);
 }
 
+static double duffing_acceleration(double x, double v, double drive, const fractus_attractor_2d_params *p)
+{
+    return x * (p->d - x * x) - p->a * v + drive;
+}
+
+/* Stroboscopic Poincare section. One map step spans one forcing period.
+   Restart the phase at zero each period to avoid accumulating phase error. */
+static map_point duffing_period(map_point point, const fractus_attractor_2d_params *p)
+{
+    enum { STEPS = 64 };
+    const double half_phase = 3.14159265358979323846 / STEPS;
+    const double h = 2.0 * half_phase / p->c;
+    const double factor = 2.0 * cos(half_phase);
+    double drive = p->b, mid = drive * cos(half_phase);
+    double x = point.x, v = point.y;
+    for (int i = 0; i < STEPS; ++i) {
+        /* cos(t+h) = 2 cos(h) cos(t) - cos(t-h), at half steps. */
+        double end = factor * mid - drive;
+        double a1 = duffing_acceleration(x, v, drive, p);
+        double v2 = v + 0.5 * h * a1;
+        double a2 = duffing_acceleration(x + 0.5 * h * v, v2, mid, p);
+        double v3 = v + 0.5 * h * a2;
+        double a3 = duffing_acceleration(x + 0.5 * h * v2, v3, mid, p);
+        double v4 = v + h * a3;
+        double a4 = duffing_acceleration(x + h * v3, v4, end, p);
+        x += (h / 6) * (v + 2 * (v2 + v3) + v4);
+        v += (h / 6) * (a1 + 2 * (a2 + a3) + a4);
+        mid = factor * end - mid;
+        drive = end;
+    }
+    return (map_point){x, v};
+}
+
 static map_point map_step(map_point p, const fractus_attractor_2d_params *params)
 {
+    if (params->kind == FRACTUS_MAP_DUFFING) return duffing_period(p, params);
     if (params->kind == FRACTUS_MAP_TINKERBELL) {
         return (map_point){
             p.x * p.x - p.y * p.y + params->a * p.x + params->b * p.y,
@@ -754,12 +788,16 @@ int fractus_map_draw_trail(fractus_framebuffer *fb, const fractus_attractor_2d_p
 }
 
 /* Both passes report in blocks so the progress API can keep 32-bit counters. */
-#define MAP_BLOCK 65536u
-
-static int map_cancelled(const fractus_render_progress *progress, uint64_t done, uint64_t total)
+/* Duffing integrates 64 RK4 steps per point. Poll input more often. */
+static uint32_t map_block_size(fractus_map_kind kind)
 {
-    return fractus_render_progress_report(progress, (uint32_t)(done / MAP_BLOCK),
-        (uint32_t)((2 * total + MAP_BLOCK - 1) / MAP_BLOCK));
+    return kind == FRACTUS_MAP_DUFFING ? 1024u : 65536u;
+}
+
+static int map_cancelled(const fractus_render_progress *progress, uint64_t done, uint64_t total, uint32_t block)
+{
+    return fractus_render_progress_report(progress, (uint32_t)(done / block),
+        (uint32_t)((2 * total + block - 1) / block));
 }
 
 int fractus_attractor_window_valid(const fractus_attractor_window *window)
@@ -778,6 +816,9 @@ static fractus_status map_measure(const fractus_attractor_2d_params *params, map
         (fractus_map_has_four_coefficients(params->kind) &&
             (!isfinite(params->c) || !isfinite(params->d))) ||
         (params->kind == FRACTUS_MAP_GUMOWSKI_MIRA && !isfinite(params->mu)) ||
+        (params->kind == FRACTUS_MAP_DUFFING && (params->a < 0 || params->a > 1 ||
+            params->b < 0 || params->b > 2 || params->c < 0.5 || params->c > 2 ||
+            params->d < -2 || params->d > 2)) ||
         (params->kind == FRACTUS_MAP_IKEDA && (params->a < 0 || params->a > 1)) ||
         !isfinite(params->x0) || !isfinite(params->y0) ||
         !params->iterations || params->iterations > FRACTUS_MAP_MAX_STEPS ||
@@ -788,9 +829,10 @@ static fractus_status map_measure(const fractus_attractor_2d_params *params, map
     }
 
     map_point p = {params->x0, params->y0};
+    const uint32_t block = map_block_size(params->kind);
     for (uint64_t i = 0; i < params->burn_in + params->iterations; ++i) {
-        if (i >= params->burn_in && (i - params->burn_in) % MAP_BLOCK == 0 &&
-            map_cancelled(progress, i - params->burn_in, params->iterations)) {
+        if (i >= params->burn_in && (i - params->burn_in) % block == 0 &&
+            map_cancelled(progress, i - params->burn_in, params->iterations, block)) {
             return FRACTUS_STATUS_CANCELLED;
         }
         if (i == params->burn_in) {
@@ -817,7 +859,8 @@ int fractus_map_valid(const fractus_attractor_2d_params *params)
     /* Keep form submission and loading metadata bounded even for 10^12 points. */
     if (!params || params->iterations > FRACTUS_MAP_MAX_STEPS) return 0;
     fractus_attractor_2d_params sample = *params;
-    if (sample.iterations > MAP_BLOCK) sample.iterations = MAP_BLOCK;
+    uint32_t block = map_block_size(params->kind);
+    if (sample.iterations > block) sample.iterations = block;
     map_bounds bounds;
     return map_measure(&sample, &bounds, NULL) == FRACTUS_STATUS_OK;
 }
@@ -859,6 +902,7 @@ fractus_status fractus_fractal_render_map_progress(
     }
     const unsigned first = params->palette_offset ? params->palette_offset : 1u;
     const unsigned last = params->palette_offset + params->palette_span - 1u;
+    const uint32_t block = map_block_size(params->kind);
     map_point p = bounds.start;
     /* Count visits independently of the palette and the framebuffer pitch. */
     uint64_t *visits = NULL, peak = 0;
@@ -871,9 +915,9 @@ fractus_status fractus_fractal_render_map_progress(
         memset(fb->index_pixels + (size_t)row * fb->pitch_pixels, 0, fb->size.width);
     }
     for (uint64_t i = 0; i < params->iterations; ++i) {
-        if (i % MAP_BLOCK == 0) {
+        if (i % block == 0) {
             fb->pixels_dirty = 1;
-            if (map_cancelled(progress, params->iterations + i, params->iterations)) {
+            if (map_cancelled(progress, params->iterations + i, params->iterations, block)) {
                 free(visits);
                 return FRACTUS_STATUS_CANCELLED;
             }

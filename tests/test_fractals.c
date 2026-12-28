@@ -357,6 +357,19 @@ static int test_map_rendering(void)
     TEST_ASSERT(fractus_fractal_render_map(&fb, &lozi) == FRACTUS_STATUS_OK, "Lozi render");
     /* (-0.5, 0) -> (0.2, -0.2) -> (0.48, 0.08) */
     TEST_ASSERT(pixels[55 * 105 + 55] == 10 && pixels[48 * 105 + 62] == 30, "Lozi orbit");
+    fractus_attractor_2d_params duffing = {.kind = FRACTUS_MAP_DUFFING, .a = 0.2, .b = 0.3, .c = 1, .d = 1,
+        .iterations = 3, .window = {1, -2, 2, -1, 1}, .palette_offset = 10, .palette_span = 21};
+    TEST_ASSERT(fractus_fractal_render_map(&fb, &duffing) == FRACTUS_STATUS_OK, "Duffing render");
+    /* RK4 reference at 1024 steps per period: (0.95391,0.36917), (-0.08886,0.04410), (1.02029,0.14065). */
+    TEST_ASSERT(pixels[32 * 105 + 74] == 30 && pixels[48 * 105 + 48] == 30 &&
+                pixels[43 * 105 + 76] == 30, "Duffing Poincare section");
+    duffing.burn_in = 1;
+    duffing.iterations = 1;
+    TEST_ASSERT(fractus_fractal_render_map(&fb, &duffing) == FRACTUS_STATUS_OK &&
+                pixels[32 * 105 + 74] == 0 && pixels[48 * 105 + 48] == 30 && pixels[43 * 105 + 76] == 0,
+                "Duffing counts periods, not integration steps");
+    duffing.c = 0;
+    TEST_ASSERT(!fractus_map_valid(&duffing), "Duffing needs a positive frequency");
     fractus_attractor_2d_params tb = {.kind = FRACTUS_MAP_TINKERBELL, .a = 0.9, .b = -0.6013, .c = 2, .d = 0.5,
         .x0 = -0.72, .y0 = -0.64, .iterations = 2, .window = {1, -1, 1, -1, 1}, .palette_offset = 10, .palette_span = 21};
     TEST_ASSERT(fractus_fractal_render_map(&fb, &tb) == FRACTUS_STATUS_OK, "Tinkerbell render");

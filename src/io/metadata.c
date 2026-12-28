@@ -138,6 +138,7 @@ static fractus_graphic_kind map_graphic_kind(fractus_map_kind kind)
     switch (kind) {
     case FRACTUS_MAP_TINKERBELL: return FRACTUS_GRAPHIC_KIND_TINKERBELL;
     case FRACTUS_MAP_LOZI: return FRACTUS_GRAPHIC_KIND_LOZI;
+    case FRACTUS_MAP_DUFFING: return FRACTUS_GRAPHIC_KIND_DUFFING;
     case FRACTUS_MAP_SVENSSON: return FRACTUS_GRAPHIC_KIND_SVENSSON;
     case FRACTUS_MAP_PICKOVER: return FRACTUS_GRAPHIC_KIND_PICKOVER;
     case FRACTUS_MAP_PETER_DE_JONG: return FRACTUS_GRAPHIC_KIND_PETER_DE_JONG;
@@ -431,6 +432,7 @@ static fractus_status save_json(const char *path, const fractus_graphic_metadata
 
     case FRACTUS_GRAPHIC_KIND_TINKERBELL:
     case FRACTUS_GRAPHIC_KIND_LOZI:
+    case FRACTUS_GRAPHIC_KIND_DUFFING:
     case FRACTUS_GRAPHIC_KIND_SVENSSON:
     case FRACTUS_GRAPHIC_KIND_PICKOVER:
     case FRACTUS_GRAPHIC_KIND_PETER_DE_JONG:
@@ -439,6 +441,7 @@ static fractus_status save_json(const char *path, const fractus_graphic_metadata
     case FRACTUS_GRAPHIC_KIND_HENON:
         fprintf(file, "  \"fractal_type\": \"%s\",\n", metadata->kind == FRACTUS_GRAPHIC_KIND_TINKERBELL ? "tinkerbell" :
             metadata->kind == FRACTUS_GRAPHIC_KIND_LOZI ? "lozi" :
+            metadata->kind == FRACTUS_GRAPHIC_KIND_DUFFING ? "duffing" :
             metadata->kind == FRACTUS_GRAPHIC_KIND_SVENSSON ? "svensson" :
             metadata->kind == FRACTUS_GRAPHIC_KIND_PICKOVER ? "pickover" :
             metadata->kind == FRACTUS_GRAPHIC_KIND_PETER_DE_JONG ? "peter_de_jong" :
@@ -845,17 +848,19 @@ fractus_status fractus_graphic_metadata_load_json(
         fractus_json_parse_uint16(buffer, "palette_offset", &metadata->params.plasma_circular.palette_offset);
         fractus_json_parse_uint16(buffer, "palette_span", &metadata->params.plasma_circular.palette_span);
     } else if (strcmp(type_str, "henon") == 0 || strcmp(type_str, "ikeda") == 0 || strcmp(type_str, "gumowski_mira") == 0 ||
-               strcmp(type_str, "peter_de_jong") == 0 || strcmp(type_str, "svensson") == 0 || strcmp(type_str, "lozi") == 0 ||
+               strcmp(type_str, "peter_de_jong") == 0 || strcmp(type_str, "duffing") == 0 ||
+               strcmp(type_str, "svensson") == 0 || strcmp(type_str, "lozi") == 0 ||
                strcmp(type_str, "pickover") == 0 || strcmp(type_str, "tinkerbell") == 0) {
         int tinkerbell = strcmp(type_str, "tinkerbell") == 0;
         int lozi = strcmp(type_str, "lozi") == 0;
+        int duffing = strcmp(type_str, "duffing") == 0;
         int svensson = strcmp(type_str, "svensson") == 0;
         int pickover = strcmp(type_str, "pickover") == 0;
         int dj = strcmp(type_str, "peter_de_jong") == 0;
         int gm = strcmp(type_str, "gumowski_mira") == 0;
         int ikeda = strcmp(type_str, "ikeda") == 0;
         fractus_attractor_2d_params *p = &metadata->params.map;
-        p->kind = lozi ? FRACTUS_MAP_LOZI : svensson ? FRACTUS_MAP_SVENSSON :
+        p->kind = duffing ? FRACTUS_MAP_DUFFING : lozi ? FRACTUS_MAP_LOZI : svensson ? FRACTUS_MAP_SVENSSON :
             tinkerbell ? FRACTUS_MAP_TINKERBELL : pickover ? FRACTUS_MAP_PICKOVER : dj ? FRACTUS_MAP_PETER_DE_JONG : gm ? FRACTUS_MAP_GUMOWSKI_MIRA : ikeda ? FRACTUS_MAP_IKEDA : FRACTUS_MAP_HENON;
         double burn_in, iterations, offset, span;
         if ((fractus_map_has_four_coefficients(p->kind) && (!fractus_json_parse_double(buffer, "c", &p->c) ||

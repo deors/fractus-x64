@@ -314,6 +314,14 @@ static int test_attractor_metadata(void)
                 fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK &&
                 loaded.kind == FRACTUS_GRAPHIC_KIND_LOZI && loaded.params.map.kind == p.kind &&
                 loaded.params.map.a == p.a && loaded.params.map.b == p.b, "Lozi round trip");
+    p = (fractus_attractor_2d_params){.kind = FRACTUS_MAP_DUFFING, .a = 0.2, .b = 0.3, .c = 1.1, .d = 1,
+        .burn_in = 500, .iterations = 100000, .palette_offset = 1, .palette_span = 255};
+    saved = fractus_graphic_metadata_from_map(&p, 640, 480);
+    TEST_ASSERT(fractus_graphic_metadata_save_json(path, &saved) == FRACTUS_STATUS_OK &&
+                fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK &&
+                loaded.kind == FRACTUS_GRAPHIC_KIND_DUFFING && loaded.params.map.kind == p.kind &&
+                loaded.params.map.a == p.a && loaded.params.map.b == p.b && loaded.params.map.c == p.c &&
+                loaded.params.map.d == p.d && loaded.params.map.burn_in == 500, "Duffing round trip");
     p = (fractus_attractor_2d_params){.kind = FRACTUS_MAP_TINKERBELL, .a = 0.9, .b = -0.6013, .c = 2, .d = 0.5,
         .x0 = -0.72, .y0 = -0.64, .iterations = 1000000, .burn_in = 1000, .palette_offset = 1, .palette_span = 255};
     saved = fractus_graphic_metadata_from_map(&p, 640, 480);

@@ -34,7 +34,8 @@ static const fractus_app_attractor_method methods_2d[] = {
     FRACTUS_APP_ATTRACTOR_METHOD_PICKOVER,
     FRACTUS_APP_ATTRACTOR_METHOD_TINKERBELL,
     FRACTUS_APP_ATTRACTOR_METHOD_SVENSSON,
-    FRACTUS_APP_ATTRACTOR_METHOD_LOZI
+    FRACTUS_APP_ATTRACTOR_METHOD_LOZI,
+    FRACTUS_APP_ATTRACTOR_METHOD_DUFFING
 };
 static const attractor_dialog dialog_2d = {
     "Atractores 2D", methods_2d, FRACTUS_APP_ARRAY_COUNT(methods_2d)
@@ -82,6 +83,8 @@ const char *fractus_app_attractor_method_name(fractus_app_attractor_method metho
         return "René Thomas";
     case FRACTUS_APP_ATTRACTOR_METHOD_LOZI:
         return "René Lozi";
+    case FRACTUS_APP_ATTRACTOR_METHOD_DUFFING:
+        return "Georg Duffing";
     case FRACTUS_APP_ATTRACTOR_METHOD_SVENSSON:
         return "Johnny Svensson";
     case FRACTUS_APP_ATTRACTOR_METHOD_NONE:
@@ -424,12 +427,17 @@ static int map_exponent_row(fractus_map_kind kind)
     return kind == FRACTUS_MAP_GUMOWSKI_MIRA ? 3 : 2;
 }
 
+static const double duffing_min[] = {0, 0, 0.5, -2};
+static const double duffing_max[] = {1, 2, 2, 2};
+
 static void init_map_field(fractus_ui_numeric_field *field, int index, double value, fractus_map_kind kind)
 {
     fractus_rect_i32 rect = {attractor_x0 + 264, attractor_y0 + 48 + 26 * index, 60, 20};
     if (index == map_exponent_row(kind)) {
         (void)fractus_ui_numeric_field_init_int(field, rect, (int32_t)value,
             FRACTUS_MAP_MIN_EXPONENT, FRACTUS_MAP_MAX_EXPONENT);
+    } else if (kind == FRACTUS_MAP_DUFFING) {
+        (void)fractus_ui_numeric_field_init_float(field, rect, value, duffing_min[index], duffing_max[index], 4);
     } else if (fractus_map_has_four_coefficients(kind)) {
         (void)fractus_ui_numeric_field_init_float(field, rect, value, -5.0, 5.0, 4);
     } else if (kind == FRACTUS_MAP_IKEDA && index == 0) {
@@ -461,6 +469,7 @@ fractus_status fractus_app_run_attractors_menu_view(
     fractus_attractor_2d_params *gumowski_params,
     fractus_attractor_2d_params *dejong_params,
     fractus_attractor_2d_params *lozi_params,
+    fractus_attractor_2d_params *duffing_params,
     fractus_attractor_2d_params *svensson_params,
     fractus_attractor_2d_params *pickover_params,
     fractus_attractor_2d_params *tinkerbell_params,
@@ -483,7 +492,7 @@ fractus_status fractus_app_run_attractors_menu_view(
     const int32_t y0 = attractor_y0;
 
     if (framebuffer == NULL || fonts == NULL || ui == NULL ||
-        tinkerbell_params == NULL || lozi_params == NULL || svensson_params == NULL || pickover_params == NULL || dejong_params == NULL || chua_params == NULL || halvorsen_params == NULL || thomas_params == NULL || aizawa_params == NULL || gumowski_params == NULL || ikeda_params == NULL || rossler_params == NULL || flow_params == NULL || flow_pending == NULL || henon_params == NULL || attractor_fields == NULL || selected_method == NULL || view == NULL) {
+        tinkerbell_params == NULL || lozi_params == NULL || duffing_params == NULL || svensson_params == NULL || pickover_params == NULL || dejong_params == NULL || chua_params == NULL || halvorsen_params == NULL || thomas_params == NULL || aizawa_params == NULL || gumowski_params == NULL || ikeda_params == NULL || rossler_params == NULL || flow_params == NULL || flow_pending == NULL || henon_params == NULL || attractor_fields == NULL || selected_method == NULL || view == NULL) {
         return FRACTUS_STATUS_INVALID_ARGUMENT;
     }
 
@@ -534,6 +543,12 @@ fractus_status fractus_app_run_attractors_menu_view(
                     .a = 1.7, .b = 0.5, .burn_in = 1000, .iterations = 1000000,
                     .palette_offset = 1, .palette_span = 255, .kind = FRACTUS_MAP_LOZI};
             }
+            int duffing = selected_menu == FRACTUS_APP_ATTRACTOR_METHOD_DUFFING;
+            if (duffing && duffing_params->kind != FRACTUS_MAP_DUFFING) {
+                *duffing_params = (fractus_attractor_2d_params){
+                    .a = 0.2, .b = 0.3, .c = 1, .d = 1, .burn_in = 500, .iterations = 100000,
+                    .palette_offset = 1, .palette_span = 255, .kind = FRACTUS_MAP_DUFFING};
+            }
             int svensson = selected_menu == FRACTUS_APP_ATTRACTOR_METHOD_SVENSSON;
             if (svensson && svensson_params->kind != FRACTUS_MAP_SVENSSON) {
                 *svensson_params = (fractus_attractor_2d_params){
@@ -554,7 +569,7 @@ fractus_status fractus_app_run_attractors_menu_view(
                     .palette_offset = 1, .palette_span = 255, .kind = FRACTUS_MAP_TINKERBELL};
             }
             const fractus_attractor_2d_params *map = tinkerbell ? tinkerbell_params :
-                svensson ? svensson_params : pickover ? pickover_params : dj ? dejong_params :
+                duffing ? duffing_params : svensson ? svensson_params : pickover ? pickover_params : dj ? dejong_params :
                 gm ? gumowski_params : ikeda ? ikeda_params : lozi ? lozi_params : henon_params;
             int last = map_exponent_row(map->kind);
             double values[] = {map->a, map->b, gm ? map->mu : map->c, map->d, 0};
@@ -565,6 +580,7 @@ fractus_status fractus_app_run_attractors_menu_view(
             if (ikeda && !window.enabled) window = (fractus_attractor_window){1, -1, 2, -2, 1.5};
             if (tinkerbell && !window.enabled) window = (fractus_attractor_window){1, -2, 1.2, -1.7, 0.7};
             if (lozi && !window.enabled) window = (fractus_attractor_window){1, -1.5, 1.5, -0.75, 0.75};
+            if (duffing && !window.enabled) window = (fractus_attractor_window){1, -1.6, 1.6, -1, 1};
             if (svensson && !window.enabled) window = (fractus_attractor_window){1, -3, 3, -3, 3};
             if (pickover && !window.enabled) window = (fractus_attractor_window){1, -3, 3, -2, 2};
             if (dj && !window.enabled) window = (fractus_attractor_window){1, -2, 2, -2, 2};
@@ -742,17 +758,12 @@ static fractus_status fractus_app_run_flow_config_view(
             fractus_ui_draw_numeric_field(framebuffer, fonts, &fields->sigma) != FRACTUS_STATUS_OK ||
             fractus_ui_draw_text_left(framebuffer, fonts, FRACTUS_FONT_SMALL,
                 x0 + 133, y0 + 79, 0u, "Beta (27-32)") != FRACTUS_STATUS_OK ||
-            fractus_ui_draw_numeric_field(framebuffer, fonts, &fields->rho) != FRACTUS_STATUS_OK ||
-            fractus_ui_draw_text_left(framebuffer, fonts, FRACTUS_FONT_SMALL,
-                x0 + 133, y0 + 157, 7u, "Doble espiral con alfa 15.60 y beta 28.00") != FRACTUS_STATUS_OK)
+            fractus_ui_draw_numeric_field(framebuffer, fonts, &fields->rho) != FRACTUS_STATUS_OK)
             return FRACTUS_STATUS_ERROR;
     } else if (single_coefficient) {
         if (fractus_ui_draw_text_left(framebuffer, fonts, FRACTUS_FONT_SMALL,
                 x0 + 133, y0 + 53, 0u, halvorsen ? "a (1.30-2.00)" : "b (0.001-1.000)") != FRACTUS_STATUS_OK ||
-            fractus_ui_draw_numeric_field(framebuffer, fonts, halvorsen ? &fields->sigma : &fields->rho) != FRACTUS_STATUS_OK ||
-            fractus_ui_draw_text_left(framebuffer, fonts, FRACTUS_FONT_SMALL,
-                x0 + 133, y0 + 137, 7u, halvorsen ? "a regula la amortiguación de la trayectoria" :
-                    "b regula la amortiguación de la trayectoria") != FRACTUS_STATUS_OK)
+            fractus_ui_draw_numeric_field(framebuffer, fonts, halvorsen ? &fields->sigma : &fields->rho) != FRACTUS_STATUS_OK)
             return FRACTUS_STATUS_ERROR;
     } else if (fractus_ui_draw_text_left(framebuffer, fonts, FRACTUS_FONT_SMALL, x0 + 133, y0 + 53, 0u, pending->kind == FRACTUS_FLOW_ROSSLER ? "a (0.01-1.00)" : "Sigma (0.10-50.00)") != FRACTUS_STATUS_OK ||
         fractus_ui_draw_numeric_field(framebuffer, fonts, &fields->sigma) != FRACTUS_STATUS_OK ||
@@ -1187,6 +1198,7 @@ static fractus_status run_map_config(
     int tinkerbell = params->kind == FRACTUS_MAP_TINKERBELL;
     fractus_app_attractor_method method = tinkerbell ? FRACTUS_APP_ATTRACTOR_METHOD_TINKERBELL :
         params->kind == FRACTUS_MAP_LOZI ? FRACTUS_APP_ATTRACTOR_METHOD_LOZI :
+        params->kind == FRACTUS_MAP_DUFFING ? FRACTUS_APP_ATTRACTOR_METHOD_DUFFING :
         params->kind == FRACTUS_MAP_SVENSSON ? FRACTUS_APP_ATTRACTOR_METHOD_SVENSSON :
         params->kind == FRACTUS_MAP_PICKOVER ? FRACTUS_APP_ATTRACTOR_METHOD_PICKOVER :
         params->kind == FRACTUS_MAP_PETER_DE_JONG ? FRACTUS_APP_ATTRACTOR_METHOD_PETER_DE_JONG :
@@ -1194,7 +1206,13 @@ static fractus_status run_map_config(
         ikeda ? FRACTUS_APP_ATTRACTOR_METHOD_IKEDA : FRACTUS_APP_ATTRACTOR_METHOD_HENON;
     int last = map_exponent_row(params->kind);
     const char *labels[5] = {ikeda ? "u (0-1)" : "a (-2-2)", ikeda ? "Fase (-2-2)" : "b (-2-2)", "mu (-2-2)"};
-    if (four_coefficients) {
+    int duffing = params->kind == FRACTUS_MAP_DUFFING;
+    if (duffing) {
+        labels[0] = "Amortiguación (0-1)";
+        labels[1] = "Amplitud (0-2)";
+        labels[2] = "Frecuencia angular (0.5-2)";
+        labels[3] = "Término lineal (-2-2)";
+    } else if (four_coefficients) {
         labels[0] = "a (-5-5)";
         labels[1] = "b (-5-5)";
         labels[2] = "c (-5-5)";
@@ -1236,6 +1254,12 @@ static fractus_status run_map_config(
     } else if (!fields->map[last].editing) {
         (void)fractus_ui_draw_text_left(fb, fonts, FRACTUS_FONT_SMALL, x + 133, y + 74 + 26 * last, 4u,
             "Introduzca un entero de 2 a 12.");
+    }
+    if (duffing) {
+        (void)fractus_ui_draw_text_left(fb, fonts, FRACTUS_FONT_SMALL, x + 133, y + 224, 7u,
+            "Sección de Poincaré: un punto por periodo");
+        (void)fractus_ui_draw_text_left(fb, fonts, FRACTUS_FONT_SMALL, x + 133, y + 242, 7u,
+            "X representa la posición e Y la velocidad");
     }
     if (fields->map_error && exponent) {
         (void)fractus_ui_draw_text_left(fb, fonts, FRACTUS_FONT_SMALL, x + 133, y + 290, 4u,
@@ -1307,6 +1331,9 @@ static fractus_status run_map_config(
         if (index == last) {
             value = fractus_app_clamp_i32(exponent + direction,
                 FRACTUS_MAP_MIN_EXPONENT, FRACTUS_MAP_MAX_EXPONENT);
+        } else if (duffing) {
+            value = fractus_app_clamp_f64(coefficients[index] + direction * 0.01,
+                duffing_min[index], duffing_max[index]);
         } else {
             double limit = four_coefficients ? 5.0 : 2.0;
             int contraction = ikeda && index == 0;
@@ -1337,6 +1364,7 @@ fractus_status fractus_app_run_attractors_config_view(
         *selected_method == FRACTUS_APP_ATTRACTOR_METHOD_GUMOWSKI_MIRA ||
         *selected_method == FRACTUS_APP_ATTRACTOR_METHOD_PETER_DE_JONG ||
         *selected_method == FRACTUS_APP_ATTRACTOR_METHOD_LOZI ||
+        *selected_method == FRACTUS_APP_ATTRACTOR_METHOD_DUFFING ||
         *selected_method == FRACTUS_APP_ATTRACTOR_METHOD_SVENSSON ||
         *selected_method == FRACTUS_APP_ATTRACTOR_METHOD_PICKOVER ||
         *selected_method == FRACTUS_APP_ATTRACTOR_METHOD_TINKERBELL) {
