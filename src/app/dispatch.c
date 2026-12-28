@@ -620,6 +620,7 @@ void fractus_app_dispatch(fractus_app_state *state)
                 &state->ikeda_params,
                 &state->gumowski_params,
                 &state->dejong_params,
+                &state->pickover_params,
                 &state->core.ui_framebuffer,
                 &state->fonts,
                 &state->ui,

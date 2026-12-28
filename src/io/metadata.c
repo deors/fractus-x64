@@ -140,7 +140,8 @@ fractus_graphic_metadata fractus_graphic_metadata_from_henon(
 {
     fractus_graphic_metadata meta;
     memset(&meta, 0, sizeof(meta));
-    meta.kind = params && params->kind == FRACTUS_MAP_PETER_DE_JONG ? FRACTUS_GRAPHIC_KIND_PETER_DE_JONG :
+    meta.kind = params && params->kind == FRACTUS_MAP_PICKOVER ? FRACTUS_GRAPHIC_KIND_PICKOVER :
+        params && params->kind == FRACTUS_MAP_PETER_DE_JONG ? FRACTUS_GRAPHIC_KIND_PETER_DE_JONG :
         params && params->kind == FRACTUS_MAP_GUMOWSKI_MIRA ? FRACTUS_GRAPHIC_KIND_GUMOWSKI_MIRA :
         params && params->kind == FRACTUS_MAP_IKEDA ? FRACTUS_GRAPHIC_KIND_IKEDA : FRACTUS_GRAPHIC_KIND_HENON;
     meta.width = width;
@@ -414,11 +415,13 @@ static fractus_status save_json(const char *path, const fractus_graphic_metadata
         fprintf(file, "  }\n");
         break;
 
+    case FRACTUS_GRAPHIC_KIND_PICKOVER:
     case FRACTUS_GRAPHIC_KIND_PETER_DE_JONG:
     case FRACTUS_GRAPHIC_KIND_GUMOWSKI_MIRA:
     case FRACTUS_GRAPHIC_KIND_IKEDA:
     case FRACTUS_GRAPHIC_KIND_HENON:
-        fprintf(file, "  \"fractal_type\": \"%s\",\n", metadata->kind == FRACTUS_GRAPHIC_KIND_PETER_DE_JONG ? "peter_de_jong" :
+        fprintf(file, "  \"fractal_type\": \"%s\",\n", metadata->kind == FRACTUS_GRAPHIC_KIND_PICKOVER ? "pickover" :
+            metadata->kind == FRACTUS_GRAPHIC_KIND_PETER_DE_JONG ? "peter_de_jong" :
             metadata->kind == FRACTUS_GRAPHIC_KIND_GUMOWSKI_MIRA ? "gumowski_mira" :
             metadata->kind == FRACTUS_GRAPHIC_KIND_IKEDA ? "ikeda" : "henon");
         fprintf(file, "  \"resolution\": {\n");
@@ -427,7 +430,7 @@ static fractus_status save_json(const char *path, const fractus_graphic_metadata
         fprintf(file, "  },\n");
         fprintf(file, "  \"parameters\": {\n");
         save_attractor_window(file, &metadata->params.henon.window);
-        if (metadata->kind == FRACTUS_GRAPHIC_KIND_PETER_DE_JONG) {
+        if (metadata->kind == FRACTUS_GRAPHIC_KIND_PETER_DE_JONG || metadata->kind == FRACTUS_GRAPHIC_KIND_PICKOVER) {
             fprintf(file, "    \"c\": %.17g,\n", metadata->params.henon.c);
             fprintf(file, "    \"d\": %.17g,\n", metadata->params.henon.d);
         }
@@ -808,14 +811,15 @@ fractus_status fractus_graphic_metadata_load_json(
         fractus_json_parse_uint16(buffer, "palette_offset", &metadata->params.plasma_circular.palette_offset);
         fractus_json_parse_uint16(buffer, "palette_span", &metadata->params.plasma_circular.palette_span);
     } else if (strcmp(type_str, "henon") == 0 || strcmp(type_str, "ikeda") == 0 || strcmp(type_str, "gumowski_mira") == 0 ||
-               strcmp(type_str, "peter_de_jong") == 0) {
+               strcmp(type_str, "peter_de_jong") == 0 || strcmp(type_str, "pickover") == 0) {
+        int pickover = strcmp(type_str, "pickover") == 0;
         int dj = strcmp(type_str, "peter_de_jong") == 0;
         int gm = strcmp(type_str, "gumowski_mira") == 0;
         int ikeda = strcmp(type_str, "ikeda") == 0;
         fractus_attractor_2d_params *p = &metadata->params.henon;
-        p->kind = dj ? FRACTUS_MAP_PETER_DE_JONG : gm ? FRACTUS_MAP_GUMOWSKI_MIRA : ikeda ? FRACTUS_MAP_IKEDA : FRACTUS_MAP_HENON;
+        p->kind = pickover ? FRACTUS_MAP_PICKOVER : dj ? FRACTUS_MAP_PETER_DE_JONG : gm ? FRACTUS_MAP_GUMOWSKI_MIRA : ikeda ? FRACTUS_MAP_IKEDA : FRACTUS_MAP_HENON;
         double burn_in, iterations, offset, span;
-        if ((dj && (!fractus_json_parse_double(buffer, "c", &p->c) ||
+        if (((pickover || dj) && (!fractus_json_parse_double(buffer, "c", &p->c) ||
                     !fractus_json_parse_double(buffer, "d", &p->d))) ||
             (gm && !fractus_json_parse_double(buffer, "mu", &p->mu)) ||
             !fractus_json_parse_double(buffer, ikeda ? "u" : "a", &p->a) ||
@@ -839,7 +843,7 @@ fractus_status fractus_graphic_metadata_load_json(
         if (!load_attractor_window(buffer, &p->window) || !fractus_henon_valid(p)) {
             return FRACTUS_STATUS_INVALID_ARGUMENT;
         }
-        metadata->kind = dj ? FRACTUS_GRAPHIC_KIND_PETER_DE_JONG : gm ? FRACTUS_GRAPHIC_KIND_GUMOWSKI_MIRA : ikeda ? FRACTUS_GRAPHIC_KIND_IKEDA : FRACTUS_GRAPHIC_KIND_HENON;
+        metadata->kind = pickover ? FRACTUS_GRAPHIC_KIND_PICKOVER : dj ? FRACTUS_GRAPHIC_KIND_PETER_DE_JONG : gm ? FRACTUS_GRAPHIC_KIND_GUMOWSKI_MIRA : ikeda ? FRACTUS_GRAPHIC_KIND_IKEDA : FRACTUS_GRAPHIC_KIND_HENON;
     } else if (strcmp(type_str, "lorenz") == 0 || strcmp(type_str, "rossler") == 0 || strcmp(type_str, "aizawa") == 0) {
         int aizawa = strcmp(type_str, "aizawa") == 0;
         int rossler = strcmp(type_str, "rossler") == 0;

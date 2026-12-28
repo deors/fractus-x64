@@ -342,6 +342,11 @@ static int test_henon_rendering(void)
     TEST_ASSERT(fractus_fractal_render_henon(&fb, &dj) == FRACTUS_STATUS_OK, "Peter de Jong render");
     /* (-1,-1) and (-0.31917,-0.17062) */
     TEST_ASSERT(pixels[75 * 105 + 25] == 30 && pixels[54 * 105 + 42] == 30, "Peter de Jong orbit");
+    fractus_attractor_2d_params pickover = {.a = -1.7, .b = 1.8, .c = -1.9, .d = -0.4, .iterations = 2,
+        .window = {1, -3, 3, -2, 2}, .palette_offset = 10, .palette_span = 21, .kind = FRACTUS_MAP_PICKOVER};
+    TEST_ASSERT(fractus_fractal_render_henon(&fb, &pickover) == FRACTUS_STATUS_OK, "Pickover render");
+    /* (-1.9,-0.4) and (2.52137,-0.02590) */
+    TEST_ASSERT(pixels[60 * 105 + 18] == 30 && pixels[51 * 105 + 92] == 30, "Pickover orbit");
     fractus_attractor_2d_params gm = {0.008, 0.05, 1, 1, 0, 2, 10, 21, {1, 0, 4, -2, 2}, FRACTUS_MAP_GUMOWSKI_MIRA, -0.496, 0, 0};
     TEST_ASSERT(fractus_fractal_render_henon(&fb, &gm) == FRACTUS_STATUS_OK, "Gumowski-Mira render");
     /* (2.0076, 0.40145), (1.80609, -0.61344) */

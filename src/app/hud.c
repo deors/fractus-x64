@@ -297,6 +297,7 @@ void fractus_app_fill_drawing_hud(
             case FRACTUS_GRAPHIC_KIND_PLASMA_RECTANGULAR:
             case FRACTUS_GRAPHIC_KIND_PLASMA_FRACTINT:
             case FRACTUS_GRAPHIC_KIND_PLASMA_CIRCULAR:
+            case FRACTUS_GRAPHIC_KIND_PICKOVER:
             case FRACTUS_GRAPHIC_KIND_PETER_DE_JONG:
             case FRACTUS_GRAPHIC_KIND_GUMOWSKI_MIRA:
             case FRACTUS_GRAPHIC_KIND_IKEDA:
@@ -908,15 +909,17 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
             (int)metadata->params.plasma_circular.circle_count, (int)metadata->params.plasma_circular.max_radius);
         break;
 
+    case FRACTUS_GRAPHIC_KIND_PICKOVER:
     case FRACTUS_GRAPHIC_KIND_PETER_DE_JONG:
     case FRACTUS_GRAPHIC_KIND_GUMOWSKI_MIRA:
     case FRACTUS_GRAPHIC_KIND_IKEDA:
     case FRACTUS_GRAPHIC_KIND_HENON:
-        (void)snprintf(title, sizeof(title), "Atractor de %s", metadata->kind == FRACTUS_GRAPHIC_KIND_PETER_DE_JONG ? "Peter de Jong" :
+        (void)snprintf(title, sizeof(title), "Atractor de %s", metadata->kind == FRACTUS_GRAPHIC_KIND_PICKOVER ? "Pickover" :
+            metadata->kind == FRACTUS_GRAPHIC_KIND_PETER_DE_JONG ? "Peter de Jong" :
             metadata->kind == FRACTUS_GRAPHIC_KIND_GUMOWSKI_MIRA ? "Gumowski-Mira" :
             metadata->kind == FRACTUS_GRAPHIC_KIND_IKEDA ? "Ikeda" : "Henon");
         (void)snprintf(lines[line_count++], sizeof(lines[0]), "Resolucion: %ux%u", (unsigned)metadata->width, (unsigned)metadata->height);
-        if (metadata->kind == FRACTUS_GRAPHIC_KIND_PETER_DE_JONG)
+        if (metadata->kind == FRACTUS_GRAPHIC_KIND_PETER_DE_JONG || metadata->kind == FRACTUS_GRAPHIC_KIND_PICKOVER)
             (void)snprintf(lines[line_count++], sizeof(lines[0]), "a: %.6g | b: %.6g | c: %.6g | d: %.6g",
                 metadata->params.henon.a, metadata->params.henon.b, metadata->params.henon.c, metadata->params.henon.d);
         else if (metadata->kind == FRACTUS_GRAPHIC_KIND_GUMOWSKI_MIRA)

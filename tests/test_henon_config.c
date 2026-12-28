@@ -453,6 +453,25 @@ int main(void)
     CHECK(check_pan(&state) == 0);
     press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
 
+    state.view = FRACTUS_APP_VIEW_ATTRACTORS_MENU;
+    click(&state, 55, 277);
+    CHECK(state.attractor_selected_method == FRACTUS_APP_ATTRACTOR_METHOD_PICKOVER);
+    CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_CONFIG && !state.attractor_fields.panel.manual);
+    CHECK(strcmp(state.attractor_fields.henon[4].text, "6") == 0);
+    click(&state, 393, 191);
+    CHECK(strcmp(state.attractor_fields.henon[3].text, "-0.3900") == 0);
+    click(&state, 358, 191);
+    click(&state, 358, 217);
+    click(&state, 260, 405);
+    fractus_ui_begin_frame(&state.ui);
+    fractus_app_dispatch(&state);
+    CHECK(state.running && state.view == FRACTUS_APP_VIEW_HENON && state.zoom_history.count == 1);
+    CHECK(state.pickover_params.d == -0.4 && state.pickover_params.iterations == 100000);
+    CHECK(state.dejong_params.d == -2.1 && state.dejong_params.iterations == 1000000);
+    CHECK(check_map_trail(&state) == 0);
+    CHECK(check_pan(&state) == 0);
+    press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
+
     fractus_framebuffer_shutdown(&state.zone_overlay_framebuffer);
     fractus_font_library_shutdown(&state.fonts);
     fractus_ui_shutdown(&state.ui);

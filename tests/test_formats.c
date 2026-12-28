@@ -291,6 +291,14 @@ static int test_henon_metadata(void)
                 loaded.kind == FRACTUS_GRAPHIC_KIND_PETER_DE_JONG && loaded.params.henon.kind == p.kind &&
                 loaded.params.henon.a == p.a && loaded.params.henon.b == p.b &&
                 loaded.params.henon.c == p.c && loaded.params.henon.d == p.d, "Peter de Jong round trip");
+    p.kind = FRACTUS_MAP_PICKOVER;
+    p.a = -1.7; p.b = 1.8; p.c = -1.9; p.d = -0.4;
+    saved = fractus_graphic_metadata_from_henon(&p, 640, 480);
+    TEST_ASSERT(fractus_graphic_metadata_save_json(path, &saved) == FRACTUS_STATUS_OK &&
+                fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK &&
+                loaded.kind == FRACTUS_GRAPHIC_KIND_PICKOVER && loaded.params.henon.kind == p.kind &&
+                loaded.params.henon.a == p.a && loaded.params.henon.b == p.b &&
+                loaded.params.henon.c == p.c && loaded.params.henon.d == p.d, "Pickover round trip");
     fractus_attractor_3d_params lorenz = {.sigma = 10, .rho = 28, .beta = 8.0 / 3.0, .dt = 0.01,
         .iterations = 10000, .window = {1, -12.125, 3.5, 15, 42}};
     saved = fractus_graphic_metadata_from_lorenz(&lorenz, 640, 480);
