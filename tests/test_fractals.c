@@ -332,7 +332,7 @@ static int test_map_rendering(void)
 {
     uint8_t pixels[101 * 105];
     fractus_framebuffer fb = {0};
-    fractus_attractor_2d_params p = {1.4, 0.3, 0, 0, 0, 3, 10, 21, {0}, FRACTUS_MAP_HENON, 0, 0, 0};
+    fractus_attractor_2d_params p = {1.4, 0.3, 0, 0, 0, 3, 10, 21, {0}, FRACTUS_MAP_HENON, 0, 0, 0, 0, 0};
     fb.initialized = 1;
     fb.size = (fractus_size_u32){101, 101};
     fb.pitch_pixels = 105;
@@ -368,6 +368,34 @@ static int test_map_rendering(void)
     TEST_ASSERT(fractus_fractal_render_map(&fb, &duffing) == FRACTUS_STATUS_OK &&
                 pixels[32 * 105 + 74] == 0 && pixels[48 * 105 + 48] == 30 && pixels[43 * 105 + 76] == 0,
                 "Duffing counts periods, not integration steps");
+    fractus_duffing_cache *cycle = NULL;
+    duffing.burn_in = 0;
+    duffing.iterations = 100;
+    uint8_t section[sizeof(pixels)];
+    TEST_ASSERT(fractus_duffing_render(&fb, &duffing, NULL, NULL, &cycle) == FRACTUS_STATUS_OK && cycle,
+                "Cache Duffing section");
+    memcpy(section, pixels, sizeof(pixels));
+    for (int step = 1; step <= 64; ++step) {
+        duffing.phase_deg = step * (360.0 / 64);
+        TEST_ASSERT(fractus_duffing_render(&fb, &duffing, NULL, NULL, &cycle) == FRACTUS_STATUS_OK,
+                    "Advance Duffing section");
+        if (step == 16) {
+            uint8_t quarter[sizeof(pixels)];
+            memcpy(quarter, pixels, sizeof(pixels));
+            TEST_ASSERT(memcmp(quarter, section, sizeof(pixels)) != 0, "Phase changes section");
+            TEST_ASSERT(fractus_fractal_render_map(&fb, &duffing) == FRACTUS_STATUS_OK &&
+                        !memcmp(quarter, pixels, sizeof(pixels)), "Cached and static quarter cycle agree");
+        }
+    }
+    TEST_ASSERT(!memcmp(section, pixels, sizeof(pixels)), "360 degrees equals zero");
+    fractus_duffing_cache_clear(&cycle);
+    duffing.continuous = 1;
+    duffing.iterations = 64;
+    TEST_ASSERT(fractus_fractal_render_map(&fb, &duffing) == FRACTUS_STATUS_OK &&
+                pixels[50 * 105 + 50] && pixels[32 * 105 + 74], "Continuous trajectory spans a period");
+    duffing.phase_deg = 361;
+    TEST_ASSERT(!fractus_map_valid(&duffing), "Reject out-of-range phase");
+    duffing.phase_deg = 0;
     duffing.c = 0;
     TEST_ASSERT(!fractus_map_valid(&duffing), "Duffing needs a positive frequency");
     fractus_attractor_2d_params tb = {.kind = FRACTUS_MAP_TINKERBELL, .a = 0.9, .b = -0.6013, .c = 2, .d = 0.5,
@@ -378,11 +406,11 @@ static int test_map_rendering(void)
     tb.a = 5;
     tb.iterations = 1000;
     TEST_ASSERT(!fractus_map_valid(&tb), "Divergent Tinkerbell orbit");
-    fractus_attractor_2d_params gm = {0.008, 0.05, 1, 1, 0, 2, 10, 21, {1, 0, 4, -2, 2}, FRACTUS_MAP_GUMOWSKI_MIRA, -0.496, 0, 0};
+    fractus_attractor_2d_params gm = {0.008, 0.05, 1, 1, 0, 2, 10, 21, {1, 0, 4, -2, 2}, FRACTUS_MAP_GUMOWSKI_MIRA, -0.496, 0, 0, 0, 0};
     TEST_ASSERT(fractus_fractal_render_map(&fb, &gm) == FRACTUS_STATUS_OK, "Gumowski-Mira render");
     /* (2.0076, 0.40145), (1.80609, -0.61344) */
     TEST_ASSERT(pixels[40 * 105 + 50] == 30 && pixels[65 * 105 + 45] == 10, "Gumowski-Mira orbit");
-    fractus_attractor_2d_params ikeda = {0.9, 0.4, 0, 0, 0, 2, 10, 21, {1, -2, 2, -2, 2}, FRACTUS_MAP_IKEDA, 0, 0, 0};
+    fractus_attractor_2d_params ikeda = {0.9, 0.4, 0, 0, 0, 2, 10, 21, {1, -2, 2, -2, 2}, FRACTUS_MAP_IKEDA, 0, 0, 0, 0, 0};
     TEST_ASSERT(fractus_fractal_render_map(&fb, &ikeda) == FRACTUS_STATUS_OK, "Ikeda render");
     /* First two iterates from the origin: (1,0) and (0.2288,-0.4640). */
     TEST_ASSERT(pixels[50 * 105 + 75] == 30 && pixels[62 * 105 + 56] == 10, "Ikeda orbit");

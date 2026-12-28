@@ -935,6 +935,9 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
             metadata->kind == FRACTUS_GRAPHIC_KIND_IKEDA ? "Kensuke Ikeda" : "Michel Hénon");
         (void)snprintf(lines[line_count++], sizeof(lines[0]), "Resolucion: %ux%u", (unsigned)metadata->width, (unsigned)metadata->height);
         if (metadata->kind == FRACTUS_GRAPHIC_KIND_DUFFING) {
+            (void)snprintf(lines[line_count++], sizeof(lines[0]), "%s | Fase: %.3f grados",
+                metadata->params.map.continuous ? "Espacio de fases continuo" : "Sección de Poincaré",
+                metadata->params.map.phase_deg);
             (void)snprintf(lines[line_count++], sizeof(lines[0]), "Amortiguación: %.4g | Amplitud: %.4g",
                 metadata->params.map.a, metadata->params.map.b);
             (void)snprintf(lines[line_count++], sizeof(lines[0]), "Frec. angular: %.4g | Término lineal: %.4g",

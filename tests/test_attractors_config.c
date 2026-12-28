@@ -131,7 +131,7 @@ int main(void)
     CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_2D_MENU);
     click(&state, 55, 325);
     CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_2D_MENU);
-    state.henon_params = (fractus_attractor_2d_params){1.4, 0.3, 0, 0, 1000, 100000, 1, 255, {0}, FRACTUS_MAP_HENON, 0, 0, 0};
+    state.henon_params = (fractus_attractor_2d_params){1.4, 0.3, 0, 0, 1000, 100000, 1, 255, {0}, FRACTUS_MAP_HENON, 0, 0, 0, 0, 0};
     state.lorenz_params.sigma = 10.0;
 
     click(&state, 55, 109);
@@ -621,6 +621,44 @@ int main(void)
     CHECK(state.attractor_visible.xmin < -1.3 && state.attractor_visible.xmax > 1.3);
     CHECK(check_map_trail(&state) == 0);
     CHECK(check_pan(&state) == 0);
+    press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
+
+    CHECK(!state.duffing_cache);
+    state.view = FRACTUS_APP_VIEW_ATTRACTORS_2D_MENU;
+    click(&state, 55, 301);
+    CHECK(!state.attractor_fields.duffing_continuous);
+    click(&state, 393, 325);
+    CHECK(strcmp(state.attractor_fields.map[5].text, "1.00") == 0);
+    click(&state, 260, 405);
+    fractus_ui_begin_frame(&state.ui);
+    fractus_app_dispatch(&state);
+    CHECK(state.duffing_cache && state.duffing_phase == 1);
+    press_key(&state, 'p');
+    CHECK(state.phase_animating);
+    state.phase_last_ms -= 100;
+    fractus_ui_begin_frame(&state.ui);
+    fractus_app_dispatch(&state);
+    CHECK(state.duffing_phase == 6.625 && state.duffing_params.phase_deg == 1);
+    press_key(&state, 'P');
+    CHECK(!state.phase_animating);
+    press_key(&state, 'a');
+    CHECK(state.map_animating);
+    press_key(&state, 'P');
+    CHECK(!state.map_animating && !state.map_trail && state.phase_animating);
+    press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
+    CHECK(!state.phase_animating && !state.duffing_cache);
+    state.view = FRACTUS_APP_VIEW_ATTRACTORS_2D_MENU;
+    click(&state, 55, 301);
+    click(&state, 300, 295);
+    CHECK(state.attractor_fields.duffing_continuous);
+    click(&state, 180, 295);
+    CHECK(!state.attractor_fields.duffing_continuous);
+    click(&state, 300, 295);
+    click(&state, 260, 405);
+    fractus_ui_begin_frame(&state.ui);
+    fractus_app_dispatch(&state);
+    CHECK(state.duffing_params.continuous && !state.duffing_cache && state.duffing_phase == 1);
+    CHECK(check_map_trail(&state) == 0);
     press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
 
     fractus_framebuffer_shutdown(&state.zone_overlay_framebuffer);

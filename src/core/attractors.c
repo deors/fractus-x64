@@ -614,17 +614,23 @@ static double duffing_acceleration(double x, double v, double drive, const fract
     return x * (p->d - x * x) - p->a * v + drive;
 }
 
-/* Stroboscopic Poincare section. One map step spans one forcing period.
-   Restart the phase at zero each period to avoid accumulating phase error. */
-static map_point duffing_period(map_point point, const fractus_attractor_2d_params *p)
+enum { DUFFING_STEPS = 64 };
+#define DUFFING_DEGREES (360.0 / DUFFING_STEPS)
+
+/* Integrate from a known drive phase. The stroboscopic orbit always advances
+   by complete periods, independently of the phase chosen for observation. */
+static map_point duffing_advance(map_point point, const fractus_attractor_2d_params *p,
+    double start_deg, double span_deg, int steps, map_bounds *extent)
 {
-    enum { STEPS = 64 };
-    const double half_phase = 3.14159265358979323846 / STEPS;
+    if (!steps) return point;
+    const double radians = 3.14159265358979323846 / 180;
+    const double start = start_deg * radians;
+    const double half_phase = 0.5 * span_deg * radians / steps;
     const double h = 2.0 * half_phase / p->c;
     const double factor = 2.0 * cos(half_phase);
-    double drive = p->b, mid = drive * cos(half_phase);
+    double drive = p->b * cos(start), mid = p->b * cos(start + half_phase);
     double x = point.x, v = point.y;
-    for (int i = 0; i < STEPS; ++i) {
+    for (int i = 0; i < steps; ++i) {
         /* cos(t+h) = 2 cos(h) cos(t) - cos(t-h), at half steps. */
         double end = factor * mid - drive;
         double a1 = duffing_acceleration(x, v, drive, p);
@@ -636,6 +642,12 @@ static map_point duffing_period(map_point point, const fractus_attractor_2d_para
         double a4 = duffing_acceleration(x + h * v3, v4, end, p);
         x += (h / 6) * (v + 2 * (v2 + v3) + v4);
         v += (h / 6) * (a1 + 2 * (a2 + a3) + a4);
+        if (extent) {
+            if (x < extent->min.x) extent->min.x = x;
+            if (x > extent->max.x) extent->max.x = x;
+            if (v < extent->min.y) extent->min.y = v;
+            if (v > extent->max.y) extent->max.y = v;
+        }
         mid = factor * end - mid;
         drive = end;
     }
@@ -644,7 +656,7 @@ static map_point duffing_period(map_point point, const fractus_attractor_2d_para
 
 static map_point map_step(map_point p, const fractus_attractor_2d_params *params)
 {
-    if (params->kind == FRACTUS_MAP_DUFFING) return duffing_period(p, params);
+    if (params->kind == FRACTUS_MAP_DUFFING) return duffing_advance(p, params, 0, 360, DUFFING_STEPS, NULL);
     if (params->kind == FRACTUS_MAP_TINKERBELL) {
         return (map_point){
             p.x * p.x - p.y * p.y + params->a * p.x + params->b * p.y,
@@ -679,6 +691,49 @@ static map_point map_step(map_point p, const fractus_attractor_2d_params *params
     return (map_point){1.0 - params->a * p.x * p.x + p.y, params->b * p.x};
 }
 
+static map_point duffing_at_phase(map_point p, const fractus_attractor_2d_params *params)
+{
+    double phase = fmod(params->phase_deg, 360.0);
+    double fraction = fmod(phase, DUFFING_DEGREES);
+    if (fraction > 0) p = duffing_advance(p, params, 0, fraction, 1, NULL);
+    return duffing_advance(p, params, fraction, phase - fraction, (int)(phase / DUFFING_DEGREES), NULL);
+}
+
+static int continuous_curve(const fractus_attractor_2d_params *params)
+{
+    return params->kind == FRACTUS_MAP_DUFFING && params->continuous;
+}
+
+static map_point next_sample(map_point *orbit, const fractus_attractor_2d_params *params,
+    uint64_t index)
+{
+    if (continuous_curve(params)) {
+        double phase = fmod(params->phase_deg + (index % DUFFING_STEPS) * DUFFING_DEGREES, 360.0);
+        *orbit = duffing_advance(*orbit, params, phase, DUFFING_DEGREES, 1, NULL);
+        return *orbit;
+    }
+    *orbit = map_step(*orbit, params);
+    return params->kind == FRACTUS_MAP_DUFFING ? duffing_at_phase(*orbit, params) : *orbit;
+}
+
+struct fractus_duffing_cache {
+    fractus_attractor_2d_params source;
+    uint32_t *visits;
+    size_t *touched;
+    size_t capacity;
+    map_point points[]; /* Phase zero followed by the current section. */
+};
+
+void fractus_duffing_cache_clear(fractus_duffing_cache **cache)
+{
+    if (*cache) {
+        free((*cache)->visits);
+        free((*cache)->touched);
+        free(*cache);
+        *cache = NULL;
+    }
+}
+
 /* Discrete maps jump between points. Keep the last four seconds without
    joining consecutive samples or recomputing the full static drawing. */
 enum { MAP_POINTS_PER_SECOND = 1200, MAP_TRAIL_SIZE = 4 * MAP_POINTS_PER_SECOND };
@@ -686,6 +741,8 @@ enum { MAP_POINTS_PER_SECOND = 1200, MAP_TRAIL_SIZE = 4 * MAP_POINTS_PER_SECOND 
 struct fractus_map_trail {
     uint64_t last_ms;
     unsigned fraction, count, head;
+    map_point orbit;
+    uint64_t sample_index;
     map_point points[MAP_TRAIL_SIZE];
     size_t bytes;
     uint8_t pixels[]; /* Original indices followed by the dim background. */
@@ -742,7 +799,8 @@ int fractus_map_draw_trail(fractus_framebuffer *fb, const fractus_attractor_2d_p
         t->bytes = bytes;
         map_point p = {params->x0, params->y0};
         for (uint32_t i = 0; i < params->burn_in; ++i) p = map_step(p, params);
-        t->points[0] = map_step(p, params);
+        t->orbit = continuous_curve(params) ? duffing_at_phase(p, params) : p;
+        t->points[0] = next_sample(&t->orbit, params, t->sample_index++);
         t->count = 1;
         new_background = 1;
     }
@@ -756,13 +814,15 @@ int fractus_map_draw_trail(fractus_framebuffer *fb, const fractus_attractor_2d_p
     }
     unsigned elapsed = now_ms > t->last_ms ? (unsigned)fmin(100, now_ms - t->last_ms) : 0;
     t->last_ms = now_ms;
-    t->fraction += elapsed * MAP_POINTS_PER_SECOND;
+    unsigned rate = continuous_curve(params) ? 2 * DUFFING_STEPS : MAP_POINTS_PER_SECOND;
+    unsigned trail_length = 4 * rate;
+    t->fraction += elapsed * rate;
     while (t->fraction >= 1000) {
-        map_point next = map_step(t->points[t->head], params);
+        map_point next = next_sample(&t->orbit, params, t->sample_index++);
         if (!isfinite(next.x) || !isfinite(next.y)) return 0;
         t->head = (t->head + 1) % MAP_TRAIL_SIZE;
         t->points[t->head] = next;
-        if (t->count < MAP_TRAIL_SIZE) ++t->count;
+        if (t->count < trail_length) ++t->count;
         t->fraction -= 1000;
     }
     map_trail_palette(fb);
@@ -770,11 +830,16 @@ int fractus_map_draw_trail(fractus_framebuffer *fb, const fractus_attractor_2d_p
     int radius = (int)(fmin(fb->size.width, fb->size.height) / 850);
     for (unsigned age = t->count; age-- > 0;) {
         map_point p = t->points[(t->head + MAP_TRAIL_SIZE - age) % MAP_TRAIL_SIZE];
+        if (continuous_curve(params) && age + 1 < t->count) {
+            map_point prev = t->points[(t->head + MAP_TRAIL_SIZE - age - 1) % MAP_TRAIL_SIZE];
+            flow_segment(fb, v, (projected_point){prev.x, prev.y}, (projected_point){p.x, p.y},
+                (uint8_t)(255 - age * 191 / (trail_length - 1)));
+        }
         if (p.x < v->xmin || p.x > v->xmax || p.y < v->ymin || p.y > v->ymax) continue;
         int x = (int)window_pixel(p.x, v->xmin, v->xmax, fb->size.width - 1);
         int y = (int)window_pixel(p.y, v->ymax, v->ymin, fb->size.height - 1);
         int r = age == 0 ? radius + 2 : radius;
-        uint8_t color = (uint8_t)(255 - age * 191 / (MAP_TRAIL_SIZE - 1));
+        uint8_t color = (uint8_t)(255 - age * 191 / (trail_length - 1));
         for (int dy = -r; dy <= r; ++dy) {
             for (int dx = -r; dx <= r; ++dx) {
                 if (dx * dx + dy * dy <= r * r && (unsigned)(x + dx) < fb->size.width &&
@@ -807,6 +872,7 @@ int fractus_attractor_window_valid(const fractus_attractor_window *window)
 }
 
 static fractus_status map_measure(const fractus_attractor_2d_params *params, map_bounds *bounds,
+    fractus_duffing_cache *cache,
     const fractus_render_progress *progress)
 {
     if (!params || (params->window.enabled && !fractus_attractor_window_valid(&params->window)) ||
@@ -816,7 +882,8 @@ static fractus_status map_measure(const fractus_attractor_2d_params *params, map
         (fractus_map_has_four_coefficients(params->kind) &&
             (!isfinite(params->c) || !isfinite(params->d))) ||
         (params->kind == FRACTUS_MAP_GUMOWSKI_MIRA && !isfinite(params->mu)) ||
-        (params->kind == FRACTUS_MAP_DUFFING && (params->a < 0 || params->a > 1 ||
+        (params->kind == FRACTUS_MAP_DUFFING && (!isfinite(params->phase_deg) || params->phase_deg < 0 ||
+            params->phase_deg > 360 || (params->continuous != 0 && params->continuous != 1) || params->a < 0 || params->a > 1 ||
             params->b < 0 || params->b > 2 || params->c < 0.5 || params->c > 2 ||
             params->d < -2 || params->d > 2)) ||
         (params->kind == FRACTUS_MAP_IKEDA && (params->a < 0 || params->a > 1)) ||
@@ -836,19 +903,35 @@ static fractus_status map_measure(const fractus_attractor_2d_params *params, map
             return FRACTUS_STATUS_CANCELLED;
         }
         if (i == params->burn_in) {
+            if (continuous_curve(params)) p = duffing_at_phase(p, params);
             bounds->start = p;
         }
-        p = map_step(p, params);
+        if (i < params->burn_in) {
+            p = map_step(p, params);
+        } else {
+            uint64_t index = i - params->burn_in;
+            map_point sample;
+            if (params->kind == FRACTUS_MAP_DUFFING && !params->continuous && !params->window.enabled) {
+                /* A fixed window spanning the entire cycle avoids cropping later phases. */
+                if (!index) bounds->min = bounds->max = p;
+                p = duffing_advance(p, params, 0, 360, DUFFING_STEPS, bounds);
+                sample = duffing_at_phase(p, params);
+            } else {
+                sample = next_sample(&p, params, index);
+                if (!index) bounds->min = bounds->max = continuous_curve(params) ? bounds->start : sample;
+            }
+            if (cache) {
+                cache->points[index] = p;
+                cache->points[params->iterations + index] = sample;
+            }
+            if (!isfinite(sample.x) || !isfinite(sample.y)) return FRACTUS_STATUS_INVALID_ARGUMENT;
+            if (sample.x < bounds->min.x) bounds->min.x = sample.x;
+            if (sample.x > bounds->max.x) bounds->max.x = sample.x;
+            if (sample.y < bounds->min.y) bounds->min.y = sample.y;
+            if (sample.y > bounds->max.y) bounds->max.y = sample.y;
+        }
         if (!isfinite(p.x) || !isfinite(p.y) || fabs(p.x) > 1e100 || fabs(p.y) > 1e100) {
             return FRACTUS_STATUS_INVALID_ARGUMENT;
-        }
-        if (i == params->burn_in) {
-            bounds->min = bounds->max = p;
-        } else if (i > params->burn_in) {
-            if (p.x < bounds->min.x) bounds->min.x = p.x;
-            if (p.x > bounds->max.x) bounds->max.x = p.x;
-            if (p.y < bounds->min.y) bounds->min.y = p.y;
-            if (p.y > bounds->max.y) bounds->max.y = p.y;
         }
     }
     return FRACTUS_STATUS_OK;
@@ -862,7 +945,7 @@ int fractus_map_valid(const fractus_attractor_2d_params *params)
     uint32_t block = map_block_size(params->kind);
     if (sample.iterations > block) sample.iterations = block;
     map_bounds bounds;
-    return map_measure(&sample, &bounds, NULL) == FRACTUS_STATUS_OK;
+    return map_measure(&sample, &bounds, NULL, NULL) == FRACTUS_STATUS_OK;
 }
 
 fractus_status fractus_fractal_render_map(
@@ -871,9 +954,9 @@ fractus_status fractus_fractal_render_map(
     return fractus_fractal_render_map_progress(fb, params, NULL, NULL);
 }
 
-fractus_status fractus_fractal_render_map_progress(
-    fractus_framebuffer *fb, const fractus_attractor_2d_params *params,
-    const fractus_render_progress *progress, fractus_attractor_window *visible)
+static fractus_status render_map(fractus_framebuffer *fb, const fractus_attractor_2d_params *params,
+    const fractus_render_progress *progress, fractus_attractor_window *visible,
+    fractus_duffing_cache *cache, int reuse)
 {
     map_bounds bounds = {0};
     if (!fb || !fb->initialized || !fb->index_pixels || !fb->size.width || !fb->size.height ||
@@ -881,8 +964,10 @@ fractus_status fractus_fractal_render_map_progress(
         return FRACTUS_STATUS_INVALID_ARGUMENT;
     }
 
-    fractus_status status = map_measure(params, &bounds, progress);
-    if (status != FRACTUS_STATUS_OK) return status;
+    if (!reuse) {
+        fractus_status status = map_measure(params, &bounds, cache, progress);
+        if (status != FRACTUS_STATUS_OK) return status;
+    }
 
     const double w = fb->size.width - 1u, h = fb->size.height - 1u;
     const double dx = bounds.max.x - bounds.min.x, dy = bounds.max.y - bounds.min.y;
@@ -903,10 +988,23 @@ fractus_status fractus_fractal_render_map_progress(
     const unsigned first = params->palette_offset ? params->palette_offset : 1u;
     const unsigned last = params->palette_offset + params->palette_span - 1u;
     const uint32_t block = map_block_size(params->kind);
-    map_point p = bounds.start;
+    map_point orbit = bounds.start;
+    map_point *section = cache ? cache->points + params->iterations : NULL;
+    double previous_phase = cache ? cache->source.phase_deg : 0;
     /* Count visits independently of the palette and the framebuffer pitch. */
     uint64_t *visits = NULL, peak = 0;
-    if (fractus_map_has_four_coefficients(params->kind)) {
+    size_t touched = 0;
+    if (cache) {
+        /* Only the visited pixels need recolouring and clearing between phases. */
+        size_t capacity = (size_t)fb->pitch_pixels * fb->size.height;
+        if (capacity > cache->capacity) {
+            free(cache->visits);
+            cache->visits = calloc(capacity, sizeof(*cache->visits));
+            cache->capacity = capacity;
+        }
+        if (!cache->touched) cache->touched = malloc((size_t)params->iterations * sizeof(*cache->touched));
+        if (!cache->visits || !cache->touched) return FRACTUS_STATUS_ERROR;
+    } else if (fractus_map_has_four_coefficients(params->kind) && !continuous_curve(params)) {
         visits = calloc((size_t)fb->size.width * fb->size.height, sizeof(*visits));
         if (!visits) return FRACTUS_STATUS_ERROR;
     }
@@ -922,13 +1020,38 @@ fractus_status fractus_fractal_render_map_progress(
                 return FRACTUS_STATUS_CANCELLED;
             }
         }
-        p = map_step(p, params);
+        map_point previous = orbit, p;
+        if (section) {
+            if (reuse && previous_phase != params->phase_deg) {
+                if (params->phase_deg < 360 && params->phase_deg == previous_phase + DUFFING_DEGREES)
+                    section[i] = duffing_advance(section[i], params, previous_phase, DUFFING_DEGREES, 1, NULL);
+                else
+                    section[i] = duffing_at_phase(cache->points[i], params);
+            }
+            p = section[i];
+        } else {
+            p = next_sample(&orbit, params, i);
+        }
+        if (continuous_curve(params)) {
+            double phase = fmod(params->phase_deg + (i % DUFFING_STEPS) * DUFFING_DEGREES, 360.0);
+            double shade = 0.5 + 0.5 * cos(phase * 3.14159265358979323846 / 180);
+            flow_segment(fb, &window, (projected_point){previous.x, previous.y},
+                (projected_point){p.x, p.y}, (uint8_t)(first + round(shade * (last - first))));
+            continue;
+        }
         if (p.x < window.xmin || p.x > window.xmax || p.y < window.ymin || p.y > window.ymax) {
             continue;
         }
         double x = window_pixel(p.x, window.xmin, window.xmax, w);
         double y = window_pixel(p.y, window.ymax, window.ymin, h);
         if (x >= 0 && x <= w && y >= 0 && y <= h) {
+            if (cache) {
+                size_t pixel = (size_t)y * fb->pitch_pixels + (size_t)x;
+                uint32_t hits = ++cache->visits[pixel];
+                if (hits == 1) cache->touched[touched++] = pixel;
+                if (hits > peak) peak = hits;
+                continue;
+            }
             if (visits) {
                 uint64_t hits = ++visits[(size_t)y * fb->size.width + (size_t)x];
                 if (hits > peak) peak = hits;
@@ -937,6 +1060,14 @@ fractus_status fractus_fractal_render_map_progress(
             double t = dx > 0 ? (p.x - bounds.min.x) / dx : 0.5;
             fb->index_pixels[(size_t)y * fb->pitch_pixels + (size_t)x] =
                 (uint8_t)(first + round(t * (last - first)));
+        }
+    }
+    if (cache && touched) {
+        double scale = (last - first) / log1p((double)peak);
+        for (size_t i = 0; i < touched; ++i) {
+            size_t pixel = cache->touched[i];
+            fb->index_pixels[pixel] = (uint8_t)(first + round(log1p(cache->visits[pixel]) * scale));
+            cache->visits[pixel] = 0;
         }
     }
     if (visits) {
@@ -953,4 +1084,38 @@ fractus_status fractus_fractal_render_map_progress(
     if (visible) *visible = window;
     fb->pixels_dirty = 1;
     return FRACTUS_STATUS_OK;
+}
+
+fractus_status fractus_fractal_render_map_progress(
+    fractus_framebuffer *fb, const fractus_attractor_2d_params *params,
+    const fractus_render_progress *progress, fractus_attractor_window *visible)
+{
+    return render_map(fb, params, progress, visible, NULL, 0);
+}
+
+fractus_status fractus_duffing_render(fractus_framebuffer *fb, const fractus_attractor_2d_params *params,
+    const fractus_render_progress *progress, fractus_attractor_window *visible, fractus_duffing_cache **cache)
+{
+    if (!params || !cache || params->kind != FRACTUS_MAP_DUFFING ||
+        !isfinite(params->phase_deg) || params->phase_deg < 0 || params->phase_deg > 360)
+        return FRACTUS_STATUS_INVALID_ARGUMENT;
+    if (*cache) {
+        const fractus_attractor_2d_params *s = &(*cache)->source;
+        if (params->continuous || !fractus_attractor_window_valid(&params->window) || !params->window.enabled ||
+            params->iterations != s->iterations || params->burn_in != s->burn_in ||
+            params->x0 != s->x0 || params->y0 != s->y0 || params->a != s->a ||
+            params->b != s->b || params->c != s->c || params->d != s->d ||
+            params->palette_span != s->palette_span || params->palette_offset != s->palette_offset)
+            fractus_duffing_cache_clear(cache);
+    }
+    int reuse = *cache != NULL;
+    /* Bound the two point buffers to 32 MiB. Larger drawings stream as usual. */
+    if (!reuse && !params->continuous && params->iterations <= 1048576u) {
+        *cache = calloc(1, sizeof(**cache) + 2 * (size_t)params->iterations * sizeof(map_point));
+        if (*cache) (*cache)->source = *params;
+    }
+    fractus_status status = render_map(fb, params, progress, visible, *cache, reuse);
+    if (status != FRACTUS_STATUS_OK) fractus_duffing_cache_clear(cache);
+    else if (*cache) (*cache)->source = *params;
+    return status;
 }

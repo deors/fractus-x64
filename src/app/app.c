@@ -84,7 +84,7 @@ int fractus_app_run(void)
     state->plasma_circular_needs_render = 1;
     state->flow_cache = (fractus_flow_cache){0};
     state->attractor_visible = (fractus_attractor_window){0};
-    state->henon_params = (fractus_attractor_2d_params){1.4, 0.3, 0, 0, 1000u, 100000u, 1u, 255u, {0}, FRACTUS_MAP_HENON, 0, 0, 0};
+    state->henon_params = (fractus_attractor_2d_params){1.4, 0.3, 0, 0, 1000u, 100000u, 1u, 255u, {0}, FRACTUS_MAP_HENON, 0, 0, 0, 0, 0};
     state->attractor_needs_render = 1;
     fractus_app_clear_palette_flow(
         &state->palette_flow_active,
@@ -344,6 +344,7 @@ int fractus_app_run(void)
     }
 
     if (state->playback.active) fractus_app_stop_julia_playback(state, state->view);
+    fractus_duffing_cache_clear(&state->duffing_cache);
     fractus_map_stop_trail(NULL, &state->map_trail);
     fractus_flow_cache_clear(&state->flow_cache);
     fractus_font_library_shutdown(&state->fonts);

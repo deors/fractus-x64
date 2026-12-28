@@ -142,6 +142,10 @@ typedef struct fractus_app_state {
     fractus_flow_cache flow_cache;
     int flow_animating;
     int map_animating;
+    int phase_animating;
+    double duffing_phase;
+    uint64_t phase_last_ms;
+    fractus_duffing_cache *duffing_cache;
     fractus_map_trail *map_trail;
     int trail_palette_saved;
     fractus_palette trail_palette;

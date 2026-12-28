@@ -105,7 +105,14 @@ typedef struct fractus_attractor_2d_params {
     fractus_map_kind kind;
     double mu;
     double c, d;
+    double phase_deg;
+    int continuous;
 } fractus_attractor_2d_params;
+
+typedef struct fractus_duffing_cache fractus_duffing_cache;
+void fractus_duffing_cache_clear(fractus_duffing_cache **cache);
+fractus_status fractus_duffing_render(fractus_framebuffer *fb, const fractus_attractor_2d_params *params,
+    const fractus_render_progress *progress, fractus_attractor_window *visible, fractus_duffing_cache **cache);
 
 #define FRACTUS_MAP_MIN_EXPONENT 2
 #define FRACTUS_MAP_MAX_EXPONENT 12

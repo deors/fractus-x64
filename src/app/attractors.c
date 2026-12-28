@@ -329,7 +329,9 @@ static fractus_status fractus_app_render_attractors_base(
         if (fractus_ui_draw_group_box(framebuffer, fonts, x0 + 123, y0 + 32, x0 + 404, y0 + 314,
                 8u, 0u, title) != FRACTUS_STATUS_OK ||
             fractus_ui_draw_text_centered(framebuffer, fonts, FRACTUS_FONT_SMALL,
-                x0 + 304, y0 + 322, 0u, "Pulsa A en el dibujo para activar o desactivar la estela.") != FRACTUS_STATUS_OK) {
+                x0 + 304, y0 + 322, 0u, selected_method == FRACTUS_APP_ATTRACTOR_METHOD_DUFFING ?
+                "Pulsa A en el dibujo para activar o desactivar la estela. En la sección de Poincaré, P para animar o pausar la fase." :
+                "Pulsa A en el dibujo para activar o desactivar la estela.") != FRACTUS_STATUS_OK) {
             return FRACTUS_STATUS_ERROR;
         }
     }
@@ -433,7 +435,10 @@ static const double duffing_max[] = {1, 2, 2, 2};
 static void init_map_field(fractus_ui_numeric_field *field, int index, double value, fractus_map_kind kind)
 {
     fractus_rect_i32 rect = {attractor_x0 + 264, attractor_y0 + 48 + 26 * index, 60, 20};
-    if (index == map_exponent_row(kind)) {
+    if (kind == FRACTUS_MAP_DUFFING && index == 5) {
+        rect.y = attractor_y0 + 260;
+        (void)fractus_ui_numeric_field_init_float(field, rect, value, 0, 360, 2);
+    } else if (index == map_exponent_row(kind)) {
         (void)fractus_ui_numeric_field_init_int(field, rect, (int32_t)value,
             FRACTUS_MAP_MIN_EXPONENT, FRACTUS_MAP_MAX_EXPONENT);
     } else if (kind == FRACTUS_MAP_DUFFING) {
@@ -524,12 +529,12 @@ fractus_status fractus_app_run_attractors_menu_view(
             *selected_method = (fractus_app_attractor_method)selected_menu;
             if (ikeda && ikeda_params->kind != FRACTUS_MAP_IKEDA) {
                 *ikeda_params = (fractus_attractor_2d_params){
-                    0.9, 0.4, 0, 0, 1000, 1000000, 1, 255, {0}, FRACTUS_MAP_IKEDA, 0, 0, 0};
+                    0.9, 0.4, 0, 0, 1000, 1000000, 1, 255, {0}, FRACTUS_MAP_IKEDA, 0, 0, 0, 0, 0};
             }
             int gm = selected_menu == FRACTUS_APP_ATTRACTOR_METHOD_GUMOWSKI_MIRA;
             if (gm && gumowski_params->kind != FRACTUS_MAP_GUMOWSKI_MIRA) {
                 *gumowski_params = (fractus_attractor_2d_params){
-                    0.008, 0.05, 1, 1, 2000, 1000000, 1, 255, {0}, FRACTUS_MAP_GUMOWSKI_MIRA, -0.496, 0, 0};
+                    0.008, 0.05, 1, 1, 2000, 1000000, 1, 255, {0}, FRACTUS_MAP_GUMOWSKI_MIRA, -0.496, 0, 0, 0, 0};
             }
             int dj = selected_menu == FRACTUS_APP_ATTRACTOR_METHOD_PETER_DE_JONG;
             if (dj && dejong_params->kind != FRACTUS_MAP_PETER_DE_JONG) {
@@ -576,6 +581,10 @@ fractus_status fractus_app_run_attractors_menu_view(
             values[last] = map_exponent(map->iterations);
             for (int i = 0; i <= last; ++i)
                 init_map_field(&attractor_fields->map[i], i, values[i], map->kind);
+            if (duffing) {
+                attractor_fields->duffing_continuous = map->continuous;
+                init_map_field(&attractor_fields->map[5], 5, map->phase_deg, map->kind);
+            }
             fractus_attractor_window window = map->window;
             if (ikeda && !window.enabled) window = (fractus_attractor_window){1, -1, 2, -2, 1.5};
             if (tinkerbell && !window.enabled) window = (fractus_attractor_window){1, -2, 1.2, -1.7, 0.7};
@@ -1205,7 +1214,7 @@ static fractus_status run_map_config(
         gm ? FRACTUS_APP_ATTRACTOR_METHOD_GUMOWSKI_MIRA :
         ikeda ? FRACTUS_APP_ATTRACTOR_METHOD_IKEDA : FRACTUS_APP_ATTRACTOR_METHOD_HENON;
     int last = map_exponent_row(params->kind);
-    const char *labels[5] = {ikeda ? "u (0-1)" : "a (-2-2)", ikeda ? "Fase (-2-2)" : "b (-2-2)", "mu (-2-2)"};
+    const char *labels[6] = {ikeda ? "u (0-1)" : "a (-2-2)", ikeda ? "Fase (-2-2)" : "b (-2-2)", "mu (-2-2)"};
     int duffing = params->kind == FRACTUS_MAP_DUFFING;
     if (duffing) {
         labels[0] = "Amortiguación (0-1)";
@@ -1219,22 +1228,34 @@ static fractus_status run_map_config(
         labels[3] = "d (-5-5)";
     }
     labels[last] = "Puntos (exponente 2-12)";
-    int draw = 2 * (last + 1), cancel = draw + 1, buttons = cancel + 1;
+    int last_field = last + duffing;
+    labels[5] = "Fase inicial (0-360)";
+    const fractus_ui_radio_option modes[] = {
+        {FRACTUS_APP_RECT(x + 133, y + 230, x + 250, y + 250), "Sección de Poincaré"},
+        {FRACTUS_APP_RECT(x + 254, y + 230, x + 398, y + 250), "Espacio de fases continuo"}
+    };
+    int draw = 2 * (last_field + 1), cancel = draw + 1, buttons = cancel + 1;
     enum { MAP_BUTTONS = 2 * FRACTUS_APP_ARRAY_COUNT(fields->map) + 2 };
     fractus_app_menu_entry entries[MAP_BUTTONS];
     for (int i = 0; i < draw; ++i) {
         int left = x + 329 + 35 * (i % 2), top = y + 48 + 26 * (i / 2);
+        if (duffing && i / 2 == 5) top = y + 260;
         entries[i] = (fractus_app_menu_entry){FRACTUS_APP_RECT(left, top, left + 30, top + 20), 8u, 0u, i % 2 ? "+" : "-"};
     }
     entries[draw] = (fractus_app_menu_entry){FRACTUS_APP_RECT(x + 194, y + 340, x + 294, y + 360), 8u, 0u, "Dibujar"};
     entries[cancel] = (fractus_app_menu_entry){FRACTUS_APP_RECT(x + 314, y + 340, x + 414, y + 360), 0u, 15u, "Cancelar"};
-    fractus_ui_menu_option options[MAP_BUTTONS + FRACTUS_VIEW_CONTROLS];
+    fractus_ui_menu_option options[MAP_BUTTONS + 2 + FRACTUS_VIEW_CONTROLS];
     int selected = -1, cancelled = 0, panel_editing;
     fractus_app_build_options_from_entries(options, entries, buttons);
-    size_t count = buttons + fractus_attractor_panel_options(&fields->panel, options + buttons);
+    int panel_start = buttons + (duffing ? 2 : 0);
+    if (duffing) {
+        options[buttons].bounds = modes[0].bounds;
+        options[buttons + 1].bounds = modes[1].bounds;
+    }
+    size_t count = panel_start + fractus_attractor_panel_options(&fields->panel, options + panel_start);
     int active = fractus_ui_active_menu_index(ui, options, count);
     if (fractus_app_render_attractors_base(fb, fonts, &dialog_2d, method, -1) != FRACTUS_STATUS_OK ||
-        fractus_attractor_panel_draw(&fields->panel, fb, fonts, ui, active - buttons,
+        fractus_attractor_panel_draw(&fields->panel, fb, fonts, ui, active - panel_start,
             FRACTUS_FLOW_PROJECTION_XY, &panel_editing) != FRACTUS_STATUS_OK ||
         fractus_ui_draw_button_list(fb, fonts, entries, buttons, active < buttons ? active : -1) != FRACTUS_STATUS_OK) {
         return FRACTUS_STATUS_ERROR;
@@ -1256,17 +1277,18 @@ static fractus_status run_map_config(
             "Introduzca un entero de 2 a 12.");
     }
     if (duffing) {
-        (void)fractus_ui_draw_text_left(fb, fonts, FRACTUS_FONT_SMALL, x + 133, y + 224, 7u,
-            "Sección de Poincaré: un punto por periodo");
-        (void)fractus_ui_draw_text_left(fb, fonts, FRACTUS_FONT_SMALL, x + 133, y + 242, 7u,
-            "X representa la posición e Y la velocidad");
+        if (fractus_ui_draw_text_left(fb, fonts, FRACTUS_FONT_SMALL, x + 133, y + 212, 0u,
+                "Representación") != FRACTUS_STATUS_OK ||
+            fractus_ui_draw_radio_list(fb, fonts, modes, 2, fields->duffing_continuous,
+                active >= buttons && active < panel_start ? active - buttons : -1) != FRACTUS_STATUS_OK)
+            return FRACTUS_STATUS_ERROR;
     }
     if (fields->map_error && exponent) {
         (void)fractus_ui_draw_text_left(fb, fonts, FRACTUS_FONT_SMALL, x + 133, y + 290, 4u,
             "Revise los valores. Órbita no válida.");
     }
     int click = ui->release_pending && ui->release_event.buttons.left;
-    for (int i = 0; i <= last; ++i) {
+    for (int i = 0; i <= last_field; ++i) {
         fractus_ui_numeric_field *field = &fields->map[i];
         if (fractus_ui_draw_text_left(fb, fonts, FRACTUS_FONT_SMALL, x + 133, field->bounds.y + 5,
                 0u, labels[i]) != FRACTUS_STATUS_OK ||
@@ -1300,7 +1322,8 @@ static fractus_status run_map_config(
         return FRACTUS_STATUS_OK;
     }
     if (selected >= buttons) {
-        fractus_attractor_panel_action(&fields->panel, selected - buttons);
+        if (selected < panel_start) fields->duffing_continuous = selected - buttons;
+        else fractus_attractor_panel_action(&fields->panel, selected - panel_start);
         return FRACTUS_STATUS_OK;
     }
     fractus_attractor_2d_params pending = *params;
@@ -1312,6 +1335,13 @@ static fractus_status run_map_config(
         (gm && fractus_ui_numeric_field_get_float(&fields->map[2], &pending.mu) != FRACTUS_STATUS_OK)) {
         fields->map_error = 1;
         return FRACTUS_STATUS_OK;
+    }
+    if (duffing) {
+        pending.continuous = fields->duffing_continuous;
+        if (fractus_ui_numeric_field_get_float(&fields->map[5], &pending.phase_deg) != FRACTUS_STATUS_OK) {
+            fields->map_error = 1;
+            return FRACTUS_STATUS_OK;
+        }
     }
     pending.iterations = points;
     fields->map_error = 0;
@@ -1331,6 +1361,8 @@ static fractus_status run_map_config(
         if (index == last) {
             value = fractus_app_clamp_i32(exponent + direction,
                 FRACTUS_MAP_MIN_EXPONENT, FRACTUS_MAP_MAX_EXPONENT);
+        } else if (duffing && index == 5) {
+            value = fractus_app_clamp_f64(pending.phase_deg + direction, 0, 360);
         } else if (duffing) {
             value = fractus_app_clamp_f64(coefficients[index] + direction * 0.01,
                 duffing_min[index], duffing_max[index]);

@@ -64,7 +64,8 @@ typedef struct fractus_app_flow_fields {
 } fractus_app_flow_fields;
 
 typedef struct fractus_app_attractor_fields {
-    fractus_ui_numeric_field map[5];
+    fractus_ui_numeric_field map[6];
+    int duffing_continuous;
     fractus_attractor_panel panel;
     int map_error;
     fractus_app_flow_fields flow;

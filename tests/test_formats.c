@@ -255,7 +255,7 @@ static int test_graphic_metadata_json_save(void)
 static int test_attractor_metadata(void)
 {
     const char *path = "test_attractors.json";
-    fractus_attractor_2d_params p = {1.3999999999999997, 0.3, -0.1, 0.02, 75, FRACTUS_MAP_MAX_STEPS, 8, 200, {1, -1.2, 0.4, -0.123, 0.3}, FRACTUS_MAP_HENON, 0, 0, 0};
+    fractus_attractor_2d_params p = {1.3999999999999997, 0.3, -0.1, 0.02, 75, FRACTUS_MAP_MAX_STEPS, 8, 200, {1, -1.2, 0.4, -0.123, 0.3}, FRACTUS_MAP_HENON, 0, 0, 0, 0, 0};
     fractus_graphic_metadata saved = fractus_graphic_metadata_from_map(&p, 640, 480), loaded;
     TEST_ASSERT(fractus_graphic_metadata_save_json(path, &saved) == FRACTUS_STATUS_OK, "Save Henon");
     TEST_ASSERT(fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK, "Load Henon");
@@ -276,7 +276,7 @@ static int test_attractor_metadata(void)
                 loaded.params.map.a == p.a && loaded.params.map.b == p.b &&
                 loaded.params.map.iterations == p.iterations && loaded.params.map.window.xmin == p.window.xmin,
                 "Ikeda round trip");
-    p = (fractus_attractor_2d_params){0.008, 0.05, 1, 1, 2000, 1000000, 1, 255, {0}, FRACTUS_MAP_GUMOWSKI_MIRA, -0.496, 0, 0};
+    p = (fractus_attractor_2d_params){0.008, 0.05, 1, 1, 2000, 1000000, 1, 255, {0}, FRACTUS_MAP_GUMOWSKI_MIRA, -0.496, 0, 0, 0, 0};
     saved = fractus_graphic_metadata_from_map(&p, 640, 480);
     TEST_ASSERT(fractus_graphic_metadata_save_json(path, &saved) == FRACTUS_STATUS_OK &&
                 fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK &&
@@ -314,14 +314,23 @@ static int test_attractor_metadata(void)
                 fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK &&
                 loaded.kind == FRACTUS_GRAPHIC_KIND_LOZI && loaded.params.map.kind == p.kind &&
                 loaded.params.map.a == p.a && loaded.params.map.b == p.b, "Lozi round trip");
-    p = (fractus_attractor_2d_params){.kind = FRACTUS_MAP_DUFFING, .a = 0.2, .b = 0.3, .c = 1.1, .d = 1,
+    p = (fractus_attractor_2d_params){.kind = FRACTUS_MAP_DUFFING, .continuous = 1, .phase_deg = 122.75, .a = 0.2, .b = 0.3, .c = 1.1, .d = 1,
         .burn_in = 500, .iterations = 100000, .palette_offset = 1, .palette_span = 255};
     saved = fractus_graphic_metadata_from_map(&p, 640, 480);
     TEST_ASSERT(fractus_graphic_metadata_save_json(path, &saved) == FRACTUS_STATUS_OK &&
                 fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK &&
                 loaded.kind == FRACTUS_GRAPHIC_KIND_DUFFING && loaded.params.map.kind == p.kind &&
                 loaded.params.map.a == p.a && loaded.params.map.b == p.b && loaded.params.map.c == p.c &&
-                loaded.params.map.d == p.d && loaded.params.map.burn_in == 500, "Duffing round trip");
+                loaded.params.map.d == p.d && loaded.params.map.burn_in == 500 &&
+                loaded.params.map.continuous && loaded.params.map.phase_deg == 122.75, "Duffing round trip");
+    FILE *legacy = fopen(path, "w");
+    TEST_ASSERT(legacy != NULL, "Open legacy Duffing metadata");
+    fputs("{\"fractal_type\":\"duffing\",\"a\":0.2,\"b\":0.3,\"c\":1,\"d\":1,"
+          "\"x0\":0,\"y0\":0,\"burn_in\":500,\"iterations\":100000,"
+          "\"palette_offset\":1,\"palette_span\":255}", legacy);
+    fclose(legacy);
+    TEST_ASSERT(fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK &&
+                !loaded.params.map.continuous && loaded.params.map.phase_deg == 0, "Legacy Duffing section");
     p = (fractus_attractor_2d_params){.kind = FRACTUS_MAP_TINKERBELL, .a = 0.9, .b = -0.6013, .c = 2, .d = 0.5,
         .x0 = -0.72, .y0 = -0.64, .iterations = 1000000, .burn_in = 1000, .palette_offset = 1, .palette_span = 255};
     saved = fractus_graphic_metadata_from_map(&p, 640, 480);

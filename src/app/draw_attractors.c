@@ -181,6 +181,17 @@ void fractus_app_draw_attractor(fractus_app_state *state, fractus_drawing_frame 
         state->graphic_metadata_panel_visible = 0;
     }
     fractus_attractor_2d_params current = *fractus_active_map(state);
+    int duffing = is_map && current.kind == FRACTUS_MAP_DUFFING;
+    if (duffing) {
+        uint64_t now = fractus_platform_get_ticks_ms(&state->platform);
+        if (state->phase_animating && !state->attractor_panning && !state->zone_selection.active &&
+            !frame->render_save_next_graphic && now - state->phase_last_ms >= 50) {
+            state->phase_last_ms = now;
+            state->duffing_phase = fmod(state->duffing_phase + 360.0 / 64, 360.0);
+            state->attractor_needs_render = 1;
+        }
+        current.phase_deg = state->duffing_phase;
+    }
     fractus_attractor_3d_params flow = state->flow_camera;
     current.window = flow.window = state->attractor_visible;
 
@@ -204,7 +215,9 @@ void fractus_app_draw_attractor(fractus_app_state *state, fractus_drawing_frame 
         fractus_app_begin_render_feedback(&feedback, &progress, &state->platform, &state->config,
             fb, &state->zone_overlay_framebuffer, &state->fonts, state->render_started_ms);
         feedback.blank_background = 1;
-        fractus_status status = is_map
+        fractus_status status = duffing
+            ? fractus_duffing_render(fb, &current, &progress, &state->attractor_visible, &state->duffing_cache)
+            : is_map
             ? fractus_fractal_render_map_progress(fb, &current, &progress, &state->attractor_visible)
             : fractus_flow_render_cached(fb, &flow, &state->attractor_visible, &state->flow_cache);
         if (status == FRACTUS_STATUS_INVALID_ARGUMENT) {
@@ -266,7 +279,9 @@ void fractus_app_draw_attractor(fractus_app_state *state, fractus_drawing_frame 
                 (void)fractus_app_draw_drawing_footer_ex(
                     &state->zone_overlay_framebuffer,
                     &state->fonts,
-                    is_map ? "ESC: menú - A: estela - Arrastre derecho: desplazar - S: zona - rueda: zoom - X/Z: historial\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información"
+                    duffing && !current.continuous ?
+                    "ESC: menú - A: estela - P: animar/pausar fase - Der: desplazar - S: zona - rueda: zoom - X/Z: historial\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información"
+                    : is_map ? "ESC: menú - A: estela - Arrastre derecho: desplazar - S: zona - rueda: zoom - X/Z: historial\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información"
                     : "ESC: menú - A: estela - Izq: girar - Der: desplazar - S: zona - rueda: zoom - X/Z: historial\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información",
                     state->last_saved_filename,
                     1);

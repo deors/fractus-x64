@@ -104,9 +104,20 @@ static void fractus_app_dispatch_drawing(fractus_app_state *state)
 
         if (k == 27u || (state->playback.active && (k == ' ' || k == 'v' || k == 'V'))) {
             has_assigned_action = 1;
+        } else if (state->view == FRACTUS_APP_VIEW_ATTRACTOR_2D &&
+                   state->attractor_selected_method == FRACTUS_APP_ATTRACTOR_METHOD_DUFFING &&
+                   !state->duffing_params.continuous && (k == 'p' || k == 'P')) {
+            has_assigned_action = 1;
+            if (!state->ui.key_press_repeat) {
+                state->map_animating = 0;
+                fractus_map_stop_trail(&state->core.drawing_framebuffer, &state->map_trail);
+                state->phase_animating = !state->phase_animating;
+                state->phase_last_ms = fractus_platform_get_ticks_ms(&state->platform);
+            }
         } else if (state->view == FRACTUS_APP_VIEW_ATTRACTOR_2D && (k == 'a' || k == 'A')) {
             has_assigned_action = 1;
             if (!state->ui.key_press_repeat) {
+                state->phase_animating = 0;
                 state->map_animating = !state->map_animating;
                 if (!state->map_animating)
                     fractus_map_stop_trail(&state->core.drawing_framebuffer, &state->map_trail);
@@ -288,6 +299,8 @@ static void fractus_app_dispatch_drawing(fractus_app_state *state)
 static void fractus_app_transition(fractus_app_state *state, fractus_app_view previous_view)
 {
     if (previous_view == FRACTUS_APP_VIEW_ATTRACTOR_2D && state->view != previous_view) {
+        state->phase_animating = 0;
+        fractus_duffing_cache_clear(&state->duffing_cache);
         state->map_animating = 0;
         fractus_map_stop_trail(&state->core.drawing_framebuffer, &state->map_trail);
     }
@@ -378,6 +391,7 @@ static void fractus_app_transition(fractus_app_state *state, fractus_app_view pr
             state->plasma_circular_needs_render = 1;
         } else if (fractus_app_view_is_attractor(state->view)) {
             state->attractor_needs_render = 1;
+            state->duffing_phase = state->duffing_params.phase_deg;
             state->flow_camera = *fractus_active_flow(state);
             state->flow_dragging = 0;
             state->attractor_panning = 0;

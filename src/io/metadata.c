@@ -453,6 +453,10 @@ static fractus_status save_json(const char *path, const fractus_graphic_metadata
         fprintf(file, "  },\n");
         fprintf(file, "  \"parameters\": {\n");
         save_attractor_window(file, &metadata->params.map.window);
+        if (metadata->kind == FRACTUS_GRAPHIC_KIND_DUFFING) {
+            fprintf(file, "    \"representation\": \"%s\",\n", metadata->params.map.continuous ? "continuous" : "poincare");
+            fprintf(file, "    \"phase_deg\": %.17g,\n", metadata->params.map.phase_deg);
+        }
         if (fractus_map_has_four_coefficients(metadata->params.map.kind)) {
             fprintf(file, "    \"c\": %.17g,\n", metadata->params.map.c);
             fprintf(file, "    \"d\": %.17g,\n", metadata->params.map.d);
@@ -862,6 +866,18 @@ fractus_status fractus_graphic_metadata_load_json(
         fractus_attractor_2d_params *p = &metadata->params.map;
         p->kind = duffing ? FRACTUS_MAP_DUFFING : lozi ? FRACTUS_MAP_LOZI : svensson ? FRACTUS_MAP_SVENSSON :
             tinkerbell ? FRACTUS_MAP_TINKERBELL : pickover ? FRACTUS_MAP_PICKOVER : dj ? FRACTUS_MAP_PETER_DE_JONG : gm ? FRACTUS_MAP_GUMOWSKI_MIRA : ikeda ? FRACTUS_MAP_IKEDA : FRACTUS_MAP_HENON;
+        if (duffing) {
+            /* Older drawings always used the zero-phase section. */
+            char mode[32];
+            if (strstr(buffer, "\"representation\"")) {
+                if (!fractus_json_parse_string(buffer, "representation", mode, sizeof(mode)) ||
+                    (strcmp(mode, "poincare") && strcmp(mode, "continuous")))
+                    return FRACTUS_STATUS_INVALID_ARGUMENT;
+                p->continuous = strcmp(mode, "continuous") == 0;
+            }
+            if (strstr(buffer, "\"phase_deg\"") && !fractus_json_parse_double(buffer, "phase_deg", &p->phase_deg))
+                return FRACTUS_STATUS_INVALID_ARGUMENT;
+        }
         double burn_in, iterations, offset, span;
         if ((fractus_map_has_four_coefficients(p->kind) && (!fractus_json_parse_double(buffer, "c", &p->c) ||
                     !fractus_json_parse_double(buffer, "d", &p->d))) ||
