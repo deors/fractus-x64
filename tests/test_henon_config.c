@@ -490,6 +490,22 @@ int main(void)
     CHECK(check_pan(&state) == 0);
     press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
 
+    state.view = FRACTUS_APP_VIEW_ATTRACTORS_MENU;
+    click(&state, 55, 325);
+    CHECK(state.attractor_selected_method == FRACTUS_APP_ATTRACTOR_METHOD_THOMAS);
+    CHECK(strcmp(state.attractor_fields.lorenz.rho.text, "0.208186") == 0);
+    click(&state, 393, 113);
+    CHECK(strcmp(state.attractor_fields.lorenz.rho.text, "0.209186") == 0);
+    click(&state, 358, 113);
+    click(&state, 260, 405);
+    fractus_ui_begin_frame(&state.ui);
+    fractus_app_dispatch(&state);
+    CHECK(state.running && state.lorenz_camera.kind == FRACTUS_FLOW_THOMAS && state.lorenz_cache.samples);
+    CHECK(check_pan(&state) == 0);
+    press_key(&state, 'a');
+    CHECK(state.lorenz_animating && state.lorenz_cache.trail);
+    press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
+
     fractus_framebuffer_shutdown(&state.zone_overlay_framebuffer);
     fractus_font_library_shutdown(&state.fonts);
     fractus_ui_shutdown(&state.ui);

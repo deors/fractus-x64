@@ -48,6 +48,8 @@ typedef struct orbit_xyz { double x, y, z; } orbit_xyz;
 static orbit_xyz flow_rate(orbit_xyz p, const fractus_attractor_3d_params *params)
 {
     double a = params->sigma, b = params->rho, c = params->beta;
+    if (params->kind == FRACTUS_FLOW_THOMAS)
+        return (orbit_xyz){sin(p.y) - b*p.x, sin(p.z) - b*p.y, sin(p.x) - b*p.z};
     if (params->kind == FRACTUS_FLOW_AIZAWA) {
         double x = p.x, y = p.y, z = p.z;
         return (orbit_xyz){
@@ -261,7 +263,8 @@ int fractus_lorenz_draw_trail(fractus_framebuffer *fb, const fractus_attractor_3
     fractus_lorenz_trail *t = cache->trail;
     if (!t) {
         uint32_t base_length = (uint32_t)fmin(camera->iterations, fmax(1, round(8.0 / camera->dt)));
-        uint32_t length = camera->kind == FRACTUS_FLOW_ROSSLER ? 4u * base_length : base_length;
+        uint32_t length = camera->kind == FRACTUS_FLOW_THOMAS ? 8u * base_length :
+            camera->kind == FRACTUS_FLOW_ROSSLER ? 4u * base_length : base_length;
         t = calloc(1, sizeof(*t) + (length + 1u) * sizeof(*t->points));
         if (!t) return 0;
         t->length = length;
@@ -272,7 +275,8 @@ int fractus_lorenz_draw_trail(fractus_framebuffer *fb, const fractus_attractor_3
     uint32_t capacity = t->length + 1;
     double elapsed = now_ms >= t->last_ms ? fmin(now_ms - t->last_ms, 100) : 0;
     t->last_ms = now_ms;
-    const double units_per_second = camera->kind == FRACTUS_FLOW_ROSSLER ? 4.0 : 2.0;
+    const double units_per_second = camera->kind == FRACTUS_FLOW_THOMAS ? 8.0 :
+        camera->kind == FRACTUS_FLOW_ROSSLER ? 4.0 : 2.0;
     t->remainder += elapsed * units_per_second / 1000.0;
     while (t->remainder >= camera->dt) {
         fractus_lorenz_sample next = t->points[(t->first + t->used) % capacity];

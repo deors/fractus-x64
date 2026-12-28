@@ -336,6 +336,13 @@ static int test_henon_metadata(void)
                 loaded.params.lorenz.d == 3.5 && loaded.params.lorenz.e == 0.25 && loaded.params.lorenz.f == 0.1 &&
                 loaded.params.lorenz.sigma == 0.2 && loaded.params.lorenz.rho == 0.3 &&
                 loaded.params.lorenz.beta == 5.7, "Aizawa round trip");
+    lorenz.kind = FRACTUS_FLOW_THOMAS;
+    lorenz.rho = 0.208186;
+    saved = fractus_graphic_metadata_from_lorenz(&lorenz, 640, 480);
+    TEST_ASSERT(fractus_graphic_metadata_save_json(path, &saved) == FRACTUS_STATUS_OK &&
+                fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK &&
+                loaded.kind == FRACTUS_GRAPHIC_KIND_THOMAS && loaded.params.lorenz.kind == FRACTUS_FLOW_THOMAS &&
+                loaded.params.lorenz.rho == 0.208186, "Thomas round trip");
     FILE *file = fopen(path, "w");
     TEST_ASSERT(file != NULL, "Open incomplete JSON");
     fputs("{\"fractal_type\":\"henon\",\"width\":640,\"height\":480}", file);

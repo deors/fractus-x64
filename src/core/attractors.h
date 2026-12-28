@@ -20,7 +20,7 @@ typedef struct fractus_attractor_window {
 int fractus_attractor_window_valid(const fractus_attractor_window *window);
 
 typedef enum fractus_flow_kind {
-    FRACTUS_FLOW_LORENZ, FRACTUS_FLOW_ROSSLER, FRACTUS_FLOW_AIZAWA
+    FRACTUS_FLOW_LORENZ, FRACTUS_FLOW_ROSSLER, FRACTUS_FLOW_AIZAWA, FRACTUS_FLOW_THOMAS
 } fractus_flow_kind;
 
 typedef struct fractus_attractor_3d_params {
@@ -36,7 +36,7 @@ typedef struct fractus_attractor_3d_params {
     uint16_t palette_offset;
     uint16_t palette_span;
     fractus_attractor_window window;
-    /* Rössler and Aizawa use sigma, rho and beta for a, b and c. */
+    /* Rössler and Aizawa use sigma, rho and beta for a, b and c. Thomas uses rho for b. */
     fractus_flow_kind kind;
     double d, e, f;
 } fractus_attractor_3d_params;
