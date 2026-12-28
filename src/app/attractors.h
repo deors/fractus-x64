@@ -24,26 +24,26 @@ typedef enum fractus_app_attractor_method {
     FRACTUS_APP_ATTRACTOR_METHOD_COUNT = 13
 } fractus_app_attractor_method;
 
-typedef enum fractus_app_lorenz_dialog_action {
-    FRACTUS_APP_LORENZ_SIGMA_DEC = 0,
-    FRACTUS_APP_LORENZ_SIGMA_INC,
-    FRACTUS_APP_LORENZ_RHO_DEC,
-    FRACTUS_APP_LORENZ_RHO_INC,
-    FRACTUS_APP_LORENZ_BETA_DEC,
-    FRACTUS_APP_LORENZ_BETA_INC,
-    FRACTUS_APP_LORENZ_DT_DEC,
-    FRACTUS_APP_LORENZ_DT_INC,
-    FRACTUS_APP_LORENZ_ITERATIONS_DEC,
-    FRACTUS_APP_LORENZ_ITERATIONS_INC,
-    FRACTUS_APP_LORENZ_PROJ_XZ,
-    FRACTUS_APP_LORENZ_PROJ_XY,
-    FRACTUS_APP_LORENZ_PROJ_YZ,
-    FRACTUS_APP_LORENZ_PROJ_3D,
-    FRACTUS_APP_LORENZ_DRAW,
-    FRACTUS_APP_LORENZ_CANCEL
-} fractus_app_lorenz_dialog_action;
+typedef enum fractus_app_flow_dialog_action {
+    FRACTUS_APP_FLOW_SIGMA_DEC = 0,
+    FRACTUS_APP_FLOW_SIGMA_INC,
+    FRACTUS_APP_FLOW_RHO_DEC,
+    FRACTUS_APP_FLOW_RHO_INC,
+    FRACTUS_APP_FLOW_BETA_DEC,
+    FRACTUS_APP_FLOW_BETA_INC,
+    FRACTUS_APP_FLOW_DT_DEC,
+    FRACTUS_APP_FLOW_DT_INC,
+    FRACTUS_APP_FLOW_ITERATIONS_DEC,
+    FRACTUS_APP_FLOW_ITERATIONS_INC,
+    FRACTUS_APP_FLOW_PROJ_XZ,
+    FRACTUS_APP_FLOW_PROJ_XY,
+    FRACTUS_APP_FLOW_PROJ_YZ,
+    FRACTUS_APP_FLOW_PROJ_3D,
+    FRACTUS_APP_FLOW_DRAW,
+    FRACTUS_APP_FLOW_CANCEL
+} fractus_app_flow_dialog_action;
 
-typedef struct fractus_app_lorenz_fields {
+typedef struct fractus_app_flow_fields {
     fractus_flow_kind kind;
     fractus_ui_numeric_field coefficients[6];
     fractus_ui_numeric_field sigma;
@@ -59,17 +59,17 @@ typedef struct fractus_app_lorenz_fields {
     double drag_start_rot_x;
     double drag_start_rot_y;
     double drag_start_rot_z;
-} fractus_app_lorenz_fields;
+} fractus_app_flow_fields;
 
 typedef struct fractus_app_attractor_fields {
-    fractus_ui_numeric_field henon[5];
+    fractus_ui_numeric_field map[5];
     fractus_attractor_panel panel;
-    int henon_error;
-    fractus_app_lorenz_fields lorenz;
+    int map_error;
+    fractus_app_flow_fields flow;
 } fractus_app_attractor_fields;
 
-void fractus_app_init_lorenz_fields(
-    fractus_app_lorenz_fields *fields,
+void fractus_app_init_flow_fields(
+    fractus_app_flow_fields *fields,
     double sigma,
     double rho,
     double beta,
@@ -96,8 +96,8 @@ fractus_status fractus_app_run_attractors_menu_view(
     fractus_framebuffer *framebuffer,
     const fractus_font_library *fonts,
     fractus_ui_context *ui,
-    fractus_attractor_3d_params *lorenz_params,
-    fractus_attractor_3d_params *lorenz_pending,
+    fractus_attractor_3d_params *flow_params,
+    fractus_attractor_3d_params *flow_pending,
     fractus_attractor_2d_params *henon_params,
     fractus_app_attractor_fields *attractor_fields,
     fractus_app_attractor_method *selected_method,
@@ -107,9 +107,9 @@ fractus_status fractus_app_run_attractors_config_view(
     fractus_framebuffer *framebuffer,
     const fractus_font_library *fonts,
     fractus_ui_context *ui,
-    fractus_attractor_3d_params *lorenz_params,
-    fractus_attractor_3d_params *lorenz_pending,
-    fractus_attractor_2d_params *henon_params,
+    fractus_attractor_3d_params *flow_params,
+    fractus_attractor_3d_params *flow_pending,
+    fractus_attractor_2d_params *map_params,
     fractus_app_attractor_fields *attractor_fields,
     fractus_app_attractor_method *selected_method,
     fractus_app_view *view);

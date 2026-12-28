@@ -143,7 +143,7 @@ void fractus_app_fill_drawing_hud(
     const fractus_biomorph_params *biomorph,
     const fractus_plasma_params *plasma_rectangular,
     const fractus_plasma_circular_params *plasma_circular,
-    const fractus_attractor_3d_params *lorenz,
+    const fractus_attractor_3d_params *flow,
     const fractus_graphic_metadata *loaded_metadata,
     int has_loaded_metadata,
     uint32_t render_ms,
@@ -161,7 +161,7 @@ void fractus_app_fill_drawing_hud(
 
     (void)plasma_rectangular;
     (void)plasma_circular;
-    (void)lorenz;
+    (void)flow;
 
     memset(hud, 0, sizeof(*hud));
     hud->fps = fps;
@@ -233,8 +233,8 @@ void fractus_app_fill_drawing_hud(
     case FRACTUS_APP_VIEW_PLASMA_RECTANGULAR:
     case FRACTUS_APP_VIEW_PLASMA_FRACTINT:
     case FRACTUS_APP_VIEW_PLASMA_CIRCULAR:
-    case FRACTUS_APP_VIEW_HENON:
-    case FRACTUS_APP_VIEW_LORENZ:
+    case FRACTUS_APP_VIEW_ATTRACTOR_2D:
+    case FRACTUS_APP_VIEW_ATTRACTOR_3D:
         break;
     case FRACTUS_APP_VIEW_GRAPHIC:
         if (has_loaded_metadata && loaded_metadata != NULL) {
@@ -930,18 +930,18 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
             metadata->kind == FRACTUS_GRAPHIC_KIND_GUMOWSKI_MIRA ? "Igor Gumowski y Christian Mira" :
             metadata->kind == FRACTUS_GRAPHIC_KIND_IKEDA ? "Kensuke Ikeda" : "Michel Hénon");
         (void)snprintf(lines[line_count++], sizeof(lines[0]), "Resolucion: %ux%u", (unsigned)metadata->width, (unsigned)metadata->height);
-        if (fractus_map_has_four_coefficients(metadata->params.henon.kind))
+        if (fractus_map_has_four_coefficients(metadata->params.map.kind))
             (void)snprintf(lines[line_count++], sizeof(lines[0]), "a: %.6g | b: %.6g | c: %.6g | d: %.6g",
-                metadata->params.henon.a, metadata->params.henon.b, metadata->params.henon.c, metadata->params.henon.d);
+                metadata->params.map.a, metadata->params.map.b, metadata->params.map.c, metadata->params.map.d);
         else if (metadata->kind == FRACTUS_GRAPHIC_KIND_GUMOWSKI_MIRA)
             (void)snprintf(lines[line_count++], sizeof(lines[0]), "a: %.4g | b: %.4g | mu: %.4g",
-                metadata->params.henon.a, metadata->params.henon.b, metadata->params.henon.mu);
-        else (void)snprintf(lines[line_count++], sizeof(lines[0]), metadata->kind == FRACTUS_GRAPHIC_KIND_IKEDA ? "u: %.6g | Fase: %.6g" : "a: %.6g | b: %.6g", metadata->params.henon.a, metadata->params.henon.b);
-        (void)snprintf(lines[line_count++], sizeof(lines[0]), "Inicio: (%.6g, %.6g)", metadata->params.henon.x0, metadata->params.henon.y0);
+                metadata->params.map.a, metadata->params.map.b, metadata->params.map.mu);
+        else (void)snprintf(lines[line_count++], sizeof(lines[0]), metadata->kind == FRACTUS_GRAPHIC_KIND_IKEDA ? "u: %.6g | Fase: %.6g" : "a: %.6g | b: %.6g", metadata->params.map.a, metadata->params.map.b);
+        (void)snprintf(lines[line_count++], sizeof(lines[0]), "Inicio: (%.6g, %.6g)", metadata->params.map.x0, metadata->params.map.y0);
         (void)snprintf(lines[line_count++], sizeof(lines[0]), "Descarte: %u | Puntos: %llu",
-            (unsigned)metadata->params.henon.burn_in, (unsigned long long)metadata->params.henon.iterations);
-        if (metadata->params.henon.window.enabled) {
-            const fractus_attractor_window *window = &metadata->params.henon.window;
+            (unsigned)metadata->params.map.burn_in, (unsigned long long)metadata->params.map.iterations);
+        if (metadata->params.map.window.enabled) {
+            const fractus_attractor_window *window = &metadata->params.map.window;
             (void)snprintf(lines[line_count++], sizeof(lines[0]), "X: %.15g ... %.15g", window->xmin, window->xmax);
             (void)snprintf(lines[line_count++], sizeof(lines[0]), "Y: %.15g ... %.15g", window->ymin, window->ymax);
         }
@@ -958,32 +958,32 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
             metadata->kind == FRACTUS_GRAPHIC_KIND_ROSSLER ? "Otto E. Roessler" : "Edward N. Lorenz");
         (void)snprintf(lines[line_count++], sizeof(lines[0]), "Resolucion: %ux%u", (unsigned)metadata->width, (unsigned)metadata->height);
         if (metadata->kind == FRACTUS_GRAPHIC_KIND_HALVORSEN)
-            (void)snprintf(lines[line_count++], sizeof(lines[0]), "a: %.2f", metadata->params.lorenz.sigma);
+            (void)snprintf(lines[line_count++], sizeof(lines[0]), "a: %.2f", metadata->params.flow.sigma);
         else if (metadata->kind == FRACTUS_GRAPHIC_KIND_THOMAS)
-            (void)snprintf(lines[line_count++], sizeof(lines[0]), "b: %.6f", metadata->params.lorenz.rho);
+            (void)snprintf(lines[line_count++], sizeof(lines[0]), "b: %.6f", metadata->params.flow.rho);
         else
             (void)snprintf(lines[line_count++], sizeof(lines[0]), metadata->kind != FRACTUS_GRAPHIC_KIND_LORENZ ? "a: %.4g | b: %.4g | c: %.4g" : "Sigma: %.4g | Rho: %.4g | Beta: %.4g",
-            metadata->params.lorenz.sigma, metadata->params.lorenz.rho, metadata->params.lorenz.beta);
+            metadata->params.flow.sigma, metadata->params.flow.rho, metadata->params.flow.beta);
         if (metadata->kind == FRACTUS_GRAPHIC_KIND_AIZAWA)
             (void)snprintf(lines[line_count++], sizeof(lines[0]), "d: %.4g | e: %.4g | f: %.4g",
-                metadata->params.lorenz.d, metadata->params.lorenz.e, metadata->params.lorenz.f);
+                metadata->params.flow.d, metadata->params.flow.e, metadata->params.flow.f);
         (void)snprintf(lines[line_count++], sizeof(lines[0]), "dt: %.4g | Iteraciones: %u",
-            metadata->params.lorenz.dt, (unsigned)metadata->params.lorenz.iterations);
+            metadata->params.flow.dt, (unsigned)metadata->params.flow.iterations);
         {
             const char *proj_name = "Plano X-Z";
-            switch (metadata->params.lorenz.projection) {
-            case FRACTUS_LORENZ_PROJECTION_XZ: proj_name = "Plano X-Z"; break;
-            case FRACTUS_LORENZ_PROJECTION_XY: proj_name = "Plano X-Y"; break;
-            case FRACTUS_LORENZ_PROJECTION_YZ: proj_name = "Plano Y-Z"; break;
-            case FRACTUS_LORENZ_PROJECTION_CUSTOM: proj_name = "Vista 3D (U-V)"; break;
+            switch (metadata->params.flow.projection) {
+            case FRACTUS_FLOW_PROJECTION_XZ: proj_name = "Plano X-Z"; break;
+            case FRACTUS_FLOW_PROJECTION_XY: proj_name = "Plano X-Y"; break;
+            case FRACTUS_FLOW_PROJECTION_YZ: proj_name = "Plano Y-Z"; break;
+            case FRACTUS_FLOW_PROJECTION_CUSTOM: proj_name = "Vista 3D (U-V)"; break;
             }
             (void)snprintf(lines[line_count++], sizeof(lines[0]), "Proyeccion: %s", proj_name);
         }
         (void)snprintf(lines[line_count++], sizeof(lines[0]), "Rotacion: X=%.1f\370 Y=%.1f\370 Z=%.1f\370",
-            metadata->params.lorenz.rot_x, metadata->params.lorenz.rot_y, metadata->params.lorenz.rot_z);
-        if (metadata->params.lorenz.window.enabled) {
-            const fractus_attractor_window *window = &metadata->params.lorenz.window;
-            const char *axes = fractus_projection_axes(metadata->params.lorenz.projection);
+            metadata->params.flow.rot_x, metadata->params.flow.rot_y, metadata->params.flow.rot_z);
+        if (metadata->params.flow.window.enabled) {
+            const fractus_attractor_window *window = &metadata->params.flow.window;
+            const char *axes = fractus_projection_axes(metadata->params.flow.projection);
             (void)snprintf(lines[line_count++], sizeof(lines[0]), "%c: %.15g ... %.15g", axes[0], window->xmin, window->xmax);
             (void)snprintf(lines[line_count++], sizeof(lines[0]), "%c: %.15g ... %.15g", axes[1], window->ymin, window->ymax);
         }

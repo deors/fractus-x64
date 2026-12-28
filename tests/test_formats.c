@@ -196,7 +196,7 @@ static int test_graphic_metadata_json_save(void)
         .beta = 8.0 / 3.0,
         .dt = 0.01,
         .iterations = 10000,
-        .projection = FRACTUS_LORENZ_PROJECTION_XZ,
+        .projection = FRACTUS_FLOW_PROJECTION_XZ,
         .rot_x = 0.0,
         .rot_y = 0.0,
         .rot_z = 0.0,
@@ -236,7 +236,7 @@ static int test_graphic_metadata_json_save(void)
     TEST_ASSERT(strstr(buffer, "\"equation\": \"z^3+c\"") != NULL, "JSON equation missing");
     TEST_ASSERT(strstr(buffer, "\"trap_mode\": \"re_or_im\"") != NULL, "JSON trap_mode missing");
 
-    meta = fractus_graphic_metadata_from_lorenz(&lorenz, 1024, 768);
+    meta = fractus_graphic_metadata_from_flow(&lorenz, 1024, 768);
     TEST_ASSERT(fractus_graphic_metadata_save_json(test_json, &meta) == FRACTUS_STATUS_OK, "Lorenz JSON save failed");
     f = fopen(test_json, "r");
     TEST_ASSERT(f != NULL, "Failed to open saved Lorenz JSON");
@@ -252,14 +252,14 @@ static int test_graphic_metadata_json_save(void)
     return 1;
 }
 
-static int test_henon_metadata(void)
+static int test_attractor_metadata(void)
 {
-    const char *path = "test_henon.json";
-    fractus_attractor_2d_params p = {1.3999999999999997, 0.3, -0.1, 0.02, 75, FRACTUS_HENON_MAX_STEPS, 8, 200, {1, -1.2, 0.4, -0.123, 0.3}, FRACTUS_MAP_HENON, 0, 0, 0};
-    fractus_graphic_metadata saved = fractus_graphic_metadata_from_henon(&p, 640, 480), loaded;
+    const char *path = "test_attractors.json";
+    fractus_attractor_2d_params p = {1.3999999999999997, 0.3, -0.1, 0.02, 75, FRACTUS_MAP_MAX_STEPS, 8, 200, {1, -1.2, 0.4, -0.123, 0.3}, FRACTUS_MAP_HENON, 0, 0, 0};
+    fractus_graphic_metadata saved = fractus_graphic_metadata_from_map(&p, 640, 480), loaded;
     TEST_ASSERT(fractus_graphic_metadata_save_json(path, &saved) == FRACTUS_STATUS_OK, "Save Henon");
     TEST_ASSERT(fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK, "Load Henon");
-    fractus_attractor_2d_params q = loaded.params.henon;
+    fractus_attractor_2d_params q = loaded.params.map;
     TEST_ASSERT(loaded.kind == FRACTUS_GRAPHIC_KIND_HENON && loaded.width == 640 && loaded.height == 480 &&
                 q.a == p.a && q.b == p.b && q.x0 == p.x0 && q.y0 == p.y0 && q.burn_in == p.burn_in &&
                 q.iterations == p.iterations && q.palette_offset == p.palette_offset &&
@@ -269,102 +269,102 @@ static int test_henon_metadata(void)
     p.kind = FRACTUS_MAP_IKEDA;
     p.a = 0.9;
     p.b = 0.4;
-    saved = fractus_graphic_metadata_from_henon(&p, 640, 480);
+    saved = fractus_graphic_metadata_from_map(&p, 640, 480);
     TEST_ASSERT(fractus_graphic_metadata_save_json(path, &saved) == FRACTUS_STATUS_OK &&
                 fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK &&
-                loaded.kind == FRACTUS_GRAPHIC_KIND_IKEDA && loaded.params.henon.kind == FRACTUS_MAP_IKEDA &&
-                loaded.params.henon.a == p.a && loaded.params.henon.b == p.b &&
-                loaded.params.henon.iterations == p.iterations && loaded.params.henon.window.xmin == p.window.xmin,
+                loaded.kind == FRACTUS_GRAPHIC_KIND_IKEDA && loaded.params.map.kind == FRACTUS_MAP_IKEDA &&
+                loaded.params.map.a == p.a && loaded.params.map.b == p.b &&
+                loaded.params.map.iterations == p.iterations && loaded.params.map.window.xmin == p.window.xmin,
                 "Ikeda round trip");
     p = (fractus_attractor_2d_params){0.008, 0.05, 1, 1, 2000, 1000000, 1, 255, {0}, FRACTUS_MAP_GUMOWSKI_MIRA, -0.496, 0, 0};
-    saved = fractus_graphic_metadata_from_henon(&p, 640, 480);
+    saved = fractus_graphic_metadata_from_map(&p, 640, 480);
     TEST_ASSERT(fractus_graphic_metadata_save_json(path, &saved) == FRACTUS_STATUS_OK &&
                 fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK &&
-                loaded.kind == FRACTUS_GRAPHIC_KIND_GUMOWSKI_MIRA && loaded.params.henon.kind == p.kind &&
-                loaded.params.henon.mu == p.mu && loaded.params.henon.a == p.a && loaded.params.henon.b == p.b,
+                loaded.kind == FRACTUS_GRAPHIC_KIND_GUMOWSKI_MIRA && loaded.params.map.kind == p.kind &&
+                loaded.params.map.mu == p.mu && loaded.params.map.a == p.a && loaded.params.map.b == p.b,
                 "Gumowski-Mira round trip");
     p.kind = FRACTUS_MAP_PETER_DE_JONG;
     p.a = 1.4; p.b = -2.3; p.c = 2.4; p.d = -2.1;
-    saved = fractus_graphic_metadata_from_henon(&p, 640, 480);
+    saved = fractus_graphic_metadata_from_map(&p, 640, 480);
     TEST_ASSERT(fractus_graphic_metadata_save_json(path, &saved) == FRACTUS_STATUS_OK &&
                 fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK &&
-                loaded.kind == FRACTUS_GRAPHIC_KIND_PETER_DE_JONG && loaded.params.henon.kind == p.kind &&
-                loaded.params.henon.a == p.a && loaded.params.henon.b == p.b &&
-                loaded.params.henon.c == p.c && loaded.params.henon.d == p.d, "Peter de Jong round trip");
+                loaded.kind == FRACTUS_GRAPHIC_KIND_PETER_DE_JONG && loaded.params.map.kind == p.kind &&
+                loaded.params.map.a == p.a && loaded.params.map.b == p.b &&
+                loaded.params.map.c == p.c && loaded.params.map.d == p.d, "Peter de Jong round trip");
     p.kind = FRACTUS_MAP_PICKOVER;
     p.a = -1.7; p.b = 1.8; p.c = -1.9; p.d = -0.4;
-    saved = fractus_graphic_metadata_from_henon(&p, 640, 480);
+    saved = fractus_graphic_metadata_from_map(&p, 640, 480);
     TEST_ASSERT(fractus_graphic_metadata_save_json(path, &saved) == FRACTUS_STATUS_OK &&
                 fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK &&
-                loaded.kind == FRACTUS_GRAPHIC_KIND_PICKOVER && loaded.params.henon.kind == p.kind &&
-                loaded.params.henon.a == p.a && loaded.params.henon.b == p.b &&
-                loaded.params.henon.c == p.c && loaded.params.henon.d == p.d, "Pickover round trip");
+                loaded.kind == FRACTUS_GRAPHIC_KIND_PICKOVER && loaded.params.map.kind == p.kind &&
+                loaded.params.map.a == p.a && loaded.params.map.b == p.b &&
+                loaded.params.map.c == p.c && loaded.params.map.d == p.d, "Pickover round trip");
     p.kind = FRACTUS_MAP_SVENSSON;
     p.a = 1.4; p.b = 1.56; p.c = 1.4; p.d = -1.6;
-    saved = fractus_graphic_metadata_from_henon(&p, 640, 480);
+    saved = fractus_graphic_metadata_from_map(&p, 640, 480);
     TEST_ASSERT(fractus_graphic_metadata_save_json(path, &saved) == FRACTUS_STATUS_OK &&
                 fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK &&
-                loaded.kind == FRACTUS_GRAPHIC_KIND_SVENSSON && loaded.params.henon.kind == p.kind &&
-                loaded.params.henon.a == p.a && loaded.params.henon.b == p.b &&
-                loaded.params.henon.c == p.c && loaded.params.henon.d == p.d, "Svensson round trip");
+                loaded.kind == FRACTUS_GRAPHIC_KIND_SVENSSON && loaded.params.map.kind == p.kind &&
+                loaded.params.map.a == p.a && loaded.params.map.b == p.b &&
+                loaded.params.map.c == p.c && loaded.params.map.d == p.d, "Svensson round trip");
     p.kind = FRACTUS_MAP_LOZI;
     p.a = 1.7; p.b = 0.5;
-    saved = fractus_graphic_metadata_from_henon(&p, 640, 480);
+    saved = fractus_graphic_metadata_from_map(&p, 640, 480);
     TEST_ASSERT(fractus_graphic_metadata_save_json(path, &saved) == FRACTUS_STATUS_OK &&
                 fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK &&
-                loaded.kind == FRACTUS_GRAPHIC_KIND_LOZI && loaded.params.henon.kind == p.kind &&
-                loaded.params.henon.a == p.a && loaded.params.henon.b == p.b, "Lozi round trip");
+                loaded.kind == FRACTUS_GRAPHIC_KIND_LOZI && loaded.params.map.kind == p.kind &&
+                loaded.params.map.a == p.a && loaded.params.map.b == p.b, "Lozi round trip");
     p = (fractus_attractor_2d_params){.kind = FRACTUS_MAP_TINKERBELL, .a = 0.9, .b = -0.6013, .c = 2, .d = 0.5,
         .x0 = -0.72, .y0 = -0.64, .iterations = 1000000, .burn_in = 1000, .palette_offset = 1, .palette_span = 255};
-    saved = fractus_graphic_metadata_from_henon(&p, 640, 480);
+    saved = fractus_graphic_metadata_from_map(&p, 640, 480);
     TEST_ASSERT(fractus_graphic_metadata_save_json(path, &saved) == FRACTUS_STATUS_OK &&
                 fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK &&
-                loaded.kind == FRACTUS_GRAPHIC_KIND_TINKERBELL && loaded.params.henon.kind == p.kind &&
-                loaded.params.henon.x0 == p.x0 && loaded.params.henon.y0 == p.y0 &&
-                loaded.params.henon.a == p.a && loaded.params.henon.b == p.b &&
-                loaded.params.henon.c == p.c && loaded.params.henon.d == p.d, "Tinkerbell round trip");
-    fractus_attractor_3d_params lorenz = {.sigma = 10, .rho = 28, .beta = 8.0 / 3.0, .dt = 0.01,
+                loaded.kind == FRACTUS_GRAPHIC_KIND_TINKERBELL && loaded.params.map.kind == p.kind &&
+                loaded.params.map.x0 == p.x0 && loaded.params.map.y0 == p.y0 &&
+                loaded.params.map.a == p.a && loaded.params.map.b == p.b &&
+                loaded.params.map.c == p.c && loaded.params.map.d == p.d, "Tinkerbell round trip");
+    fractus_attractor_3d_params flow = {.sigma = 10, .rho = 28, .beta = 8.0 / 3.0, .dt = 0.01,
         .iterations = 10000, .window = {1, -12.125, 3.5, 15, 42}};
-    saved = fractus_graphic_metadata_from_lorenz(&lorenz, 640, 480);
+    saved = fractus_graphic_metadata_from_flow(&flow, 640, 480);
     TEST_ASSERT(fractus_graphic_metadata_save_json(path, &saved) == FRACTUS_STATUS_OK, "Save Lorenz window");
     TEST_ASSERT(fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK &&
-                loaded.params.lorenz.window.enabled && loaded.params.lorenz.window.xmin == -12.125 &&
-                loaded.params.lorenz.window.ymax == 42, "Load Lorenz window");
-    lorenz.kind = FRACTUS_FLOW_ROSSLER;
-    lorenz.sigma = 0.2;
-    lorenz.rho = 0.3;
-    lorenz.beta = 5.7;
-    saved = fractus_graphic_metadata_from_lorenz(&lorenz, 640, 480);
+                loaded.params.flow.window.enabled && loaded.params.flow.window.xmin == -12.125 &&
+                loaded.params.flow.window.ymax == 42, "Load Lorenz window");
+    flow.kind = FRACTUS_FLOW_ROSSLER;
+    flow.sigma = 0.2;
+    flow.rho = 0.3;
+    flow.beta = 5.7;
+    saved = fractus_graphic_metadata_from_flow(&flow, 640, 480);
     TEST_ASSERT(fractus_graphic_metadata_save_json(path, &saved) == FRACTUS_STATUS_OK, "Save Rossler");
     TEST_ASSERT(fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK &&
-                loaded.kind == FRACTUS_GRAPHIC_KIND_ROSSLER && loaded.params.lorenz.kind == FRACTUS_FLOW_ROSSLER &&
-                loaded.params.lorenz.sigma == 0.2 && loaded.params.lorenz.rho == 0.3 &&
-                loaded.params.lorenz.beta == 5.7 && loaded.params.lorenz.window.ymax == 42, "Load Rossler");
-    lorenz.kind = FRACTUS_FLOW_AIZAWA;
-    lorenz.d = 3.5;
-    lorenz.e = 0.25;
-    lorenz.f = 0.1;
-    saved = fractus_graphic_metadata_from_lorenz(&lorenz, 640, 480);
+                loaded.kind == FRACTUS_GRAPHIC_KIND_ROSSLER && loaded.params.flow.kind == FRACTUS_FLOW_ROSSLER &&
+                loaded.params.flow.sigma == 0.2 && loaded.params.flow.rho == 0.3 &&
+                loaded.params.flow.beta == 5.7 && loaded.params.flow.window.ymax == 42, "Load Rossler");
+    flow.kind = FRACTUS_FLOW_AIZAWA;
+    flow.d = 3.5;
+    flow.e = 0.25;
+    flow.f = 0.1;
+    saved = fractus_graphic_metadata_from_flow(&flow, 640, 480);
     TEST_ASSERT(fractus_graphic_metadata_save_json(path, &saved) == FRACTUS_STATUS_OK &&
                 fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK &&
-                loaded.kind == FRACTUS_GRAPHIC_KIND_AIZAWA && loaded.params.lorenz.kind == FRACTUS_FLOW_AIZAWA &&
-                loaded.params.lorenz.d == 3.5 && loaded.params.lorenz.e == 0.25 && loaded.params.lorenz.f == 0.1 &&
-                loaded.params.lorenz.sigma == 0.2 && loaded.params.lorenz.rho == 0.3 &&
-                loaded.params.lorenz.beta == 5.7, "Aizawa round trip");
-    lorenz.kind = FRACTUS_FLOW_THOMAS;
-    lorenz.rho = 0.208186;
-    saved = fractus_graphic_metadata_from_lorenz(&lorenz, 640, 480);
+                loaded.kind == FRACTUS_GRAPHIC_KIND_AIZAWA && loaded.params.flow.kind == FRACTUS_FLOW_AIZAWA &&
+                loaded.params.flow.d == 3.5 && loaded.params.flow.e == 0.25 && loaded.params.flow.f == 0.1 &&
+                loaded.params.flow.sigma == 0.2 && loaded.params.flow.rho == 0.3 &&
+                loaded.params.flow.beta == 5.7, "Aizawa round trip");
+    flow.kind = FRACTUS_FLOW_THOMAS;
+    flow.rho = 0.208186;
+    saved = fractus_graphic_metadata_from_flow(&flow, 640, 480);
     TEST_ASSERT(fractus_graphic_metadata_save_json(path, &saved) == FRACTUS_STATUS_OK &&
                 fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK &&
-                loaded.kind == FRACTUS_GRAPHIC_KIND_THOMAS && loaded.params.lorenz.kind == FRACTUS_FLOW_THOMAS &&
-                loaded.params.lorenz.rho == 0.208186, "Thomas round trip");
-    lorenz.kind = FRACTUS_FLOW_HALVORSEN;
-    lorenz.sigma = 1.4;
-    saved = fractus_graphic_metadata_from_lorenz(&lorenz, 640, 480);
+                loaded.kind == FRACTUS_GRAPHIC_KIND_THOMAS && loaded.params.flow.kind == FRACTUS_FLOW_THOMAS &&
+                loaded.params.flow.rho == 0.208186, "Thomas round trip");
+    flow.kind = FRACTUS_FLOW_HALVORSEN;
+    flow.sigma = 1.4;
+    saved = fractus_graphic_metadata_from_flow(&flow, 640, 480);
     TEST_ASSERT(fractus_graphic_metadata_save_json(path, &saved) == FRACTUS_STATUS_OK &&
                 fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK &&
-                loaded.kind == FRACTUS_GRAPHIC_KIND_HALVORSEN && loaded.params.lorenz.kind == FRACTUS_FLOW_HALVORSEN &&
-                loaded.params.lorenz.sigma == 1.4 && loaded.params.lorenz.dt == lorenz.dt, "Halvorsen round trip");
+                loaded.kind == FRACTUS_GRAPHIC_KIND_HALVORSEN && loaded.params.flow.kind == FRACTUS_FLOW_HALVORSEN &&
+                loaded.params.flow.sigma == 1.4 && loaded.params.flow.dt == flow.dt, "Halvorsen round trip");
     FILE *file = fopen(path, "w");
     TEST_ASSERT(file != NULL, "Open incomplete JSON");
     fputs("{\"fractal_type\":\"henon\",\"width\":640,\"height\":480}", file);
@@ -740,7 +740,7 @@ int main(void)
     TEST_RUN(test_palette_operations);
     TEST_RUN(test_bmp_save_and_formats_roundtrip);
     TEST_RUN(test_graphic_metadata_json_save);
-    TEST_RUN(test_henon_metadata);
+    TEST_RUN(test_attractor_metadata);
     TEST_RUN(test_graphic_metadata_json_load);
     TEST_RUN(test_graphic_video_mode_roundtrip);
     TEST_REPORT();

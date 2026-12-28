@@ -91,7 +91,7 @@ static void orbit_step(double *x, double *y, double *z, const fractus_attractor_
     *z += dt / 6 * (k1.z + 2*k2.z + 2*k3.z + k4.z);
 }
 
-static void fractus_lorenz_plot_line(
+static void fractus_flow_plot_line(
     uint8_t *pixels,
     int32_t width,
     int32_t height,
@@ -130,7 +130,7 @@ static void fractus_lorenz_plot_line(
     }
 }
 
-void fractus_lorenz_project_point_3d(
+void fractus_flow_project_point_3d(
     double x,
     double y,
     double z,
@@ -170,15 +170,15 @@ typedef struct projected_point {
     double x, y;
 } projected_point;
 
-static projected_point lorenz_project(const fractus_attractor_3d_params *params,
+static projected_point flow_project(const fractus_attractor_3d_params *params,
     double x, double y, double z, double z_center)
 {
     projected_point p;
     switch (params->projection) {
-    case FRACTUS_LORENZ_PROJECTION_XY: return (projected_point){x, y};
-    case FRACTUS_LORENZ_PROJECTION_YZ: return (projected_point){y, z};
-    case FRACTUS_LORENZ_PROJECTION_CUSTOM:
-        fractus_lorenz_project_point_3d(x, y, z - z_center,
+    case FRACTUS_FLOW_PROJECTION_XY: return (projected_point){x, y};
+    case FRACTUS_FLOW_PROJECTION_YZ: return (projected_point){y, z};
+    case FRACTUS_FLOW_PROJECTION_CUSTOM:
+        fractus_flow_project_point_3d(x, y, z - z_center,
             params->rot_x, params->rot_y, params->rot_z, &p.x, &p.y);
         return p;
     default: return (projected_point){x, z};
@@ -201,7 +201,7 @@ static double window_pixel(double value, double minimum, double maximum, double 
     return round((value - minimum) / (maximum - minimum) * extent);
 }
 
-static void lorenz_segment(fractus_framebuffer *fb, const fractus_attractor_window *v,
+static void flow_segment(fractus_framebuffer *fb, const fractus_attractor_window *v,
     projected_point a, projected_point b, uint8_t color)
 {
     double start = 0, end = 1, dx = b.x - a.x, dy = b.y - a.y;
@@ -212,7 +212,7 @@ static void lorenz_segment(fractus_framebuffer *fb, const fractus_attractor_wind
     double x1 = fmax(v->xmin, fmin(v->xmax, a.x + end * dx));
     double y0 = fmax(v->ymin, fmin(v->ymax, a.y + start * dy));
     double y1 = fmax(v->ymin, fmin(v->ymax, a.y + end * dy));
-    fractus_lorenz_plot_line(fb->index_pixels, (int32_t)fb->size.width, (int32_t)fb->size.height,
+    fractus_flow_plot_line(fb->index_pixels, (int32_t)fb->size.width, (int32_t)fb->size.height,
         (int32_t)fb->pitch_pixels,
         (int32_t)window_pixel(x0, v->xmin, v->xmax, w),
         (int32_t)window_pixel(y0, v->ymax, v->ymin, h),
@@ -220,36 +220,36 @@ static void lorenz_segment(fractus_framebuffer *fb, const fractus_attractor_wind
         (int32_t)window_pixel(y1, v->ymax, v->ymin, h), color);
 }
 
-fractus_status fractus_fractal_render_lorenz(
+fractus_status fractus_fractal_render_flow(
     fractus_framebuffer *framebuffer,
     const fractus_attractor_3d_params *params)
 {
-    return fractus_fractal_render_lorenz_view(framebuffer, params, NULL);
+    return fractus_fractal_render_flow_view(framebuffer, params, NULL);
 }
 
-typedef struct fractus_lorenz_sample {
+typedef struct fractus_flow_sample {
     double x, y, z;
     uint8_t color;
-} fractus_lorenz_sample;
+} fractus_flow_sample;
 
-typedef struct fractus_lorenz_trail {
+typedef struct fractus_flow_trail {
     uint64_t last_ms;
     double remainder;
     uint32_t length, first, used;
-    fractus_lorenz_sample points[];
-} fractus_lorenz_trail;
+    fractus_flow_sample points[];
+} fractus_flow_trail;
 
-void fractus_lorenz_reset_trail(fractus_lorenz_cache *cache)
+void fractus_flow_reset_trail(fractus_flow_cache *cache)
 {
     free(cache->trail);
     cache->trail = NULL;
 }
 
-void fractus_lorenz_cache_clear(fractus_lorenz_cache *cache)
+void fractus_flow_cache_clear(fractus_flow_cache *cache)
 {
-    fractus_lorenz_reset_trail(cache);
+    fractus_flow_reset_trail(cache);
     free(cache->samples);
-    *cache = (fractus_lorenz_cache){0};
+    *cache = (fractus_flow_cache){0};
 }
 
 static int same_orbit(const fractus_attractor_3d_params *a, const fractus_attractor_3d_params *b)
@@ -262,12 +262,12 @@ static int same_orbit(const fractus_attractor_3d_params *a, const fractus_attrac
 
 /* Keep the recent trajectory in a circular buffer. Only new samples
    require integration, even while the user moves the camera. */
-int fractus_lorenz_draw_trail(fractus_framebuffer *fb, const fractus_attractor_3d_params *camera,
-    fractus_lorenz_cache *cache, uint64_t now_ms)
+int fractus_flow_draw_trail(fractus_framebuffer *fb, const fractus_attractor_3d_params *camera,
+    fractus_flow_cache *cache, uint64_t now_ms)
 {
     if (!cache->samples || !same_orbit(camera, &cache->source) ||
         !fractus_attractor_window_valid(&camera->window)) return 0;
-    fractus_lorenz_trail *t = cache->trail;
+    fractus_flow_trail *t = cache->trail;
     if (!t) {
         uint32_t base_length = (uint32_t)fmin(camera->iterations, fmax(1, round(8.0 / camera->dt)));
         uint32_t length = camera->kind == FRACTUS_FLOW_THOMAS ? 8u * base_length :
@@ -286,7 +286,7 @@ int fractus_lorenz_draw_trail(fractus_framebuffer *fb, const fractus_attractor_3
         camera->kind == FRACTUS_FLOW_ROSSLER ? 4.0 : 2.0;
     t->remainder += elapsed * units_per_second / 1000.0;
     while (t->remainder >= camera->dt) {
-        fractus_lorenz_sample next = t->points[(t->first + t->used) % capacity];
+        fractus_flow_sample next = t->points[(t->first + t->used) % capacity];
         orbit_step(&next.x, &next.y, &next.z, camera);
         if (!isfinite(next.x) || !isfinite(next.y) || !isfinite(next.z)) return 0;
         if (t->used < t->length) ++t->used;
@@ -311,13 +311,13 @@ int fractus_lorenz_draw_trail(fractus_framebuffer *fb, const fractus_attractor_3
     memset(fb->index_pixels, 0, (size_t)fb->size.height * fb->pitch_pixels);
     projected_point p = {0};
     for (uint32_t i = 0; i <= t->used; ++i) {
-        const fractus_lorenz_sample *s = &t->points[(t->first + i) % capacity];
+        const fractus_flow_sample *s = &t->points[(t->first + i) % capacity];
         projected_point previous = p;
-        p = lorenz_project(camera, s->x, s->y, s->z, cache->z_center);
+        p = flow_project(camera, s->x, s->y, s->z, cache->z_center);
         if (i) {
             uint32_t age = t->used - i;
             uint8_t color = (uint8_t)(255 - 254 * age / t->length);
-            lorenz_segment(fb, &camera->window, previous, p, color);
+            flow_segment(fb, &camera->window, previous, p, color);
         }
     }
     const fractus_attractor_window *v = &camera->window;
@@ -339,41 +339,41 @@ int fractus_lorenz_draw_trail(fractus_framebuffer *fb, const fractus_attractor_3
 }
 
 static void redraw_orbit(fractus_framebuffer *fb, const fractus_attractor_3d_params *params,
-    const fractus_lorenz_cache *cache)
+    const fractus_flow_cache *cache)
 {
     /* Project the basis once per view, including the offset of planar views. */
     double center = cache->z_center;
-    projected_point origin = lorenz_project(params, 0, 0, center, center);
-    projected_point u = lorenz_project(params, 1, 0, 0, 0);
-    projected_point v = lorenz_project(params, 0, 1, 0, 0);
-    projected_point w = lorenz_project(params, 0, 0, 1, 0);
+    projected_point origin = flow_project(params, 0, 0, center, center);
+    projected_point u = flow_project(params, 1, 0, 0, 0);
+    projected_point v = flow_project(params, 0, 1, 0, 0);
+    projected_point w = flow_project(params, 0, 0, 1, 0);
     projected_point previous[2] = {0};
     memset(fb->index_pixels, 0, (size_t)fb->size.height * fb->pitch_pixels);
     for (size_t i = 0; i <= params->iterations; ++i) {
-        const fractus_lorenz_sample *s = &cache->samples[i];
+        const fractus_flow_sample *s = &cache->samples[i];
         double dx = s->x * u.x + s->y * v.x;
         double dy = s->x * u.y + s->y * v.y;
         double x = origin.x + (s->z - center) * w.x;
         double y = origin.y + (s->z - center) * w.y;
         projected_point pair[2] = {{x + dx, y + dy}, {x - dx, y - dy}};
         for (int j = 0; j < (params->kind != FRACTUS_FLOW_LORENZ ? 1 : 2); ++j) {
-            if (i) lorenz_segment(fb, &params->window, previous[j], pair[j], s->color);
+            if (i) flow_segment(fb, &params->window, previous[j], pair[j], s->color);
             previous[j] = pair[j];
         }
     }
     fb->pixels_dirty = 1;
 }
 
-fractus_status fractus_fractal_render_lorenz_view(
+fractus_status fractus_fractal_render_flow_view(
     fractus_framebuffer *framebuffer, const fractus_attractor_3d_params *params,
     fractus_attractor_window *visible)
 {
-    return fractus_lorenz_render_cached(framebuffer, params, visible, NULL);
+    return fractus_flow_render_cached(framebuffer, params, visible, NULL);
 }
 
-fractus_status fractus_lorenz_render_cached(
+fractus_status fractus_flow_render_cached(
     fractus_framebuffer *framebuffer, const fractus_attractor_3d_params *params,
-    fractus_attractor_window *visible, fractus_lorenz_cache *cache)
+    fractus_attractor_window *visible, fractus_flow_cache *cache)
 {
     int32_t width;
     int32_t height;
@@ -457,15 +457,15 @@ fractus_status fractus_lorenz_render_cached(
     y_span = 2.0 * y_max_abs;
 
     /* Seleccionar dimensiones segun la proyeccion planar configurada */
-    if (params->projection == FRACTUS_LORENZ_PROJECTION_XY) {
+    if (params->projection == FRACTUS_FLOW_PROJECTION_XY) {
         h_span = x_span;
         v_span = y_span;
         v_center = 0.0;
-    } else if (params->projection == FRACTUS_LORENZ_PROJECTION_YZ) {
+    } else if (params->projection == FRACTUS_FLOW_PROJECTION_YZ) {
         h_span = y_span;
         v_span = z_span;
         v_center = z_center;
-    } else if (params->projection == FRACTUS_LORENZ_PROJECTION_CUSTOM) {
+    } else if (params->projection == FRACTUS_FLOW_PROJECTION_CUSTOM) {
         double u_min_s = 1e9, u_max_s = -1e9;
         double v_min_s = 1e9, v_max_s = -1e9;
         double sx = x, sy = y, sz = z;
@@ -473,12 +473,12 @@ fractus_status fractus_lorenz_render_cached(
         for (i = 0u; i < sample_steps; ++i) {
             double u1, v1, u2, v2;
             orbit_step(&sx, &sy, &sz, params);
-            fractus_lorenz_project_point_3d(sx, sy, sz - z_center, params->rot_x, params->rot_y, params->rot_z, &u1, &v1);
+            fractus_flow_project_point_3d(sx, sy, sz - z_center, params->rot_x, params->rot_y, params->rot_z, &u1, &v1);
             if (params->kind != FRACTUS_FLOW_LORENZ) {
                 u2 = u1;
                 v2 = v1;
             } else {
-                fractus_lorenz_project_point_3d(-sx, -sy, sz - z_center, params->rot_x, params->rot_y, params->rot_z, &u2, &v2);
+                fractus_flow_project_point_3d(-sx, -sy, sz - z_center, params->rot_x, params->rot_y, params->rot_z, &u2, &v2);
             }
             if (u1 < u_min_s) u_min_s = u1;
             if (u1 > u_max_s) u_max_s = u1;
@@ -498,7 +498,7 @@ fractus_status fractus_lorenz_render_cached(
             if (h_span < 1e-4) h_span = 50.0;
             if (v_span < 1e-4) v_span = 50.0;
         }
-    } else { /* FRACTUS_LORENZ_PROJECTION_XZ */
+    } else { /* FRACTUS_FLOW_PROJECTION_XZ */
         h_span = x_span;
         v_span = z_span;
         v_center = z_center;
@@ -520,11 +520,11 @@ fractus_status fractus_lorenz_render_cached(
     if (visible) *visible = window;
 
     if (cache) {
-        fractus_lorenz_cache_clear(cache);
+        fractus_flow_cache_clear(cache);
         cache->z_center = z_center;
         if (params->iterations <= 99999u) {
             cache->samples = malloc(((size_t)params->iterations + 1) * sizeof(*cache->samples));
-            if (cache->samples) cache->samples[0] = (fractus_lorenz_sample){x, y, z, 0};
+            if (cache->samples) cache->samples[0] = (fractus_flow_sample){x, y, z, 0};
         }
     }
 
@@ -542,8 +542,8 @@ fractus_status fractus_lorenz_render_cached(
     /* 3. Trazado continuo con segmentos de linea (Bresenham) y doble orbita simetrica */
     {
         projected_point previous[2] = {
-            lorenz_project(params, x, y, z, z_center),
-            lorenz_project(params, -x, -y, z, z_center)
+            flow_project(params, x, y, z, z_center),
+            flow_project(params, -x, -y, z, z_center)
         };
         for (i = 0u; i < params->iterations; ++i) {
             double norm;
@@ -573,12 +573,12 @@ fractus_status fractus_lorenz_render_cached(
             if (params->kind != FRACTUS_FLOW_LORENZ && !cidx) cidx = 1;
             color_val = (uint8_t)cidx;
             if (cache && cache->samples) {
-                cache->samples[i + 1] = (fractus_lorenz_sample){x, y, z, color_val};
+                cache->samples[i + 1] = (fractus_flow_sample){x, y, z, color_val};
             }
 
             for (int orbit = 0; orbit < (params->kind != FRACTUS_FLOW_LORENZ ? 1 : 2); ++orbit) {
-                projected_point point = lorenz_project(params, orbit ? -x : x, orbit ? -y : y, z, z_center);
-                lorenz_segment(framebuffer, &window, previous[orbit], point, color_val);
+                projected_point point = flow_project(params, orbit ? -x : x, orbit ? -y : y, z, z_center);
+                flow_segment(framebuffer, &window, previous[orbit], point, color_val);
                 previous[orbit] = point;
             }
         }
@@ -774,8 +774,8 @@ static fractus_status map_measure(const fractus_attractor_2d_params *params, map
         (params->kind == FRACTUS_MAP_GUMOWSKI_MIRA && !isfinite(params->mu)) ||
         (params->kind == FRACTUS_MAP_IKEDA && (params->a < 0 || params->a > 1)) ||
         !isfinite(params->x0) || !isfinite(params->y0) ||
-        !params->iterations || params->iterations > FRACTUS_HENON_MAX_STEPS ||
-        params->burn_in > FRACTUS_HENON_MAX_BURN_IN || !params->palette_span ||
+        !params->iterations || params->iterations > FRACTUS_MAP_MAX_STEPS ||
+        params->burn_in > FRACTUS_MAP_MAX_BURN_IN || !params->palette_span ||
         params->palette_offset + params->palette_span > 256 ||
         params->palette_offset + params->palette_span <= 1) {
         return FRACTUS_STATUS_INVALID_ARGUMENT;
@@ -806,23 +806,23 @@ static fractus_status map_measure(const fractus_attractor_2d_params *params, map
     return FRACTUS_STATUS_OK;
 }
 
-int fractus_henon_valid(const fractus_attractor_2d_params *params)
+int fractus_map_valid(const fractus_attractor_2d_params *params)
 {
     /* Keep form submission and loading metadata bounded even for 10^12 points. */
-    if (!params || params->iterations > FRACTUS_HENON_MAX_STEPS) return 0;
+    if (!params || params->iterations > FRACTUS_MAP_MAX_STEPS) return 0;
     fractus_attractor_2d_params sample = *params;
     if (sample.iterations > MAP_BLOCK) sample.iterations = MAP_BLOCK;
     map_bounds bounds;
     return map_measure(&sample, &bounds, NULL) == FRACTUS_STATUS_OK;
 }
 
-fractus_status fractus_fractal_render_henon(
+fractus_status fractus_fractal_render_map(
     fractus_framebuffer *fb, const fractus_attractor_2d_params *params)
 {
-    return fractus_fractal_render_henon_progress(fb, params, NULL, NULL);
+    return fractus_fractal_render_map_progress(fb, params, NULL, NULL);
 }
 
-fractus_status fractus_fractal_render_henon_progress(
+fractus_status fractus_fractal_render_map_progress(
     fractus_framebuffer *fb, const fractus_attractor_2d_params *params,
     const fractus_render_progress *progress, fractus_attractor_window *visible)
 {

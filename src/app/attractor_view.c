@@ -16,17 +16,17 @@ static void set_limit(fractus_attractor_panel *panel, int index, double value)
 }
 
 void fractus_attractor_panel_init(fractus_attractor_panel *panel, fractus_attractor_window window,
-    int lorenz, fractus_lorenz_projection projection)
+    int wide_range, fractus_flow_projection projection)
 {
     panel->manual = window.enabled;
     panel->error = 0;
-    panel->step = lorenz ? 1.0 : 0.1;
-    panel->range = lorenz ? 999.0 : 5.0;
+    panel->step = wide_range ? 1.0 : 0.1;
+    panel->range = wide_range ? 999.0 : 5.0;
     if (!window.enabled) {
         window = (fractus_attractor_window){1, -1.5, 1.5, -0.5, 0.5};
-        if (lorenz) {
+        if (wide_range) {
             window = (fractus_attractor_window){1, -35, 35, -35, 35};
-            if (projection == FRACTUS_LORENZ_PROJECTION_XZ || projection == FRACTUS_LORENZ_PROJECTION_YZ) {
+            if (projection == FRACTUS_FLOW_PROJECTION_XZ || projection == FRACTUS_FLOW_PROJECTION_YZ) {
                 window.ymin = -5;
                 window.ymax = 55;
             }
@@ -51,19 +51,19 @@ size_t fractus_attractor_panel_options(const fractus_attractor_panel *panel, fra
     return FRACTUS_VIEW_CONTROLS;
 }
 
-const char *fractus_projection_axes(fractus_lorenz_projection projection)
+const char *fractus_projection_axes(fractus_flow_projection projection)
 {
     switch (projection) {
-    case FRACTUS_LORENZ_PROJECTION_XY: return "XY";
-    case FRACTUS_LORENZ_PROJECTION_YZ: return "YZ";
-    case FRACTUS_LORENZ_PROJECTION_CUSTOM: return "UV";
+    case FRACTUS_FLOW_PROJECTION_XY: return "XY";
+    case FRACTUS_FLOW_PROJECTION_YZ: return "YZ";
+    case FRACTUS_FLOW_PROJECTION_CUSTOM: return "UV";
     default: return "XZ";
     }
 }
 
 fractus_status fractus_attractor_panel_draw(fractus_attractor_panel *panel, fractus_framebuffer *fb,
     const fractus_font_library *fonts, fractus_ui_context *ui, int active,
-    fractus_lorenz_projection projection, int *editing)
+    fractus_flow_projection projection, int *editing)
 {
     const char *axes = fractus_projection_axes(projection);
     char title[40];
@@ -81,7 +81,7 @@ fractus_status fractus_attractor_panel_draw(fractus_attractor_panel *panel, frac
         return FRACTUS_STATUS_ERROR;
     }
     if (panel->error == 2) return fractus_ui_draw_text_left(fb, fonts, FRACTUS_FONT_SMALL, LEFT + 10, TOP + 185, 4u, "Revise los parámetros de la órbita.");
-    if (projection == FRACTUS_LORENZ_PROJECTION_CUSTOM && !panel->error &&
+    if (projection == FRACTUS_FLOW_PROJECTION_CUSTOM && !panel->error &&
         fractus_ui_draw_text_left(fb, fonts, FRACTUS_FONT_SMALL, LEFT + 10,
             TOP + 185, 7u, "U y V son los ejes de la proyección 3D") != FRACTUS_STATUS_OK)
         return FRACTUS_STATUS_ERROR;

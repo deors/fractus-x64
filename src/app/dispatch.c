@@ -104,18 +104,18 @@ static void fractus_app_dispatch_drawing(fractus_app_state *state)
 
         if (k == 27u || (state->playback.active && (k == ' ' || k == 'v' || k == 'V'))) {
             has_assigned_action = 1;
-        } else if (state->view == FRACTUS_APP_VIEW_HENON && (k == 'a' || k == 'A')) {
+        } else if (state->view == FRACTUS_APP_VIEW_ATTRACTOR_2D && (k == 'a' || k == 'A')) {
             has_assigned_action = 1;
             if (!state->ui.key_press_repeat) {
                 state->map_animating = !state->map_animating;
                 if (!state->map_animating)
                     fractus_map_stop_trail(&state->core.drawing_framebuffer, &state->map_trail);
             }
-        } else if (state->view == FRACTUS_APP_VIEW_LORENZ && (k == 'a' || k == 'A')) {
+        } else if (state->view == FRACTUS_APP_VIEW_ATTRACTOR_3D && (k == 'a' || k == 'A')) {
             has_assigned_action = 1;
             if (!state->ui.key_press_repeat) {
-                fractus_lorenz_reset_trail(&state->lorenz_cache);
-                state->lorenz_animating = !state->lorenz_animating;
+                fractus_flow_reset_trail(&state->flow_cache);
+                state->flow_animating = !state->flow_animating;
                 state->attractor_needs_render = 1;
             }
         } else if (k == 'f' || k == 'F') {
@@ -287,13 +287,13 @@ static void fractus_app_dispatch_drawing(fractus_app_state *state)
 
 static void fractus_app_transition(fractus_app_state *state, fractus_app_view previous_view)
 {
-    if (previous_view == FRACTUS_APP_VIEW_HENON && state->view != previous_view) {
+    if (previous_view == FRACTUS_APP_VIEW_ATTRACTOR_2D && state->view != previous_view) {
         state->map_animating = 0;
         fractus_map_stop_trail(&state->core.drawing_framebuffer, &state->map_trail);
     }
-    if (previous_view == FRACTUS_APP_VIEW_LORENZ && state->view != previous_view) {
-        state->lorenz_animating = 0;
-        fractus_lorenz_cache_clear(&state->lorenz_cache);
+    if (previous_view == FRACTUS_APP_VIEW_ATTRACTOR_3D && state->view != previous_view) {
+        state->flow_animating = 0;
+        fractus_flow_cache_clear(&state->flow_cache);
     }
     if (state->view == FRACTUS_APP_VIEW_FRACTALS_ANIMATION_CONFIG && previous_view != state->view) {
         state->animation_page = FRACTUS_JULIA_LINEAR;
@@ -378,12 +378,12 @@ static void fractus_app_transition(fractus_app_state *state, fractus_app_view pr
             state->plasma_circular_needs_render = 1;
         } else if (fractus_app_view_is_attractor(state->view)) {
             state->attractor_needs_render = 1;
-            state->lorenz_camera = *fractus_active_flow(state);
-            state->lorenz_dragging = 0;
+            state->flow_camera = *fractus_active_flow(state);
+            state->flow_dragging = 0;
             state->attractor_panning = 0;
-            state->attractor_visible = state->view == FRACTUS_APP_VIEW_HENON
+            state->attractor_visible = state->view == FRACTUS_APP_VIEW_ATTRACTOR_2D
                 ? fractus_active_map(state)->window
-                : state->lorenz_camera.window;
+                : state->flow_camera.window;
             fractus_app_zoom_history_clear(&state->zoom_history);
             state->zone_selection.active = 0;
             state->zone_selection.has_first_corner = 0;
@@ -631,7 +631,7 @@ void fractus_app_dispatch(fractus_app_state *state)
                 &state->fonts,
                 &state->ui,
                 &state->lorenz_params,
-                &state->lorenz_pending,
+                &state->flow_pending,
                 &state->henon_params,
                 &state->attractor_fields,
                 &state->attractor_selected_method,
@@ -645,7 +645,7 @@ void fractus_app_dispatch(fractus_app_state *state)
                 &state->fonts,
                 &state->ui,
                 fractus_active_flow(state),
-                &state->lorenz_pending,
+                &state->flow_pending,
                 fractus_active_map(state),
                 &state->attractor_fields,
                 &state->attractor_selected_method,

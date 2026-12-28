@@ -5,12 +5,12 @@
 #include "base/types.h"
 #include "core/progress.h"
 
-typedef enum fractus_lorenz_projection {
-    FRACTUS_LORENZ_PROJECTION_XZ = 0,
-    FRACTUS_LORENZ_PROJECTION_XY,
-    FRACTUS_LORENZ_PROJECTION_YZ,
-    FRACTUS_LORENZ_PROJECTION_CUSTOM
-} fractus_lorenz_projection;
+typedef enum fractus_flow_projection {
+    FRACTUS_FLOW_PROJECTION_XZ = 0,
+    FRACTUS_FLOW_PROJECTION_XY,
+    FRACTUS_FLOW_PROJECTION_YZ,
+    FRACTUS_FLOW_PROJECTION_CUSTOM
+} fractus_flow_projection;
 
 typedef struct fractus_attractor_window {
     int enabled;
@@ -29,7 +29,7 @@ typedef struct fractus_attractor_3d_params {
     double beta;
     double dt;
     uint32_t iterations;
-    fractus_lorenz_projection projection;
+    fractus_flow_projection projection;
     double rot_x;
     double rot_y;
     double rot_z;
@@ -41,26 +41,26 @@ typedef struct fractus_attractor_3d_params {
     double d, e, f;
 } fractus_attractor_3d_params;
 
-typedef struct fractus_lorenz_cache {
-    struct fractus_lorenz_sample *samples;
-    struct fractus_lorenz_trail *trail;
+typedef struct fractus_flow_cache {
+    struct fractus_flow_sample *samples;
+    struct fractus_flow_trail *trail;
     fractus_attractor_3d_params source;
     double z_center;
-} fractus_lorenz_cache;
+} fractus_flow_cache;
 
-int fractus_lorenz_draw_trail(fractus_framebuffer *fb, const fractus_attractor_3d_params *camera,
-    fractus_lorenz_cache *cache, uint64_t now_ms);
-void fractus_lorenz_reset_trail(fractus_lorenz_cache *cache);
-void fractus_lorenz_cache_clear(fractus_lorenz_cache *cache);
-fractus_status fractus_lorenz_render_cached(
+int fractus_flow_draw_trail(fractus_framebuffer *fb, const fractus_attractor_3d_params *camera,
+    fractus_flow_cache *cache, uint64_t now_ms);
+void fractus_flow_reset_trail(fractus_flow_cache *cache);
+void fractus_flow_cache_clear(fractus_flow_cache *cache);
+fractus_status fractus_flow_render_cached(
     fractus_framebuffer *framebuffer, const fractus_attractor_3d_params *params,
-    fractus_attractor_window *visible, fractus_lorenz_cache *cache);
+    fractus_attractor_window *visible, fractus_flow_cache *cache);
 
-fractus_status fractus_fractal_render_lorenz_view(
+fractus_status fractus_fractal_render_flow_view(
     fractus_framebuffer *framebuffer, const fractus_attractor_3d_params *params,
     fractus_attractor_window *visible);
 
-void fractus_lorenz_project_point_3d(
+void fractus_flow_project_point_3d(
     double x,
     double y,
     double z,
@@ -70,7 +70,7 @@ void fractus_lorenz_project_point_3d(
     double *out_u,
     double *out_v);
 
-fractus_status fractus_fractal_render_lorenz(
+fractus_status fractus_fractal_render_flow(
     fractus_framebuffer *framebuffer,
     const fractus_attractor_3d_params *params);
 
@@ -104,12 +104,12 @@ typedef struct fractus_attractor_2d_params {
     double c, d;
 } fractus_attractor_2d_params;
 
-#define FRACTUS_HENON_MIN_EXPONENT 2
-#define FRACTUS_HENON_MAX_EXPONENT 12
-#define FRACTUS_HENON_MAX_STEPS UINT64_C(1000000000000)
-#define FRACTUS_HENON_MAX_BURN_IN 1000000u
+#define FRACTUS_MAP_MIN_EXPONENT 2
+#define FRACTUS_MAP_MAX_EXPONENT 12
+#define FRACTUS_MAP_MAX_STEPS UINT64_C(1000000000000)
+#define FRACTUS_MAP_MAX_BURN_IN 1000000u
 
-fractus_status fractus_fractal_render_henon_progress(
+fractus_status fractus_fractal_render_map_progress(
     fractus_framebuffer *fb, const fractus_attractor_2d_params *params,
     const fractus_render_progress *progress, fractus_attractor_window *visible);
 
@@ -118,8 +118,8 @@ int fractus_map_draw_trail(fractus_framebuffer *fb, const fractus_attractor_2d_p
     fractus_map_trail **trail, uint64_t now_ms, int new_background);
 void fractus_map_stop_trail(fractus_framebuffer *fb, fractus_map_trail **trail);
 
-int fractus_henon_valid(const fractus_attractor_2d_params *params);
-fractus_status fractus_fractal_render_henon(
+int fractus_map_valid(const fractus_attractor_2d_params *params);
+fractus_status fractus_fractal_render_map(
     fractus_framebuffer *framebuffer, const fractus_attractor_2d_params *params);
 
 #endif

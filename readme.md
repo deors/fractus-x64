@@ -118,7 +118,9 @@ $env:CMAKE_PREFIX_PATH = $mingw
 ctest --test-dir build --output-on-failure
 ```
 
-Las pruebas cubren biomorfos, fractales, formatos, fuentes y el uso de la paleta incrustada al cargar un dibujo.
+Las pruebas cubren biomorfos, fractales, formatos, fuentes, animaciones y el uso de la paleta incrustada al cargar un dibujo.
+
+La prueba [test_attractors_config](tests/test_attractors_config.c) comprueba los menús y parámetros de los atractores 2D y 3D, el encuadre, el zoom, el desplazamiento, la rotación 3D y las estelas. Para ejecutarla por separado, usa `ctest --test-dir build -R '^test_attractors_config$' --output-on-failure`.
 
 ### Depurar con CMake
 

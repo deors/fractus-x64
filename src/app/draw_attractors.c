@@ -17,7 +17,7 @@ int fractus_app_attractor_right_click(fractus_app_state *state)
 {
     const fractus_ui_context *ui = &state->ui;
     const fractus_framebuffer *fb = &state->core.drawing_framebuffer;
-    if (state->zone_selection.active || state->lorenz_dragging || !state->zoom_history.count ||
+    if (state->zone_selection.active || state->flow_dragging || !state->zoom_history.count ||
         ui->wheel_delta || ui->key_press_pending) {
         state->attractor_panning = 0;
         return 0;
@@ -68,35 +68,35 @@ static void preview_pan(fractus_framebuffer *dst, const fractus_framebuffer *src
     }
 }
 
-static int rotate_lorenz(fractus_app_state *state, const fractus_framebuffer *fb)
+static int rotate_flow(fractus_app_state *state, const fractus_framebuffer *fb)
 {
     const fractus_ui_context *ui = &state->ui;
     if (state->zone_selection.active || !state->zoom_history.count ||
         (ui->key_press_pending && (ui->key_pressed == 's' || ui->key_pressed == 'S'))) {
-        state->lorenz_dragging = 0;
+        state->flow_dragging = 0;
         return 0;
     }
     fractus_point_i32 pixel;
     if (ui->press_pending && ui->press_event.buttons.left) {
-        state->lorenz_pointer = ui->press_event.position;
-        state->lorenz_dragging = !state->platform.initialized ||
-            fractus_app_map_drawing_window_point(&state->platform, fb, state->lorenz_pointer, &pixel);
+        state->flow_pointer = ui->press_event.position;
+        state->flow_dragging = !state->platform.initialized ||
+            fractus_app_map_drawing_window_point(&state->platform, fb, state->flow_pointer, &pixel);
     }
-    if (!state->lorenz_dragging) return 0;
+    if (!state->flow_dragging) return 0;
     int released = ui->release_pending && ui->release_event.buttons.left;
     fractus_point_i32 pos = released ? ui->release_event.position : ui->pointer_position;
-    if (released || !ui->buttons_down.left) state->lorenz_dragging = 0;
-    double dx = (double)pos.x - state->lorenz_pointer.x;
-    double dy = (double)pos.y - state->lorenz_pointer.y;
-    state->lorenz_pointer = pos;
+    if (released || !ui->buttons_down.left) state->flow_dragging = 0;
+    double dx = (double)pos.x - state->flow_pointer.x;
+    double dy = (double)pos.y - state->flow_pointer.y;
+    state->flow_pointer = pos;
     if (!dx && !dy) return 0;
 
-    fractus_attractor_3d_params *camera = &state->lorenz_camera;
-    if (camera->projection != FRACTUS_LORENZ_PROJECTION_CUSTOM) {
+    fractus_attractor_3d_params *camera = &state->flow_camera;
+    if (camera->projection != FRACTUS_FLOW_PROJECTION_CUSTOM) {
         /* Custom projections rotate around the sampled Z midpoint. Translate
            every zoom level into that coordinate system without changing scale. */
-        if (camera->projection != FRACTUS_LORENZ_PROJECTION_XY) {
-            double offset = state->lorenz_cache.z_center;
+        if (camera->projection != FRACTUS_FLOW_PROJECTION_XY) {
+            double offset = state->flow_cache.z_center;
             state->attractor_visible.ymin -= offset;
             state->attractor_visible.ymax -= offset;
             for (int i = 0; i < state->zoom_history.count; ++i) {
@@ -104,10 +104,10 @@ static int rotate_lorenz(fractus_app_state *state, const fractus_framebuffer *fb
                 state->zoom_history.frames[i].ymax -= offset;
             }
         }
-        camera->rot_x = camera->projection == FRACTUS_LORENZ_PROJECTION_XY ? 90 : 0;
-        camera->rot_y = camera->projection == FRACTUS_LORENZ_PROJECTION_YZ ? -90 : 0;
+        camera->rot_x = camera->projection == FRACTUS_FLOW_PROJECTION_XY ? 90 : 0;
+        camera->rot_y = camera->projection == FRACTUS_FLOW_PROJECTION_YZ ? -90 : 0;
         camera->rot_z = 0;
-        camera->projection = FRACTUS_LORENZ_PROJECTION_CUSTOM;
+        camera->projection = FRACTUS_FLOW_PROJECTION_CUSTOM;
     }
     fractus_size_u32 size = fb->size;
     if (fractus_platform_get_output_size(&state->platform, &size) != FRACTUS_STATUS_OK)
@@ -170,8 +170,8 @@ void fractus_app_draw_attractor(fractus_app_state *state, fractus_drawing_frame 
     }
 
     fractus_framebuffer *fb = &state->core.drawing_framebuffer;
-    int henon = state->view == FRACTUS_APP_VIEW_HENON;
-    if (!state->attractor_panning && ((!henon && rotate_lorenz(state, fb)) || handle_attractor_zoom(state, fb))) {
+    int is_map = state->view == FRACTUS_APP_VIEW_ATTRACTOR_2D;
+    if (!state->attractor_panning && ((!is_map && rotate_flow(state, fb)) || handle_attractor_zoom(state, fb))) {
         state->attractor_needs_render = 1;
         state->drawing_presented_once = 0;
         state->save_next_graphic = 0;
@@ -181,18 +181,18 @@ void fractus_app_draw_attractor(fractus_app_state *state, fractus_drawing_frame 
         state->graphic_metadata_panel_visible = 0;
     }
     fractus_attractor_2d_params current = *fractus_active_map(state);
-    fractus_attractor_3d_params lorenz = state->lorenz_camera;
-    current.window = lorenz.window = state->attractor_visible;
+    fractus_attractor_3d_params flow = state->flow_camera;
+    current.window = flow.window = state->attractor_visible;
 
-    if (!henon && state->lorenz_animating && state->lorenz_cache.samples) {
+    if (!is_map && state->flow_animating && state->flow_cache.samples) {
         state->trail_palette = fb->palette;
-        if (fractus_lorenz_draw_trail(fb, &lorenz, &state->lorenz_cache,
+        if (fractus_flow_draw_trail(fb, &flow, &state->flow_cache,
                 fractus_platform_get_ticks_ms(&state->platform))) {
             state->trail_palette_saved = 1;
             state->attractor_needs_render = 0;
             state->has_render_time = 0;
         } else {
-            state->lorenz_animating = 0;
+            state->flow_animating = 0;
             state->attractor_needs_render = 1;
         }
     }
@@ -204,12 +204,12 @@ void fractus_app_draw_attractor(fractus_app_state *state, fractus_drawing_frame 
         fractus_app_begin_render_feedback(&feedback, &progress, &state->platform, &state->config,
             fb, &state->zone_overlay_framebuffer, &state->fonts, state->render_started_ms);
         feedback.blank_background = 1;
-        fractus_status status = henon
-            ? fractus_fractal_render_henon_progress(fb, &current, &progress, &state->attractor_visible)
-            : fractus_lorenz_render_cached(fb, &lorenz, &state->attractor_visible, &state->lorenz_cache);
+        fractus_status status = is_map
+            ? fractus_fractal_render_map_progress(fb, &current, &progress, &state->attractor_visible)
+            : fractus_flow_render_cached(fb, &flow, &state->attractor_visible, &state->flow_cache);
         if (status == FRACTUS_STATUS_INVALID_ARGUMENT) {
             /* The orbit may diverge after the initial validation sample. */
-            if (henon) state->attractor_fields.henon_error = 1;
+            if (is_map) state->attractor_fields.map_error = 1;
             else state->attractor_fields.panel.error = 2;
             status = FRACTUS_STATUS_CANCELLED;
         }
@@ -225,8 +225,8 @@ void fractus_app_draw_attractor(fractus_app_state *state, fractus_drawing_frame 
         }
         if (frame->render_aborted) return;
     }
-    current.window = lorenz.window = state->attractor_visible;
-    if (henon && state->map_animating) {
+    current.window = flow.window = state->attractor_visible;
+    if (is_map && state->map_animating) {
         state->trail_palette = fb->palette;
         if (fractus_map_draw_trail(fb, &current, &state->map_trail,
                 fractus_platform_get_ticks_ms(&state->platform), new_background)) {
@@ -241,9 +241,9 @@ void fractus_app_draw_attractor(fractus_app_state *state, fractus_drawing_frame 
         fractus_app_zoom_history_reset(&state->zoom_history, current.window.xmin, current.window.xmax,
             current.window.ymin, current.window.ymax, NULL);
     }
-    fractus_graphic_metadata metadata = henon
-        ? fractus_graphic_metadata_from_henon(&current, fb->size.width, fb->size.height)
-        : fractus_graphic_metadata_from_lorenz(&lorenz, fb->size.width, fb->size.height);
+    fractus_graphic_metadata metadata = is_map
+        ? fractus_graphic_metadata_from_map(&current, fb->size.width, fb->size.height)
+        : fractus_graphic_metadata_from_flow(&flow, fb->size.width, fb->size.height);
     if (frame->render_save_next_graphic &&
         fractus_app_save_next_graphic_if_requested_ex(
             &state->platform, fb, &metadata, &frame->render_save_next_graphic,
@@ -266,7 +266,7 @@ void fractus_app_draw_attractor(fractus_app_state *state, fractus_drawing_frame 
                 (void)fractus_app_draw_drawing_footer_ex(
                     &state->zone_overlay_framebuffer,
                     &state->fonts,
-                    henon ? "ESC: menú - A: estela - Arrastre derecho: desplazar - S: zona - rueda: zoom - X/Z: historial\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información"
+                    is_map ? "ESC: menú - A: estela - Arrastre derecho: desplazar - S: zona - rueda: zoom - X/Z: historial\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información"
                     : "ESC: menú - A: estela - Izq: girar - Der: desplazar - S: zona - rueda: zoom - X/Z: historial\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información",
                     state->last_saved_filename,
                     1);

@@ -322,13 +322,13 @@ static int test_palette_cycling(void)
     return 1;
 }
 
-static int stop_henon(void *user, uint32_t done, uint32_t total)
+static int stop_map(void *user, uint32_t done, uint32_t total)
 {
     *(uint32_t *)user = total;
     return done >= 1;
 }
 
-static int test_henon_rendering(void)
+static int test_map_rendering(void)
 {
     uint8_t pixels[101 * 105];
     fractus_framebuffer fb = {0};
@@ -339,44 +339,44 @@ static int test_henon_rendering(void)
     fb.index_pixels = pixels;
     fractus_attractor_2d_params dj = {.a = 1.4, .b = -2.3, .c = 2.4, .d = -2.1, .iterations = 2,
         .window = {1, -2, 2, -2, 2}, .palette_offset = 10, .palette_span = 21, .kind = FRACTUS_MAP_PETER_DE_JONG};
-    TEST_ASSERT(fractus_fractal_render_henon(&fb, &dj) == FRACTUS_STATUS_OK, "Peter de Jong render");
+    TEST_ASSERT(fractus_fractal_render_map(&fb, &dj) == FRACTUS_STATUS_OK, "Peter de Jong render");
     /* (-1,-1) and (-0.31917,-0.17062) */
     TEST_ASSERT(pixels[75 * 105 + 25] == 30 && pixels[54 * 105 + 42] == 30, "Peter de Jong orbit");
     fractus_attractor_2d_params pickover = {.a = -1.7, .b = 1.8, .c = -1.9, .d = -0.4, .iterations = 2,
         .window = {1, -3, 3, -2, 2}, .palette_offset = 10, .palette_span = 21, .kind = FRACTUS_MAP_PICKOVER};
-    TEST_ASSERT(fractus_fractal_render_henon(&fb, &pickover) == FRACTUS_STATUS_OK, "Pickover render");
+    TEST_ASSERT(fractus_fractal_render_map(&fb, &pickover) == FRACTUS_STATUS_OK, "Pickover render");
     /* (-1.9,-0.4) and (2.52137,-0.02590) */
     TEST_ASSERT(pixels[60 * 105 + 18] == 30 && pixels[51 * 105 + 92] == 30, "Pickover orbit");
     fractus_attractor_2d_params sv = {.kind = FRACTUS_MAP_SVENSSON, .a = 1.4, .b = 1.56, .c = 1.4, .d = -1.6,
         .iterations = 3, .window = {1, -3, 3, -3, 3}, .palette_offset = 10, .palette_span = 21};
-    TEST_ASSERT(fractus_fractal_render_henon(&fb, &sv) == FRACTUS_STATUS_OK, "Svensson render");
+    TEST_ASSERT(fractus_fractal_render_map(&fb, &sv) == FRACTUS_STATUS_OK, "Svensson render");
     TEST_ASSERT(pixels[10 * 105 + 50] == 30 && pixels[40 * 105 + 59] == 30 &&
                 pixels[23 * 105 + 18] == 30, "Svensson orbit");
     fractus_attractor_2d_params lozi = {.kind = FRACTUS_MAP_LOZI, .a = 1.6, .b = 0.4, .x0 = -0.5,
         .iterations = 2, .window = {1, -2, 2, -2, 2}, .palette_offset = 10, .palette_span = 21};
-    TEST_ASSERT(fractus_fractal_render_henon(&fb, &lozi) == FRACTUS_STATUS_OK, "Lozi render");
+    TEST_ASSERT(fractus_fractal_render_map(&fb, &lozi) == FRACTUS_STATUS_OK, "Lozi render");
     /* (-0.5, 0) -> (0.2, -0.2) -> (0.48, 0.08) */
     TEST_ASSERT(pixels[55 * 105 + 55] == 10 && pixels[48 * 105 + 62] == 30, "Lozi orbit");
     fractus_attractor_2d_params tb = {.kind = FRACTUS_MAP_TINKERBELL, .a = 0.9, .b = -0.6013, .c = 2, .d = 0.5,
         .x0 = -0.72, .y0 = -0.64, .iterations = 2, .window = {1, -1, 1, -1, 1}, .palette_offset = 10, .palette_span = 21};
-    TEST_ASSERT(fractus_fractal_render_henon(&fb, &tb) == FRACTUS_STATUS_OK, "Tinkerbell render");
+    TEST_ASSERT(fractus_fractal_render_map(&fb, &tb) == FRACTUS_STATUS_OK, "Tinkerbell render");
     /* (-0.154368, -0.8384) and (-0.313886, -0.469092) */
     TEST_ASSERT(pixels[92 * 105 + 42] == 30 && pixels[73 * 105 + 34] == 30, "Tinkerbell orbit");
     tb.a = 5;
     tb.iterations = 1000;
-    TEST_ASSERT(!fractus_henon_valid(&tb), "Divergent Tinkerbell orbit");
+    TEST_ASSERT(!fractus_map_valid(&tb), "Divergent Tinkerbell orbit");
     fractus_attractor_2d_params gm = {0.008, 0.05, 1, 1, 0, 2, 10, 21, {1, 0, 4, -2, 2}, FRACTUS_MAP_GUMOWSKI_MIRA, -0.496, 0, 0};
-    TEST_ASSERT(fractus_fractal_render_henon(&fb, &gm) == FRACTUS_STATUS_OK, "Gumowski-Mira render");
+    TEST_ASSERT(fractus_fractal_render_map(&fb, &gm) == FRACTUS_STATUS_OK, "Gumowski-Mira render");
     /* (2.0076, 0.40145), (1.80609, -0.61344) */
     TEST_ASSERT(pixels[40 * 105 + 50] == 30 && pixels[65 * 105 + 45] == 10, "Gumowski-Mira orbit");
     fractus_attractor_2d_params ikeda = {0.9, 0.4, 0, 0, 0, 2, 10, 21, {1, -2, 2, -2, 2}, FRACTUS_MAP_IKEDA, 0, 0, 0};
-    TEST_ASSERT(fractus_fractal_render_henon(&fb, &ikeda) == FRACTUS_STATUS_OK, "Ikeda render");
+    TEST_ASSERT(fractus_fractal_render_map(&fb, &ikeda) == FRACTUS_STATUS_OK, "Ikeda render");
     /* First two iterates from the origin: (1,0) and (0.2288,-0.4640). */
     TEST_ASSERT(pixels[50 * 105 + 75] == 30 && pixels[62 * 105 + 56] == 10, "Ikeda orbit");
     ikeda.a = 1.01;
-    TEST_ASSERT(!fractus_henon_valid(&ikeda), "Reject invalid Ikeda contraction");
+    TEST_ASSERT(!fractus_map_valid(&ikeda), "Reject invalid Ikeda contraction");
     memset(pixels, 99, sizeof(pixels));
-    TEST_ASSERT(fractus_fractal_render_henon(&fb, &p) == FRACTUS_STATUS_OK, "Henon render");
+    TEST_ASSERT(fractus_fractal_render_map(&fb, &p) == FRACTUS_STATUS_OK, "Henon render");
     /* (1, 0), (-0.4, 0.3), (1.076, -0.12) in a 90 pixel span. */
     TEST_ASSERT(pixels[55 * 105 + 90] == 29 && pixels[37 * 105 + 5] == 10 &&
                 pixels[63 * 105 + 95] == 30, "Henon orbit and orientation");
@@ -387,41 +387,41 @@ static int test_henon_rendering(void)
     }
     TEST_ASSERT(count == 3 && fb.pixels_dirty, "Plot discrete points");
     p.window = (fractus_attractor_window){1, 0.5, 1.5, -0.05, 0.15};
-    TEST_ASSERT(fractus_fractal_render_henon(&fb, &p) == FRACTUS_STATUS_OK &&
+    TEST_ASSERT(fractus_fractal_render_map(&fb, &p) == FRACTUS_STATUS_OK &&
                 pixels[75 * 105 + 50] == 29, "Manual range maps positive Y upwards");
     count = 0;
     for (int y = 0; y < 101; ++y)
         for (int x = 0; x < 101; ++x) count += pixels[y * 105 + x] != 0;
     TEST_ASSERT(count == 1, "Clip points outside the selected window");
     p.window.xmin = p.window.xmax;
-    TEST_ASSERT(!fractus_henon_valid(&p), "Reject zero width");
+    TEST_ASSERT(!fractus_map_valid(&p), "Reject zero width");
     p.window.enabled = 0;
     p.burn_in = 1000;
     p.iterations = 100000;
-    TEST_ASSERT(fractus_fractal_render_henon(&fb, &p) == FRACTUS_STATUS_OK, "Classic Henon");
+    TEST_ASSERT(fractus_fractal_render_map(&fb, &p) == FRACTUS_STATUS_OK, "Classic Henon");
     uint32_t blocks = 0;
-    fractus_render_progress progress = {stop_henon, &blocks};
-    p.iterations = FRACTUS_HENON_MAX_STEPS;
-    TEST_ASSERT(fractus_fractal_render_henon_progress(&fb, &p, &progress, NULL) == FRACTUS_STATUS_CANCELLED,
+    fractus_render_progress progress = {stop_map, &blocks};
+    p.iterations = FRACTUS_MAP_MAX_STEPS;
+    TEST_ASSERT(fractus_fractal_render_map_progress(&fb, &p, &progress, NULL) == FRACTUS_STATUS_CANCELLED,
                 "Cancel trillion-point Henon");
     TEST_ASSERT(blocks == 30517579u, "64-bit progress across both passes");
     ++p.iterations;
-    TEST_ASSERT(!fractus_henon_valid(&p), "Reject counts above 10^12");
+    TEST_ASSERT(!fractus_map_valid(&p), "Reject counts above 10^12");
     p.iterations = 100;
     p.a = p.b = 0;
-    TEST_ASSERT(fractus_fractal_render_henon(&fb, &p) == FRACTUS_STATUS_OK &&
+    TEST_ASSERT(fractus_fractal_render_map(&fb, &p) == FRACTUS_STATUS_OK &&
                 pixels[50 * 105 + 50] == 20, "Center fixed point");
     p.a = -2;
-    TEST_ASSERT(fractus_fractal_render_henon(&fb, &p) == FRACTUS_STATUS_INVALID_ARGUMENT &&
+    TEST_ASSERT(fractus_fractal_render_map(&fb, &p) == FRACTUS_STATUS_INVALID_ARGUMENT &&
                 pixels[50 * 105 + 50] == 20, "Preserve drawing on divergence");
     p.a = NAN;
-    TEST_ASSERT(!fractus_henon_valid(&p), "Reject NaN");
+    TEST_ASSERT(!fractus_map_valid(&p), "Reject NaN");
     p.a = 1.4;
     p.b = INFINITY;
-    TEST_ASSERT(!fractus_henon_valid(&p), "Reject infinity");
+    TEST_ASSERT(!fractus_map_valid(&p), "Reject infinity");
     p.b = 0.3;
     p.iterations = 0;
-    TEST_ASSERT(!fractus_henon_valid(&p), "Reject zero points");
+    TEST_ASSERT(!fractus_map_valid(&p), "Reject zero points");
     return 1;
 }
 
@@ -437,18 +437,18 @@ static int test_lorenz_rendering(void)
 
     params = (fractus_attractor_3d_params){
         10.0, 28.0, 8.0 / 3.0, 0.01,
-        1000u, FRACTUS_LORENZ_PROJECTION_XZ,
+        1000u, FRACTUS_FLOW_PROJECTION_XZ,
         35.0, 45.0, 0.0,
         FRACTUS_PALETTE_OFFSET, FRACTUS_PALETTE_SPAN, {0}, FRACTUS_FLOW_LORENZ, 0, 0, 0
     };
 
-    TEST_ASSERT(fractus_fractal_render_lorenz(&fb, &params) == FRACTUS_STATUS_OK, "Lorenz XZ rendering failed");
-    params.projection = FRACTUS_LORENZ_PROJECTION_XY;
-    TEST_ASSERT(fractus_fractal_render_lorenz(&fb, &params) == FRACTUS_STATUS_OK, "Lorenz XY rendering failed");
-    params.projection = FRACTUS_LORENZ_PROJECTION_YZ;
-    TEST_ASSERT(fractus_fractal_render_lorenz(&fb, &params) == FRACTUS_STATUS_OK, "Lorenz YZ rendering failed");
-    params.projection = FRACTUS_LORENZ_PROJECTION_CUSTOM;
-    TEST_ASSERT(fractus_fractal_render_lorenz(&fb, &params) == FRACTUS_STATUS_OK, "Lorenz 3D rendering failed");
+    TEST_ASSERT(fractus_fractal_render_flow(&fb, &params) == FRACTUS_STATUS_OK, "Lorenz XZ rendering failed");
+    params.projection = FRACTUS_FLOW_PROJECTION_XY;
+    TEST_ASSERT(fractus_fractal_render_flow(&fb, &params) == FRACTUS_STATUS_OK, "Lorenz XY rendering failed");
+    params.projection = FRACTUS_FLOW_PROJECTION_YZ;
+    TEST_ASSERT(fractus_fractal_render_flow(&fb, &params) == FRACTUS_STATUS_OK, "Lorenz YZ rendering failed");
+    params.projection = FRACTUS_FLOW_PROJECTION_CUSTOM;
+    TEST_ASSERT(fractus_fractal_render_flow(&fb, &params) == FRACTUS_STATUS_OK, "Lorenz 3D rendering failed");
 
     for (i = 0; i < (uint32_t)(fb.size.height * fb.pitch_pixels); ++i) {
         if (fb.index_pixels[i] != 0u) {
@@ -458,29 +458,29 @@ static int test_lorenz_rendering(void)
     }
     TEST_ASSERT(has_non_zero_pixel == 1, "Lorenz rendering should plot palette indices");
 
-    for (int projection = 0; projection <= FRACTUS_LORENZ_PROJECTION_CUSTOM; ++projection) {
+    for (int projection = 0; projection <= FRACTUS_FLOW_PROJECTION_CUSTOM; ++projection) {
         fractus_attractor_window visible = {0};
-        params.projection = (fractus_lorenz_projection)projection;
+        params.projection = (fractus_flow_projection)projection;
         params.window.enabled = 0;
-        TEST_ASSERT(fractus_fractal_render_lorenz_view(&fb, &params, &visible) == FRACTUS_STATUS_OK &&
+        TEST_ASSERT(fractus_fractal_render_flow_view(&fb, &params, &visible) == FRACTUS_STATUS_OK &&
                     fractus_attractor_window_valid(&visible), "Automatic Lorenz bounds");
         uint8_t original[80 * 60];
         memcpy(original, fb.index_pixels, sizeof(original));
         params.window = visible;
-        TEST_ASSERT(fractus_fractal_render_lorenz(&fb, &params) == FRACTUS_STATUS_OK &&
+        TEST_ASSERT(fractus_fractal_render_flow(&fb, &params) == FRACTUS_STATUS_OK &&
                     !memcmp(original, fb.index_pixels, sizeof(original)), "Reproduce automatic view");
         params.window = (fractus_attractor_window){1, 200, 200.0000001, 300, 300.0000001};
-        TEST_ASSERT(fractus_fractal_render_lorenz(&fb, &params) == FRACTUS_STATUS_OK, "Deep Lorenz zoom");
+        TEST_ASSERT(fractus_fractal_render_flow(&fb, &params) == FRACTUS_STATUS_OK, "Deep Lorenz zoom");
         for (i = 0; i < fb.size.height * fb.pitch_pixels; ++i) {
             TEST_ASSERT(fb.index_pixels[i] == 0, "Off-screen segments must be clipped");
         }
     }
     params.window.ymax = params.window.ymin;
-    TEST_ASSERT(fractus_fractal_render_lorenz(&fb, &params) == FRACTUS_STATUS_INVALID_ARGUMENT, "Invalid limits");
+    TEST_ASSERT(fractus_fractal_render_flow(&fb, &params) == FRACTUS_STATUS_INVALID_ARGUMENT, "Invalid limits");
 
     /* Invalid arguments checks */
-    TEST_ASSERT(fractus_fractal_render_lorenz(NULL, &params) == FRACTUS_STATUS_INVALID_ARGUMENT, "Null framebuffer check failed");
-    TEST_ASSERT(fractus_fractal_render_lorenz(&fb, NULL) == FRACTUS_STATUS_INVALID_ARGUMENT, "Null params check failed");
+    TEST_ASSERT(fractus_fractal_render_flow(NULL, &params) == FRACTUS_STATUS_INVALID_ARGUMENT, "Null framebuffer check failed");
+    TEST_ASSERT(fractus_fractal_render_flow(&fb, NULL) == FRACTUS_STATUS_INVALID_ARGUMENT, "Null params check failed");
 
     fractus_framebuffer_shutdown(&fb);
     return 1;
@@ -915,7 +915,7 @@ int main(void)
     TEST_RUN(test_plasma_rectangular_gradient);
     TEST_RUN(test_plasma_fractint);
     TEST_RUN(test_palette_cycling);
-    TEST_RUN(test_henon_rendering);
+    TEST_RUN(test_map_rendering);
     TEST_RUN(test_lorenz_rendering);
     TEST_REPORT();
 }

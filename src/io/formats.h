@@ -209,8 +209,8 @@ typedef struct fractus_graphic_metadata {
         fractus_biomorph_params biomorph;
         fractus_plasma_params plasma_rectangular;
         fractus_plasma_circular_params plasma_circular;
-        fractus_attractor_2d_params henon;
-        fractus_attractor_3d_params lorenz;
+        fractus_attractor_2d_params map;
+        fractus_attractor_3d_params flow;
         fractus_plasma_params plasma_fractint;
     } params;
 } fractus_graphic_metadata;
@@ -247,12 +247,12 @@ fractus_graphic_metadata fractus_graphic_metadata_from_plasma_fractint(
     const fractus_plasma_params *params,
     uint32_t width,
     uint32_t height);
-fractus_graphic_metadata fractus_graphic_metadata_from_henon(
+fractus_graphic_metadata fractus_graphic_metadata_from_map(
     const fractus_attractor_2d_params *params,
     uint32_t width,
     uint32_t height);
 
-fractus_graphic_metadata fractus_graphic_metadata_from_lorenz(
+fractus_graphic_metadata fractus_graphic_metadata_from_flow(
     const fractus_attractor_3d_params *params,
     uint32_t width,
     uint32_t height);

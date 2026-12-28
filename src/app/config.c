@@ -263,7 +263,7 @@ void fractus_app_reset_fractal_parameters(
             8.0 / 3.0,
             0.01,
             10000u,
-            FRACTUS_LORENZ_PROJECTION_XZ,
+            FRACTUS_FLOW_PROJECTION_XZ,
             0.0,
             0.0,
             0.0,
