@@ -55,29 +55,29 @@ const char *fractus_app_attractor_method_name(fractus_app_attractor_method metho
 {
     switch (method) {
     case FRACTUS_APP_ATTRACTOR_METHOD_LORENZ:
-        return "Lorenz";
+        return "Edward N. Lorenz";
     case FRACTUS_APP_ATTRACTOR_METHOD_HENON:
-        return "Hénon";
+        return "Michel Hénon";
     case FRACTUS_APP_ATTRACTOR_METHOD_ROSSLER:
-        return "Rossler";
+        return "Otto E. Roessler";
     case FRACTUS_APP_ATTRACTOR_METHOD_IKEDA:
-        return "Ikeda";
+        return "Kensuke Ikeda";
     case FRACTUS_APP_ATTRACTOR_METHOD_GUMOWSKI_MIRA:
-        return "Gumowski-Mira";
+        return "Igor Gumowski y Christian Mira";
     case FRACTUS_APP_ATTRACTOR_METHOD_AIZAWA:
-        return "Aizawa";
+        return "Yoji Aizawa";
     case FRACTUS_APP_ATTRACTOR_METHOD_PETER_DE_JONG:
         return "Peter de Jong";
     case FRACTUS_APP_ATTRACTOR_METHOD_PICKOVER:
-        return "Pickover";
+        return "Clifford A. Pickover";
     case FRACTUS_APP_ATTRACTOR_METHOD_TINKERBELL:
         return "Tinkerbell";
     case FRACTUS_APP_ATTRACTOR_METHOD_THOMAS:
-        return "Thomas";
+        return "René Thomas";
     case FRACTUS_APP_ATTRACTOR_METHOD_LOZI:
-        return "Lozi";
+        return "René Lozi";
     case FRACTUS_APP_ATTRACTOR_METHOD_SVENSSON:
-        return "Svensson";
+        return "Johnny Svensson";
     case FRACTUS_APP_ATTRACTOR_METHOD_NONE:
     case FRACTUS_APP_ATTRACTOR_METHOD_COUNT:
     default:
@@ -313,6 +313,7 @@ static fractus_status fractus_app_render_attractors_base(
         fractus_app_attractor_method method = dialog->methods[i];
         int draw_active = is_config_view ? method == selected_method : active_index == (int)i;
         fractus_app_menu_entry entry = {method_bounds(i), 8u, is_config_view && !draw_active ? 7u : 0u,
+            method == FRACTUS_APP_ATTRACTOR_METHOD_GUMOWSKI_MIRA ? "I. Gumowski y C. Mira" :
             fractus_app_attractor_method_name(method)};
 
         if (fractus_ui_draw_button(framebuffer, fonts, &entry, draw_active) != FRACTUS_STATUS_OK) {

@@ -922,12 +922,12 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
     case FRACTUS_GRAPHIC_KIND_IKEDA:
     case FRACTUS_GRAPHIC_KIND_HENON:
         (void)snprintf(title, sizeof(title), "Atractor de %s", metadata->kind == FRACTUS_GRAPHIC_KIND_TINKERBELL ? "Tinkerbell" :
-            metadata->kind == FRACTUS_GRAPHIC_KIND_LOZI ? "Lozi" :
-            metadata->kind == FRACTUS_GRAPHIC_KIND_SVENSSON ? "Svensson" :
-            metadata->kind == FRACTUS_GRAPHIC_KIND_PICKOVER ? "Pickover" :
+            metadata->kind == FRACTUS_GRAPHIC_KIND_LOZI ? "René Lozi" :
+            metadata->kind == FRACTUS_GRAPHIC_KIND_SVENSSON ? "Johnny Svensson" :
+            metadata->kind == FRACTUS_GRAPHIC_KIND_PICKOVER ? "Clifford A. Pickover" :
             metadata->kind == FRACTUS_GRAPHIC_KIND_PETER_DE_JONG ? "Peter de Jong" :
-            metadata->kind == FRACTUS_GRAPHIC_KIND_GUMOWSKI_MIRA ? "Gumowski-Mira" :
-            metadata->kind == FRACTUS_GRAPHIC_KIND_IKEDA ? "Ikeda" : "Henon");
+            metadata->kind == FRACTUS_GRAPHIC_KIND_GUMOWSKI_MIRA ? "Igor Gumowski y Christian Mira" :
+            metadata->kind == FRACTUS_GRAPHIC_KIND_IKEDA ? "Kensuke Ikeda" : "Michel Hénon");
         (void)snprintf(lines[line_count++], sizeof(lines[0]), "Resolucion: %ux%u", (unsigned)metadata->width, (unsigned)metadata->height);
         if (fractus_map_has_four_coefficients(metadata->params.henon.kind))
             (void)snprintf(lines[line_count++], sizeof(lines[0]), "a: %.6g | b: %.6g | c: %.6g | d: %.6g",
@@ -950,9 +950,9 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
     case FRACTUS_GRAPHIC_KIND_ROSSLER:
     case FRACTUS_GRAPHIC_KIND_LORENZ:
         (void)snprintf(title, sizeof(title), "Atractor de %s (3D)",
-            metadata->kind == FRACTUS_GRAPHIC_KIND_THOMAS ? "Thomas" :
-            metadata->kind == FRACTUS_GRAPHIC_KIND_AIZAWA ? "Aizawa" :
-            metadata->kind == FRACTUS_GRAPHIC_KIND_ROSSLER ? "Rossler" : "Lorenz");
+            metadata->kind == FRACTUS_GRAPHIC_KIND_THOMAS ? "René Thomas" :
+            metadata->kind == FRACTUS_GRAPHIC_KIND_AIZAWA ? "Yoji Aizawa" :
+            metadata->kind == FRACTUS_GRAPHIC_KIND_ROSSLER ? "Otto E. Roessler" : "Edward N. Lorenz");
         (void)snprintf(lines[line_count++], sizeof(lines[0]), "Resolucion: %ux%u", (unsigned)metadata->width, (unsigned)metadata->height);
         if (metadata->kind == FRACTUS_GRAPHIC_KIND_THOMAS)
             (void)snprintf(lines[line_count++], sizeof(lines[0]), "b: %.6f", metadata->params.lorenz.rho);
