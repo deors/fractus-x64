@@ -26,7 +26,7 @@ Cualquier diálogo nuevo que se añada a la aplicación en el futuro debe constr
 | Tipo de Diálogo | Ancho ($W$) | Origen $x_0$ | Rango Horizontal ($X_1 \dots X_2$) | Margen a Pantalla |
 |---|---|---|---|---|
 | **Diálogo Estándar (Parámetros / Config)** | **$370\text{ px}$** | `135` | `135 .. 504` | $135\text{ px}$ izq. / $135\text{ px}$ dcha. |
-| **Atractores Dinámicos (Lorenz + 3D)** | **$410\text{ px}$** | `115` | `115 .. 524` | $115\text{ px}$ izq. / $115\text{ px}$ dcha. |
+| **Atractores 3D y Atractores 2D** | **608 px** | 16 | 16 .. 623 | 16 px a cada lado |
 | **Diálogo de Selección / Modo de Vídeo** | **$320\text{ px}$** | `160` | `160 .. 479` | $160\text{ px}$ izq. / $160\text{ px}$ dcha. |
 | **Selector de Archivos / Cargar** | **$300\text{ px}$** | `170` | `170 .. 469` | $170\text{ px}$ izq. / $170\text{ px}$ dcha. |
 | **Diálogo de Error / Notificación Simple** | **$340\text{ px}$** | `150` | `150 .. 489` | $150\text{ px}$ izq. / $150\text{ px}$ dcha. |
@@ -106,12 +106,13 @@ Cualquier diálogo nuevo que se añada a la aplicación en el futuro debe constr
   * Campos numéricos: `x0 + 189` ($324$), ancho $73\text{ px}$, alto **$20\text{ px}$**.
   * Botón `[-]`: `[x0 + 269, x0 + 309]` ($[404, 444]$), ancho $40\text{ px}$, alto **$20\text{ px}$**.
   * Botón `[+]`: `[x0 + 314, x0 + 354]` ($[449, 489]$), ancho $40\text{ px}$, alto **$20\text{ px}$**. Margen derecho al panel de 10 px (`364 - 354 = 10`).
-* **Dimensiones para Atractores Dinámicos (Panel derecho $W=281$, ancho ventana 410, $x_0 = 115$):**
-  * Panel derecho: `[x0 + 123, x0 + 404]`.
+* **Dimensiones para Atractores 3D y Atractores 2D (Panel central $W=281$, ancho ventana 608, $x_0 = 16$):**
+  * Panel central: `[x0 + 123, x0 + 404]`.
   * Etiquetas: `x0 + 133` (margen izq. 10 px).
   * Campos numéricos: `[x0 + 264, x0 + 324]`, ancho $60\text{ px}$.
   * Botón `[-]`: `[x0 + 329, x0 + 359]`, ancho $30\text{ px}$.
   * Botón `[+]`: `[x0 + 364, x0 + 394]`, ancho $30\text{ px}$ (margen dcho. 10 px al borde `404`).
+  * En 3D, Thomas amplía el campo de `b` a 80 px desde `x0 + 244` para mostrar seis decimales. Aizawa distribuye sus seis coeficientes en dos columnas de tres campos de 54 px, en `x0 + 149` y `x0 + 286`.
 * **Gestión de Foco:** Solo un campo editable puede tener foco a la vez. Al interactuar con otros controles, el campo activo consolida su valor y cierra la edición.
 
 ### Botones Inferiores de Acción
@@ -121,7 +122,7 @@ Cualquier diálogo nuevo que se añada a la aplicación en el futuro debe constr
     * Botón izquierdo: `[x0 + Δx, x0 + Δx + 100]`.
     * Botón derecho: `[x0 + Δx + 120, x0 + Δx + 220]`.
   * En ventanas de $W = 370$ ($x_0 = 135$): `[x0 + 75, x0 + 175]` y `[x0 + 195, x0 + 295]`.
-  * En ventanas de $W = 410$ ($x_0 = 115$): `[x0 + 95, x0 + 195]` and `[x0 + 215, x0 + 315]`.
+  * En ventanas de $W = 608$ ($x_0 = 16$): `[x0 + 194, x0 + 294]` and `[x0 + 314, x0 + 414]`.
   * En ventanas de $W = 320$ ($x_0 = 160$): `[x0 + 50, x0 + 150]` and `[x0 + 170, x0 + 270]`.
 * **Botón Único Centrado ("Aceptar" / "Volver"):**
   * Ancho $100\text{ px}$ centrado en la ventana: $\Delta x = (W - 100)/2$.
@@ -146,7 +147,8 @@ Todos los diálogos de la aplicación cumplen con la arquitectura relativa $(x_0
 | **Julia** | `src/app/julia.c` | `(135, 44)` | `(135, 44, 504, 434)` | $370 \times 391\text{ px}$ | `y0+32 .. y0+72` | `y0+80 .. y0+334` | `y0+342` | `y0+360 .. y0+380` | $44\text{ px} / 45\text{ px}$ |
 | **Biomorfos** | `src/app/biomorphs.c` | `(135, 30)` | `(135, 30, 504, 448)` | $370 \times 419\text{ px}$ | `y0+32 .. y0+362` | — (1 panel) | `y0+370` | `y0+388 .. y0+408` | $30\text{ px} / 31\text{ px}$ |
 | **Plasmas** | `src/app/plasma.c` | `(135, 115)` | `(135, 115, 504, 363)` | $370 \times 249\text{ px}$ | `y0+32 .. y0+72` | `y0+80 .. y0+178` | `y0+186, y0+200` | `y0+218 .. y0+238` | $115\text{ px} / 116\text{ px}$ |
-| **Atractores Dinámicos** | `src/app/attractors.c` | `(115, 55)` | `(115, 55, 524, 425)` | $410 \times 371\text{ px}$ | `y0+32 .. y0+314` (izq) | `y0+32 .. y0+314` (dcha) | `y0+322` | `y0+340 .. y0+360` | $55\text{ px} / 55\text{ px}$ |
+| **Atractores 3D** | `src/app/attractors.c` | `(16, 55)` | `(16, 55, 623, 425)` | $608 \times 371\text{ px}$ | `y0+32 .. y0+314` (izq) | `y0+32 .. y0+314` (centro y dcha) | `y0+322` | `y0+340 .. y0+360` | $55\text{ px} / 55\text{ px}$ |
+| **Atractores 2D** | `src/app/attractors.c` | `(16, 55)` | `(16, 55, 623, 425)` | $608 \times 371\text{ px}$ | `y0+32 .. y0+314` (izq) | `y0+32 .. y0+314` (centro y dcha) | `y0+322` | `y0+340 .. y0+360` | $55\text{ px} / 55\text{ px}$ |
 | **Parámetros de conjuntos (1/2)** | `src/app/config.c` | `(135, 106)` | `(135, 106, 504, 372)` | $370 \times 267\text{ px}$ | `y0+32 .. y0+104` | `y0+112 .. y0+210` | `y0+218` | `y0+236 .. y0+256` | $106\text{ px} / 107\text{ px}$ |
 | **Parámetros de conjuntos (2/2)** | `src/app/config.c` | `(135, 66)` | `(135, 66, 504, 412)` | $370 \times 347\text{ px}$ | `y0+32 .. y0+104` | `y0+112 .. y0+184` / `P3: y0+192 .. y0+290` | `y0+298` | `y0+316 .. y0+336` | $66\text{ px} / 67\text{ px}$ |
 | **Modo de Vídeo** | `src/app/config.c` | `(160, 86)` | `(160, 86, 479, 393)` | $320 \times 308\text{ px}$ | `y0+32 .. y0+251` | — (1 panel) | `y0+259` | `y0+277 .. y0+297` | $86\text{ px} / 86\text{ px}$ |
@@ -156,3 +158,23 @@ Todos los diálogos de la aplicación cumplen con la arquitectura relativa $(x_0
 | **Diálogo de Error** | `src/app/app.c` | `(150, 187)` | `(150, 187, 489, 291)` | $340 \times 105\text{ px}$ | — (sin panel) | — | — | `y0+74 .. y0+94` | $187\text{ px} / 188\text{ px}$ |
 | **Aviso de configuración** | `src/app/app.c` | `(150, 181)` | `(150, 181, 489, 297)` | $340 \times 117\text{ px}$ | — (sin panel) | — | `y0+36 .. y0+64` | `y0+86 .. y0+106` | $181\text{ px} / 182\text{ px}$ |
 
+### Menú principal y diálogos de atractores
+
+En `src/app/navigation.c`, el grupo «Tipos de conjuntos» ocupa el rectángulo `(5, 60, 318, 295)`. Después de Plasma se muestran dos botones de ancho completo. Las cinco opciones siguientes bajan 20 px y la última, IFS, termina en `y = 290`.
+
+| Botón y título del diálogo | Rectángulo del botón | Métodos en orden de aparición |
+|---|---|---|
+| **Atractores 3D** | `(10, 150, 312, 170)` | Lorenz, Rössler, Aizawa, Thomas |
+| **Atractores 2D** | `(10, 170, 312, 190)` | Hénon, Ikeda, Gumowski-Mira, Peter de Jong, Pickover, Tinkerbell, Svensson |
+
+Ambos diálogos usan la misma presentación en `src/app/attractors.c`. Las listas `methods_3d` y `methods_2d` determinan el orden de los botones y las zonas de clic. Las posiciones siguientes son absolutas en la pantalla lógica de 640 × 480 px.
+
+* **Selector izquierdo.** «Tipo de atractor» ocupa `x = 21..131`, `y = 87..369`. Los botones ocupan `x = 27..125`, miden 20 px de alto y empiezan en `y = 99` con un avance de 24 px por fila. El espacio sobrante queda libre y sin zonas de clic.
+* **Panel central.** Al elegir un método aparece «Parámetros del atractor de …» en `x = 139..420`, `y = 87..369`. El método activo queda pulsado y los demás se muestran en gris. En 2D se indica el exponente del número de puntos y su equivalencia en gris. En 3D se muestran el paso de integración, las iteraciones, la proyección y los ángulos.
+* **Pie y navegación.** En `y = 377` la ayuda invita a elegir un método y, al configurarlo, explica la tecla **A** para la estela. «Dibujar» permanece desactivado hasta elegir un método. «Cancelar» o **Esc** vuelve de la configuración al selector del mismo grupo y, desde allí, al menú principal.
+
+### Encuadre común de atractores
+
+El panel derecho de `src/app/attractor_view.c` ocupa `x = 428..618`. «Encuadre inicial» ocupa `y = 87..293` y «Zoom en el dibujo» ocupa `y = 301..369`, con 8 px de separación. Los botones de radio permiten mostrar todo el atractor o definir los límites de los ejes visibles.
+
+En 2D los ejes son X-Y. En 3D se usan X-Z, X-Y o Y-Z según el plano elegido. La vista 3D personalizada usa U-V y mantiene el aviso gris «U y V son los ejes de la proyección 3D» en la misma posición con ambos modos de encuadre.

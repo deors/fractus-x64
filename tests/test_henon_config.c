@@ -115,12 +115,26 @@ int main(void)
     CHECK(fractus_ui_init(&state.ui, size) == FRACTUS_STATUS_OK);
     CHECK(fractus_font_library_load_archive(&state.fonts, FRACTUS_FONT_PATH) == FRACTUS_STATUS_OK);
     CHECK(fractus_config_init_default(&state.config) == FRACTUS_STATUS_OK);
-    state.view = FRACTUS_APP_VIEW_ATTRACTORS_MENU;
+    state.view = FRACTUS_APP_VIEW_MAIN_MENU;
     state.running = 1;
+    click(&state, 100, 160);
+    CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_3D_MENU);
+    click(&state, 55, 205);
+    CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_3D_MENU);
+    click(&state, 55, 133);
+    CHECK(state.attractor_selected_method == FRACTUS_APP_ATTRACTOR_METHOD_ROSSLER);
+    press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
+    CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_3D_MENU);
+    click(&state, 380, 405);
+    CHECK(state.view == FRACTUS_APP_VIEW_MAIN_MENU);
+    click(&state, 100, 180);
+    CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_2D_MENU);
+    click(&state, 55, 277);
+    CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_2D_MENU);
     state.henon_params = (fractus_attractor_2d_params){1.4, 0.3, 0, 0, 1000, 100000, 1, 255, {0}, FRACTUS_MAP_HENON, 0, 0, 0};
     state.lorenz_params.sigma = 10.0;
 
-    click(&state, 55, 133);
+    click(&state, 55, 109);
     CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_CONFIG);
     CHECK(state.attractor_selected_method == FRACTUS_APP_ATTRACTOR_METHOD_HENON);
     char *exponent = state.attractor_fields.henon[2].text;
@@ -140,16 +154,16 @@ int main(void)
     CHECK(state.view == FRACTUS_APP_VIEW_HENON);
     CHECK(state.henon_params.iterations == UINT64_C(1000000000000));
     /* Return to the form without starting the trillion-point render. */
-    state.view = FRACTUS_APP_VIEW_ATTRACTORS_MENU;
-    click(&state, 55, 133);
+    state.view = FRACTUS_APP_VIEW_ATTRACTORS_2D_MENU;
+    click(&state, 55, 109);
     CHECK(strcmp(exponent, "12") == 0);
     strcpy(exponent, "5");
     press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
-    CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_MENU);
+    CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_2D_MENU);
     CHECK(state.henon_params.iterations == FRACTUS_HENON_MAX_STEPS);
     state.henon_params.iterations = 100000;
 
-    click(&state, 55, 133);
+    click(&state, 55, 109);
     click(&state, 393, 165);
     strcpy(state.attractor_fields.henon[0].text, "-2");
     click(&state, 260, 405);
@@ -194,8 +208,8 @@ int main(void)
     press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
     CHECK(state.view != FRACTUS_APP_VIEW_HENON);
 
-    state.view = FRACTUS_APP_VIEW_ATTRACTORS_MENU;
-    click(&state, 55, 133);
+    state.view = FRACTUS_APP_VIEW_ATTRACTORS_2D_MENU;
+    click(&state, 55, 109);
     CHECK(!state.attractor_fields.panel.manual);
     click(&state, 460, 137);
     CHECK(state.attractor_fields.panel.manual);
@@ -231,7 +245,7 @@ int main(void)
     CHECK(state.zoom_history.count == 1 && state.attractor_visible.xmin == -0.7 && state.attractor_visible.ymax == 0.1);
 
     press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
-    state.view = FRACTUS_APP_VIEW_ATTRACTORS_MENU;
+    state.view = FRACTUS_APP_VIEW_ATTRACTORS_3D_MENU;
     state.lorenz_params = (fractus_attractor_3d_params){
         10, 28, 8.0 / 3.0, 0.01, 10000, FRACTUS_LORENZ_PROJECTION_XZ,
         0, 0, 0, 0, 256, {0}, FRACTUS_FLOW_LORENZ, 0, 0, 0};
@@ -347,8 +361,8 @@ int main(void)
     CHECK(!state.lorenz_cache.samples && !state.lorenz_cache.trail && !state.lorenz_animating);
     CHECK(memcmp(&original, &fb->palette, sizeof(original)) == 0);
 
-    state.view = FRACTUS_APP_VIEW_ATTRACTORS_MENU;
-    click(&state, 55, 157);
+    state.view = FRACTUS_APP_VIEW_ATTRACTORS_3D_MENU;
+    click(&state, 55, 133);
     CHECK(state.attractor_selected_method == FRACTUS_APP_ATTRACTOR_METHOD_ROSSLER);
     CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_CONFIG && state.lorenz_pending.kind == FRACTUS_FLOW_ROSSLER);
     CHECK(state.lorenz_pending.sigma == 0.2 && state.lorenz_pending.rho == 0.2 && state.lorenz_pending.beta == 5.7);
@@ -382,8 +396,8 @@ int main(void)
     press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
     CHECK(!state.lorenz_cache.samples);
 
-    state.view = FRACTUS_APP_VIEW_ATTRACTORS_MENU;
-    click(&state, 55, 181);
+    state.view = FRACTUS_APP_VIEW_ATTRACTORS_2D_MENU;
+    click(&state, 55, 133);
     CHECK(state.attractor_selected_method == FRACTUS_APP_ATTRACTOR_METHOD_IKEDA);
     CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_CONFIG && !state.attractor_fields.panel.manual);
     CHECK(strcmp(state.attractor_fields.henon[2].text, "6") == 0);
@@ -400,8 +414,8 @@ int main(void)
     press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
     press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
 
-    state.view = FRACTUS_APP_VIEW_ATTRACTORS_MENU;
-    click(&state, 55, 205);
+    state.view = FRACTUS_APP_VIEW_ATTRACTORS_2D_MENU;
+    click(&state, 55, 157);
     CHECK(state.attractor_selected_method == FRACTUS_APP_ATTRACTOR_METHOD_GUMOWSKI_MIRA);
     CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_CONFIG && !state.attractor_fields.panel.manual);
     CHECK(strcmp(state.attractor_fields.henon[3].text, "6") == 0);
@@ -417,8 +431,8 @@ int main(void)
     CHECK(check_map_trail(&state) == 0);
     press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
 
-    state.view = FRACTUS_APP_VIEW_ATTRACTORS_MENU;
-    click(&state, 55, 229);
+    state.view = FRACTUS_APP_VIEW_ATTRACTORS_3D_MENU;
+    click(&state, 55, 157);
     CHECK(state.attractor_selected_method == FRACTUS_APP_ATTRACTOR_METHOD_AIZAWA);
     CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_CONFIG && !state.attractor_fields.panel.manual);
     CHECK(state.lorenz_pending.kind == FRACTUS_FLOW_AIZAWA && state.lorenz_pending.d == 3.5);
@@ -436,8 +450,8 @@ int main(void)
     press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
     CHECK(!state.lorenz_cache.samples && !state.lorenz_cache.trail);
 
-    state.view = FRACTUS_APP_VIEW_ATTRACTORS_MENU;
-    click(&state, 55, 253);
+    state.view = FRACTUS_APP_VIEW_ATTRACTORS_2D_MENU;
+    click(&state, 55, 181);
     CHECK(state.attractor_selected_method == FRACTUS_APP_ATTRACTOR_METHOD_PETER_DE_JONG);
     CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_CONFIG && !state.attractor_fields.panel.manual);
     CHECK(strcmp(state.attractor_fields.henon[4].text, "6") == 0);
@@ -453,8 +467,8 @@ int main(void)
     CHECK(check_pan(&state) == 0);
     press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
 
-    state.view = FRACTUS_APP_VIEW_ATTRACTORS_MENU;
-    click(&state, 55, 277);
+    state.view = FRACTUS_APP_VIEW_ATTRACTORS_2D_MENU;
+    click(&state, 55, 205);
     CHECK(state.attractor_selected_method == FRACTUS_APP_ATTRACTOR_METHOD_PICKOVER);
     CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_CONFIG && !state.attractor_fields.panel.manual);
     CHECK(strcmp(state.attractor_fields.henon[4].text, "6") == 0);
@@ -472,8 +486,8 @@ int main(void)
     CHECK(check_pan(&state) == 0);
     press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
 
-    state.view = FRACTUS_APP_VIEW_ATTRACTORS_MENU;
-    click(&state, 55, 301);
+    state.view = FRACTUS_APP_VIEW_ATTRACTORS_2D_MENU;
+    click(&state, 55, 229);
     CHECK(state.attractor_selected_method == FRACTUS_APP_ATTRACTOR_METHOD_TINKERBELL);
     CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_CONFIG && !state.attractor_fields.panel.manual);
     CHECK(strcmp(state.attractor_fields.henon[4].text, "6") == 0);
@@ -490,8 +504,8 @@ int main(void)
     CHECK(check_pan(&state) == 0);
     press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
 
-    state.view = FRACTUS_APP_VIEW_ATTRACTORS_MENU;
-    click(&state, 55, 325);
+    state.view = FRACTUS_APP_VIEW_ATTRACTORS_3D_MENU;
+    click(&state, 55, 181);
     CHECK(state.attractor_selected_method == FRACTUS_APP_ATTRACTOR_METHOD_THOMAS);
     CHECK(strcmp(state.attractor_fields.lorenz.rho.text, "0.208186") == 0);
     click(&state, 393, 113);
@@ -506,8 +520,8 @@ int main(void)
     CHECK(state.lorenz_animating && state.lorenz_cache.trail);
     press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
 
-    state.view = FRACTUS_APP_VIEW_ATTRACTORS_MENU;
-    click(&state, 55, 349);
+    state.view = FRACTUS_APP_VIEW_ATTRACTORS_2D_MENU;
+    click(&state, 55, 253);
     CHECK(state.attractor_selected_method == FRACTUS_APP_ATTRACTOR_METHOD_SVENSSON);
     CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_CONFIG && !state.attractor_fields.panel.manual);
     CHECK(strcmp(state.attractor_fields.henon[4].text, "6") == 0);

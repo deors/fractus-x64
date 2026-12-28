@@ -14,7 +14,8 @@ enum main_menu_index {
     MENU_JULIA,
     MENU_BIOMORPH,
     MENU_PLASMA,
-    MENU_ATTRACTORS,
+    MENU_ATTRACTORS_3D,
+    MENU_ATTRACTORS_2D,
     MENU_SIMPLE_CURVES,
     MENU_OTHER_FRACTALS,
     MENU_NATURAL_MODELS,
@@ -46,12 +47,13 @@ static const fractus_app_menu_entry fractus_app_main_menu_controls[MENU_COUNT] =
     [MENU_JULIA] = {FRACTUS_APP_RECT(10, 90, 312, 110), 11u, 0u, "Conjuntos de Gaston Julia"},
     [MENU_BIOMORPH] = {FRACTUS_APP_RECT(10, 110, 312, 130), 11u, 0u, "Biomorfos de Clifford A. Pickover"},
     [MENU_PLASMA] = {FRACTUS_APP_RECT(10, 130, 312, 150), 11u, 0u, "Fractales por el método de plasma"},
-    [MENU_ATTRACTORS] = {FRACTUS_APP_RECT(10, 150, 312, 170), 11u, 0u, "Atractores dinámicos"},
-    [MENU_SIMPLE_CURVES] = {FRACTUS_APP_RECT(10, 170, 312, 190), 11u, 0u, "Curvas fractales sencillas"},
-    [MENU_OTHER_FRACTALS] = {FRACTUS_APP_RECT(10, 190, 312, 210), 11u, 0u, "Otros conjuntos fractales"},
-    [MENU_NATURAL_MODELS] = {FRACTUS_APP_RECT(10, 210, 312, 230), 11u, 0u, "Modelos fractales naturales"},
-    [MENU_L_SYSTEMS] = {FRACTUS_APP_RECT(10, 230, 312, 250), 11u, 0u, "Lenguajes 0-L"},
-    [MENU_IFS] = {FRACTUS_APP_RECT(10, 250, 312, 270), 11u, 0u, "Sistemas de función iterada (IFS)"},
+    [MENU_ATTRACTORS_3D] = {FRACTUS_APP_RECT(10, 150, 312, 170), 11u, 0u, "Atractores 3D"},
+    [MENU_ATTRACTORS_2D] = {FRACTUS_APP_RECT(10, 170, 312, 190), 11u, 0u, "Atractores 2D"},
+    [MENU_SIMPLE_CURVES] = {FRACTUS_APP_RECT(10, 190, 312, 210), 11u, 0u, "Curvas fractales sencillas"},
+    [MENU_OTHER_FRACTALS] = {FRACTUS_APP_RECT(10, 210, 312, 230), 11u, 0u, "Otros conjuntos fractales"},
+    [MENU_NATURAL_MODELS] = {FRACTUS_APP_RECT(10, 230, 312, 250), 11u, 0u, "Modelos fractales naturales"},
+    [MENU_L_SYSTEMS] = {FRACTUS_APP_RECT(10, 250, 312, 270), 11u, 0u, "Lenguajes 0-L"},
+    [MENU_IFS] = {FRACTUS_APP_RECT(10, 270, 312, 290), 11u, 0u, "Sistemas de función iterada (IFS)"},
     [MENU_LOAD_GRAPHIC] = {FRACTUS_APP_RECT(327, 70, 629, 90), 3u, 15u, "Cargar un dibujo"},
     [MENU_SAVE_NEXT_GRAPHIC] = {FRACTUS_APP_RECT(327, 90, 629, 110), 3u, 15u, "Grabar automáticamente el dibujo siguiente"},
     [MENU_LOAD_PALETTE] = {FRACTUS_APP_RECT(327, 130, 629, 150), 3u, 15u, "Cargar una paleta"},
@@ -85,7 +87,7 @@ static fractus_status fractus_app_draw_main_menu_frame(
         fractus_ui_draw_frame(framebuffer, 4, 4, 635, 52) != FRACTUS_STATUS_OK ||
         fractus_ui_draw_text_centered(framebuffer, fonts, FRACTUS_FONT_FRANCE, 320, 5, 0u, "Fractus-x64") != FRACTUS_STATUS_OK ||
         fractus_ui_draw_text_centered(framebuffer, fonts, FRACTUS_FONT_ARIAL, 320, 30, 0u, "Dibujo de conjuntos fractales") != FRACTUS_STATUS_OK ||
-        fractus_ui_draw_group_box(framebuffer, fonts, 5, 60, 318, 275, 8u, 0u, "Tipos de conjuntos") != FRACTUS_STATUS_OK ||
+        fractus_ui_draw_group_box(framebuffer, fonts, 5, 60, 318, 295, 8u, 0u, "Tipos de conjuntos") != FRACTUS_STATUS_OK ||
         fractus_ui_draw_group_box(framebuffer, fonts, 322, 60, 635, 316, 8u, 0u, "Gráficos y colores") != FRACTUS_STATUS_OK ||
         fractus_ui_draw_group_box(framebuffer, fonts, 322, 324, 635, 420, 8u, 0u, "Configuración por defecto") != FRACTUS_STATUS_OK) {
         return FRACTUS_STATUS_ERROR;
@@ -274,9 +276,10 @@ fractus_status fractus_app_run_main_menu_view(
             *view = FRACTUS_APP_VIEW_BIOMORPH_CONFIG;
         } else if (selected_menu == MENU_PLASMA) {
             *view = FRACTUS_APP_VIEW_PLASMA_MENU;
-        } else if (selected_menu == MENU_ATTRACTORS) {
+        } else if (selected_menu == MENU_ATTRACTORS_3D || selected_menu == MENU_ATTRACTORS_2D) {
             *attractor_selected_method = FRACTUS_APP_ATTRACTOR_METHOD_NONE;
-            *view = FRACTUS_APP_VIEW_ATTRACTORS_MENU;
+            *view = selected_menu == MENU_ATTRACTORS_3D ?
+                FRACTUS_APP_VIEW_ATTRACTORS_3D_MENU : FRACTUS_APP_VIEW_ATTRACTORS_2D_MENU;
         } else if (selected_menu == MENU_VIDEO) {
             *config_draft = *config;
             *view = FRACTUS_APP_VIEW_VIDEO_CONFIG;

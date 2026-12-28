@@ -8,19 +8,47 @@
 static const int32_t attractor_x0 = 16;
 static const int32_t attractor_y0 = 55;
 
-static const fractus_app_menu_entry fractus_app_attractor_method_buttons[] = {
-    {FRACTUS_APP_RECT(attractor_x0 + 11, attractor_y0 + 44, attractor_x0 + 109, attractor_y0 + 64), 8u, 0u, "Lorenz"},
-    {FRACTUS_APP_RECT(attractor_x0 + 11, attractor_y0 + 68, attractor_x0 + 109, attractor_y0 + 88), 8u, 0u, "Hénon"},
-    {FRACTUS_APP_RECT(attractor_x0 + 11, attractor_y0 + 92, attractor_x0 + 109, attractor_y0 + 112), 8u, 0u, "Rossler"},
-    {FRACTUS_APP_RECT(attractor_x0 + 11, attractor_y0 + 116, attractor_x0 + 109, attractor_y0 + 136), 8u, 0u, "Ikeda"},
-    {FRACTUS_APP_RECT(attractor_x0 + 11, attractor_y0 + 140, attractor_x0 + 109, attractor_y0 + 160), 8u, 0u, "Gumowski-Mira"},
-    {FRACTUS_APP_RECT(attractor_x0 + 11, attractor_y0 + 164, attractor_x0 + 109, attractor_y0 + 184), 8u, 0u, "Aizawa"},
-    {FRACTUS_APP_RECT(attractor_x0 + 11, attractor_y0 + 188, attractor_x0 + 109, attractor_y0 + 208), 8u, 0u, "Peter de Jong"},
-    {FRACTUS_APP_RECT(attractor_x0 + 11, attractor_y0 + 212, attractor_x0 + 109, attractor_y0 + 232), 8u, 0u, "Pickover"},
-    {FRACTUS_APP_RECT(attractor_x0 + 11, attractor_y0 + 236, attractor_x0 + 109, attractor_y0 + 256), 8u, 0u, "Tinkerbell"},
-    {FRACTUS_APP_RECT(attractor_x0 + 11, attractor_y0 + 260, attractor_x0 + 109, attractor_y0 + 280), 8u, 0u, "Thomas"},
-    {FRACTUS_APP_RECT(attractor_x0 + 11, attractor_y0 + 284, attractor_x0 + 109, attractor_y0 + 304), 8u, 0u, "Svensson"}
+typedef struct attractor_dialog {
+    const char *title;
+    const fractus_app_attractor_method *methods;
+    size_t count;
+} attractor_dialog;
+
+static const fractus_app_attractor_method methods_3d[] = {
+    FRACTUS_APP_ATTRACTOR_METHOD_LORENZ,
+    FRACTUS_APP_ATTRACTOR_METHOD_ROSSLER,
+    FRACTUS_APP_ATTRACTOR_METHOD_AIZAWA,
+    FRACTUS_APP_ATTRACTOR_METHOD_THOMAS
 };
+static const attractor_dialog dialog_3d = {
+    "Atractores 3D", methods_3d, FRACTUS_APP_ARRAY_COUNT(methods_3d)
+};
+
+static const fractus_app_attractor_method methods_2d[] = {
+    FRACTUS_APP_ATTRACTOR_METHOD_HENON,
+    FRACTUS_APP_ATTRACTOR_METHOD_IKEDA,
+    FRACTUS_APP_ATTRACTOR_METHOD_GUMOWSKI_MIRA,
+    FRACTUS_APP_ATTRACTOR_METHOD_PETER_DE_JONG,
+    FRACTUS_APP_ATTRACTOR_METHOD_PICKOVER,
+    FRACTUS_APP_ATTRACTOR_METHOD_TINKERBELL,
+    FRACTUS_APP_ATTRACTOR_METHOD_SVENSSON
+};
+static const attractor_dialog dialog_2d = {
+    "Atractores 2D", methods_2d, FRACTUS_APP_ARRAY_COUNT(methods_2d)
+};
+
+static fractus_rect_i32 method_bounds(size_t row)
+{
+    int32_t top = attractor_y0 + 44 + 24 * (int32_t)row;
+    return (fractus_rect_i32)FRACTUS_APP_RECT(attractor_x0 + 11, top, attractor_x0 + 109, top + 20);
+}
+
+static fractus_rect_i32 selected_bounds(const attractor_dialog *dialog, fractus_app_attractor_method method)
+{
+    for (size_t i = 0; i < dialog->count; ++i)
+        if (dialog->methods[i] == method) return method_bounds(i);
+    return (fractus_rect_i32){0};
+}
 
 const char *fractus_app_attractor_method_name(fractus_app_attractor_method method)
 {
@@ -247,13 +275,13 @@ static size_t fractus_app_build_lorenz_config_entries(
 static fractus_status fractus_app_render_attractors_base(
     fractus_framebuffer *framebuffer,
     const fractus_font_library *fonts,
+    const attractor_dialog *dialog,
     fractus_app_attractor_method selected_method,
-    int is_config_view)
+    int active_index)
 {
     const int32_t x0 = attractor_x0;
     const int32_t y0 = attractor_y0;
-    uint32_t i;
-    const uint32_t method_count = FRACTUS_APP_ARRAY_COUNT(fractus_app_attractor_method_buttons);
+    int is_config_view = selected_method != FRACTUS_APP_ATTRACTOR_METHOD_NONE;
 
     if (framebuffer == NULL || fonts == NULL) {
         return FRACTUS_STATUS_INVALID_ARGUMENT;
@@ -261,7 +289,7 @@ static fractus_status fractus_app_render_attractors_base(
 
     if (fractus_app_render_main_menu(framebuffer, fonts, -1) != FRACTUS_STATUS_OK ||
         fractus_ui_draw_window(framebuffer, x0, y0, x0 + 607, y0 + 370) != FRACTUS_STATUS_OK ||
-        fractus_ui_draw_text_centered(framebuffer, fonts, FRACTUS_FONT_ARIAL, x0 + 304, y0 + 4, 15u, "Atractores dinámicos") != FRACTUS_STATUS_OK ||
+        fractus_ui_draw_text_centered(framebuffer, fonts, FRACTUS_FONT_ARIAL, x0 + 304, y0 + 4, 15u, dialog->title) != FRACTUS_STATUS_OK ||
         fractus_ui_draw_group_box(framebuffer, fonts, x0 + 5, y0 + 32, x0 + 115, y0 + 314, 8u, 0u, "Tipo de atractor") != FRACTUS_STATUS_OK) {
         return FRACTUS_STATUS_ERROR;
     }
@@ -278,25 +306,11 @@ static fractus_status fractus_app_render_attractors_base(
         }
     }
 
-    for (i = 0u; i < method_count; ++i) {
-        fractus_app_menu_entry entry = fractus_app_attractor_method_buttons[i];
-        int draw_active = 0;
-
-        if (is_config_view) {
-            if (i == (uint32_t)selected_method) {
-                entry.fill_color = 8u;
-                entry.text_color = 0u;
-                draw_active = 1;
-            } else {
-                entry.fill_color = 8u;
-                entry.text_color = 7u;
-                draw_active = 0;
-            }
-        } else {
-            entry.fill_color = 8u;
-            entry.text_color = 0u;
-            draw_active = 0;
-        }
+    for (size_t i = 0; i < dialog->count; ++i) {
+        fractus_app_attractor_method method = dialog->methods[i];
+        int draw_active = is_config_view ? method == selected_method : active_index == (int)i;
+        fractus_app_menu_entry entry = {method_bounds(i), 8u, is_config_view && !draw_active ? 7u : 0u,
+            fractus_app_attractor_method_name(method)};
 
         if (fractus_ui_draw_button(framebuffer, fonts, &entry, draw_active) != FRACTUS_STATUS_OK) {
             return FRACTUS_STATUS_ERROR;
@@ -309,6 +323,7 @@ static fractus_status fractus_app_render_attractors_base(
 static fractus_status fractus_app_render_attractors_menu(
     fractus_framebuffer *framebuffer,
     const fractus_font_library *fonts,
+    const attractor_dialog *dialog,
     int active_index)
 {
     const int32_t x0 = attractor_x0;
@@ -318,7 +333,7 @@ static fractus_status fractus_app_render_attractors_menu(
         {FRACTUS_APP_RECT(attractor_x0 + 314, attractor_y0 + 340, attractor_x0 + 414, attractor_y0 + 360), 0u, 15u, "Cancelar"}
     };
     uint32_t i;
-    const uint32_t method_count = FRACTUS_APP_ARRAY_COUNT(fractus_app_attractor_method_buttons);
+    const size_t method_count = dialog->count;
 
     if (framebuffer == NULL || fonts == NULL) {
         return FRACTUS_STATUS_INVALID_ARGUMENT;
@@ -327,19 +342,12 @@ static fractus_status fractus_app_render_attractors_menu(
     if (fractus_app_render_attractors_base(
             framebuffer,
             fonts,
+            dialog,
             FRACTUS_APP_ATTRACTOR_METHOD_NONE,
-            0) != FRACTUS_STATUS_OK) {
+            active_index) != FRACTUS_STATUS_OK) {
         return FRACTUS_STATUS_ERROR;
     }
 
-    for (i = 0u; i < method_count; ++i) {
-        fractus_app_menu_entry entry = fractus_app_attractor_method_buttons[i];
-        int draw_active = (active_index == (int)i);
-
-        if (fractus_ui_draw_button(framebuffer, fonts, &entry, draw_active) != FRACTUS_STATUS_OK) {
-            return FRACTUS_STATUS_ERROR;
-        }
-    }
 
     for (i = 0u; i < FRACTUS_APP_ARRAY_COUNT(action_buttons); ++i) {
         fractus_app_menu_entry entry = action_buttons[i];
@@ -437,11 +445,11 @@ fractus_status fractus_app_run_attractors_menu_view(
     fractus_app_attractor_method *selected_method,
     fractus_app_view *view)
 {
-    fractus_ui_menu_option options[13];
+    fractus_ui_menu_option options[FRACTUS_APP_ATTRACTOR_METHOD_COUNT + 2];
     int selected_menu = -1;
     int cancelled = 0;
     size_t i;
-    const size_t method_count = FRACTUS_APP_ARRAY_COUNT(fractus_app_attractor_method_buttons);
+
     const int32_t x0 = attractor_x0;
     const int32_t y0 = attractor_y0;
 
@@ -450,8 +458,10 @@ fractus_status fractus_app_run_attractors_menu_view(
         return FRACTUS_STATUS_INVALID_ARGUMENT;
     }
 
+    const attractor_dialog *dialog = *view == FRACTUS_APP_VIEW_ATTRACTORS_3D_MENU ? &dialog_3d : &dialog_2d;
+    const size_t method_count = dialog->count;
     for (i = 0u; i < method_count; ++i) {
-        options[i].bounds = fractus_app_attractor_method_buttons[i].bounds;
+        options[i].bounds = method_bounds(i);
     }
     options[method_count].bounds = (fractus_rect_i32)FRACTUS_APP_RECT(x0 + 194, y0 + 340, x0 + 294, y0 + 360);     /* Dibujar (disabled) */
     options[method_count + 1u].bounds = (fractus_rect_i32)FRACTUS_APP_RECT(x0 + 314, y0 + 340, x0 + 414, y0 + 360); /* Cancelar */
@@ -459,6 +469,7 @@ fractus_status fractus_app_run_attractors_menu_view(
     if (fractus_app_render_attractors_menu(
             framebuffer,
             fonts,
+            dialog,
             fractus_ui_active_menu_index(ui, options, method_count + 2u)) != FRACTUS_STATUS_OK) {
         return FRACTUS_STATUS_ERROR;
     }
@@ -466,13 +477,11 @@ fractus_status fractus_app_run_attractors_menu_view(
     if (fractus_ui_menu(ui, options, method_count + 2u, &selected_menu, &cancelled)) {
         if (cancelled || selected_menu == (int)(method_count + 1u)) {
             *view = FRACTUS_APP_VIEW_MAIN_MENU;
-        } else if (selected_menu == FRACTUS_APP_ATTRACTOR_METHOD_HENON ||
-                   selected_menu == FRACTUS_APP_ATTRACTOR_METHOD_IKEDA ||
-                   selected_menu == FRACTUS_APP_ATTRACTOR_METHOD_GUMOWSKI_MIRA ||
-                   selected_menu == FRACTUS_APP_ATTRACTOR_METHOD_PETER_DE_JONG ||
-                   selected_menu == FRACTUS_APP_ATTRACTOR_METHOD_SVENSSON ||
-                   selected_menu == FRACTUS_APP_ATTRACTOR_METHOD_PICKOVER ||
-                   selected_menu == FRACTUS_APP_ATTRACTOR_METHOD_TINKERBELL) {
+            return FRACTUS_STATUS_OK;
+        }
+        if (selected_menu < 0 || (size_t)selected_menu >= method_count) return FRACTUS_STATUS_OK;
+        selected_menu = dialog->methods[selected_menu];
+        if (dialog == &dialog_2d) {
             int ikeda = selected_menu == FRACTUS_APP_ATTRACTOR_METHOD_IKEDA;
             *selected_method = (fractus_app_attractor_method)selected_menu;
             if (ikeda && ikeda_params->kind != FRACTUS_MAP_IKEDA) {
@@ -528,10 +537,7 @@ fractus_status fractus_app_run_attractors_menu_view(
             attractor_fields->panel.manual = map->window.enabled;
             attractor_fields->henon_error = 0;
             *view = FRACTUS_APP_VIEW_ATTRACTORS_CONFIG;
-        } else if (selected_menu == FRACTUS_APP_ATTRACTOR_METHOD_LORENZ ||
-                   selected_menu == FRACTUS_APP_ATTRACTOR_METHOD_ROSSLER ||
-                   selected_menu == FRACTUS_APP_ATTRACTOR_METHOD_THOMAS ||
-                   selected_menu == FRACTUS_APP_ATTRACTOR_METHOD_AIZAWA) {
+        } else {
             *selected_method = (fractus_app_attractor_method)selected_menu;
             if (selected_menu == FRACTUS_APP_ATTRACTOR_METHOD_THOMAS) {
                 if (thomas_params->kind != FRACTUS_FLOW_THOMAS) {
@@ -649,7 +655,7 @@ static fractus_status fractus_app_run_lorenz_config_view(
     is_3d_active = (pending->projection == FRACTUS_LORENZ_PROJECTION_CUSTOM);
 
     /* 1. Base y panel derecho */
-    if (fractus_app_render_attractors_base(framebuffer, fonts, method, 1) != FRACTUS_STATUS_OK) {
+    if (fractus_app_render_attractors_base(framebuffer, fonts, &dialog_3d, method, -1) != FRACTUS_STATUS_OK) {
         return FRACTUS_STATUS_ERROR;
     }
 
@@ -806,8 +812,8 @@ static fractus_status fractus_app_run_lorenz_config_view(
         fractus_ui_numeric_field *clicked_field = NULL;
 
         /* Re-clic sobre el boton Lorenz para deseleccionar y volver al menu */
-        if (fractus_ui_point_in_rect(click_pos, fractus_app_attractor_method_buttons[method].bounds)) {
-            *view = FRACTUS_APP_VIEW_ATTRACTORS_MENU;
+        if (fractus_ui_point_in_rect(click_pos, selected_bounds(&dialog_3d, method))) {
+            *view = FRACTUS_APP_VIEW_ATTRACTORS_3D_MENU;
             return FRACTUS_STATUS_OK;
         }
 
@@ -1001,7 +1007,7 @@ static fractus_status fractus_app_run_lorenz_config_view(
     /* 8. Raton y acciones de botones y radio list */
     if (!skip_mouse_input && fractus_ui_menu(ui, dialog_options, option_count, &selected_menu, &cancelled)) {
         if (cancelled || selected_menu == FRACTUS_APP_LORENZ_CANCEL) {
-            *view = FRACTUS_APP_VIEW_ATTRACTORS_MENU;
+            *view = FRACTUS_APP_VIEW_ATTRACTORS_3D_MENU;
         } else if (selected_menu >= (int)dialog_entry_count) {
             fractus_attractor_panel_action(panel, selected_menu - (int)dialog_entry_count);
         } else if (aizawa && selected_menu >= 0 && (selected_menu < 6 || selected_menu >= extra)) {
@@ -1122,7 +1128,7 @@ static fractus_status run_map_config(
     fractus_app_build_options_from_entries(options, entries, buttons);
     size_t count = buttons + fractus_attractor_panel_options(&fields->panel, options + buttons);
     int active = fractus_ui_active_menu_index(ui, options, count);
-    if (fractus_app_render_attractors_base(fb, fonts, method, 1) != FRACTUS_STATUS_OK ||
+    if (fractus_app_render_attractors_base(fb, fonts, &dialog_2d, method, -1) != FRACTUS_STATUS_OK ||
         fractus_attractor_panel_draw(&fields->panel, fb, fonts, ui, active - buttons,
             FRACTUS_LORENZ_PROJECTION_XY, &panel_editing) != FRACTUS_STATUS_OK ||
         fractus_ui_draw_button_list(fb, fonts, entries, buttons, active < buttons ? active : -1) != FRACTUS_STATUS_OK) {
@@ -1171,15 +1177,15 @@ static fractus_status run_map_config(
         }
     }
     if (click && fractus_ui_point_in_rect(ui->release_event.position,
-            fractus_app_attractor_method_buttons[method].bounds)) {
-        *view = FRACTUS_APP_VIEW_ATTRACTORS_MENU;
+            selected_bounds(&dialog_2d, method))) {
+        *view = FRACTUS_APP_VIEW_ATTRACTORS_2D_MENU;
         return FRACTUS_STATUS_OK;
     }
     if (panel_editing || !fractus_ui_menu(ui, options, count, &selected, &cancelled)) {
         return FRACTUS_STATUS_OK;
     }
     if (cancelled || selected == cancel) {
-        *view = FRACTUS_APP_VIEW_ATTRACTORS_MENU;
+        *view = FRACTUS_APP_VIEW_ATTRACTORS_2D_MENU;
         return FRACTUS_STATUS_OK;
     }
     if (selected >= buttons) {
@@ -1264,6 +1270,6 @@ fractus_status fractus_app_run_attractors_config_view(
             view);
     }
 
-    *view = FRACTUS_APP_VIEW_ATTRACTORS_MENU;
+    *view = FRACTUS_APP_VIEW_MAIN_MENU;
     return FRACTUS_STATUS_OK;
 }
