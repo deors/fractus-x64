@@ -165,11 +165,12 @@ En `src/app/navigation.c`, el grupo «Tipos de conjuntos» ocupa el rectángulo 
 | Botón y título del diálogo | Rectángulo del botón | Métodos en orden de aparición |
 |---|---|---|
 | **Atractores 3D** | `(10, 150, 312, 170)` | Lorenz, Rössler, Aizawa, Thomas, Halvorsen, Chua, Duffing, Chen, Dadras, Sprott F |
-| **Atractores 2D** | `(10, 170, 312, 190)` | Hénon, Ikeda, Gumowski-Mira, Peter de Jong, Pickover, Tinkerbell, Svensson, Lozi, Duffing |
+| **Atractores 2D** | `(10, 170, 312, 190)` | Hénon, Ikeda, Gumowski-Mira, Peter de Jong, Pickover, Tinkerbell, Svensson, Lozi, Duffing, Field-Golubitsky |
 
 Ambos diálogos usan la misma presentación en `src/app/attractors.c`. Las listas `methods_3d` y `methods_2d` determinan el orden de los botones y las zonas de clic. Las posiciones siguientes son absolutas en la pantalla lógica de 640 × 480 px.
 
 * **Selector izquierdo.** «Tipo de atractor» ocupa `x = 21..131`, `y = 87..369`. Los botones ocupan `x = 27..125`, miden 20 px de alto y empiezan en `y = 99` con un avance de 24 px por fila. El espacio sobrante queda libre y sin zonas de clic.
+* **Field-Golubitsky.** El botón muestra ambos apellidos y el panel utiliza los nombres completos. Tras los cinco coeficientes se muestran el orden de simetría (2-32) y el exponente de puntos (2-12) en filas independientes.
 * **Panel central.** Al elegir un método aparece «Parámetros del atractor de …» en `x = 139..420`, `y = 87..369`. El método activo queda pulsado y los demás se muestran en gris. En 2D se indica el exponente del número de puntos y su equivalencia en gris. En Duffing, «Representación» agrupa dos botones de radio en la fila `y0 + 230` para elegir la sección de Poincaré o el espacio de fases continuo. El campo «Fase inicial (0-360)» y los botones de ajuste se sitúan en `y0 + 260`. El pie indica el uso de A para la estela y de P para la fase en la sección de Poincaré. En 3D se muestran el paso de integración, las iteraciones, la proyección y los ángulos.
 * **Pie y navegación.** En `y = 377` la ayuda invita a elegir un método y, al configurarlo, explica la tecla **A** para la estela. «Dibujar» permanece desactivado hasta elegir un método. «Cancelar» o **Esc** vuelve de la configuración al selector del mismo grupo y, desde allí, al menú principal.
 

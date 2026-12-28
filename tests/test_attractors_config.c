@@ -129,9 +129,9 @@ int main(void)
     CHECK(state.view == FRACTUS_APP_VIEW_MAIN_MENU);
     click(&state, 100, 180);
     CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_2D_MENU);
-    click(&state, 55, 325);
+    click(&state, 55, 349);
     CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_2D_MENU);
-    state.henon_params = (fractus_attractor_2d_params){1.4, 0.3, 0, 0, 1000, 100000, 1, 255, {0}, FRACTUS_MAP_HENON, 0, 0, 0, 0, 0};
+    state.henon_params = (fractus_attractor_2d_params){1.4, 0.3, 0, 0, 1000, 100000, 1, 255, {0}, FRACTUS_MAP_HENON, 0, 0, 0, 0, 0, 0, 0};
     state.lorenz_params.sigma = 10.0;
 
     click(&state, 55, 109);
@@ -518,6 +518,24 @@ int main(void)
     CHECK(check_pan(&state) == 0);
     press_key(&state, 'a');
     CHECK(state.flow_animating && state.flow_cache.trail);
+    press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
+
+    state.view = FRACTUS_APP_VIEW_ATTRACTORS_2D_MENU;
+    click(&state, 55, 325);
+    CHECK(state.attractor_selected_method == FRACTUS_APP_ATTRACTOR_METHOD_FIELD_GOLUBITSKY);
+    CHECK(strcmp(state.attractor_fields.map[5].text, "3") == 0);
+    click(&state, 393, 243);
+    CHECK(strcmp(state.attractor_fields.map[5].text, "4") == 0);
+    click(&state, 358, 243);
+    click(&state, 358, 269);
+    CHECK(strcmp(state.attractor_fields.map[6].text, "5") == 0);
+    click(&state, 260, 405);
+    fractus_ui_begin_frame(&state.ui);
+    fractus_app_dispatch(&state);
+    CHECK(state.running && state.view == FRACTUS_APP_VIEW_ATTRACTOR_2D);
+    CHECK(state.field_golubitsky_params.symmetry == 3 && state.field_golubitsky_params.iterations == 100000);
+    CHECK(check_map_trail(&state) == 0);
+    CHECK(check_pan(&state) == 0);
     press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
 
     state.view = FRACTUS_APP_VIEW_ATTRACTORS_2D_MENU;

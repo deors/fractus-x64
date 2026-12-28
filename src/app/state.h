@@ -133,6 +133,7 @@ typedef struct fractus_app_state {
     fractus_attractor_2d_params dejong_params;
     fractus_attractor_2d_params lozi_params;
     fractus_attractor_2d_params duffing_params;
+    fractus_attractor_2d_params field_golubitsky_params;
     fractus_attractor_2d_params svensson_params;
     fractus_attractor_2d_params pickover_params;
     fractus_attractor_2d_params tinkerbell_params;
@@ -201,6 +202,7 @@ static inline fractus_attractor_2d_params *fractus_active_map(fractus_app_state 
     case FRACTUS_APP_ATTRACTOR_METHOD_TINKERBELL: return &state->tinkerbell_params;
     case FRACTUS_APP_ATTRACTOR_METHOD_LOZI: return &state->lozi_params;
     case FRACTUS_APP_ATTRACTOR_METHOD_DUFFING: return &state->duffing_params;
+    case FRACTUS_APP_ATTRACTOR_METHOD_FIELD_GOLUBITSKY: return &state->field_golubitsky_params;
     case FRACTUS_APP_ATTRACTOR_METHOD_SVENSSON: return &state->svensson_params;
     case FRACTUS_APP_ATTRACTOR_METHOD_PICKOVER: return &state->pickover_params;
     case FRACTUS_APP_ATTRACTOR_METHOD_PETER_DE_JONG: return &state->dejong_params;

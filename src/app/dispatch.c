@@ -644,6 +644,7 @@ void fractus_app_dispatch(fractus_app_state *state)
                 &state->dejong_params,
                 &state->lozi_params,
                 &state->duffing_params,
+                &state->field_golubitsky_params,
                 &state->svensson_params,
                 &state->pickover_params,
                 &state->tinkerbell_params,

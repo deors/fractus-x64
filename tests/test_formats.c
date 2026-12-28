@@ -255,7 +255,7 @@ static int test_graphic_metadata_json_save(void)
 static int test_attractor_metadata(void)
 {
     const char *path = "test_attractors.json";
-    fractus_attractor_2d_params p = {1.3999999999999997, 0.3, -0.1, 0.02, 75, FRACTUS_MAP_MAX_STEPS, 8, 200, {1, -1.2, 0.4, -0.123, 0.3}, FRACTUS_MAP_HENON, 0, 0, 0, 0, 0};
+    fractus_attractor_2d_params p = {1.3999999999999997, 0.3, -0.1, 0.02, 75, FRACTUS_MAP_MAX_STEPS, 8, 200, {1, -1.2, 0.4, -0.123, 0.3}, FRACTUS_MAP_HENON, 0, 0, 0, 0, 0, 0, 0};
     fractus_graphic_metadata saved = fractus_graphic_metadata_from_map(&p, 640, 480), loaded;
     TEST_ASSERT(fractus_graphic_metadata_save_json(path, &saved) == FRACTUS_STATUS_OK, "Save Henon");
     TEST_ASSERT(fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK, "Load Henon");
@@ -276,7 +276,7 @@ static int test_attractor_metadata(void)
                 loaded.params.map.a == p.a && loaded.params.map.b == p.b &&
                 loaded.params.map.iterations == p.iterations && loaded.params.map.window.xmin == p.window.xmin,
                 "Ikeda round trip");
-    p = (fractus_attractor_2d_params){0.008, 0.05, 1, 1, 2000, 1000000, 1, 255, {0}, FRACTUS_MAP_GUMOWSKI_MIRA, -0.496, 0, 0, 0, 0};
+    p = (fractus_attractor_2d_params){0.008, 0.05, 1, 1, 2000, 1000000, 1, 255, {0}, FRACTUS_MAP_GUMOWSKI_MIRA, -0.496, 0, 0, 0, 0, 0, 0};
     saved = fractus_graphic_metadata_from_map(&p, 640, 480);
     TEST_ASSERT(fractus_graphic_metadata_save_json(path, &saved) == FRACTUS_STATUS_OK &&
                 fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK &&
@@ -307,6 +307,17 @@ static int test_attractor_metadata(void)
                 loaded.kind == FRACTUS_GRAPHIC_KIND_SVENSSON && loaded.params.map.kind == p.kind &&
                 loaded.params.map.a == p.a && loaded.params.map.b == p.b &&
                 loaded.params.map.c == p.c && loaded.params.map.d == p.d, "Svensson round trip");
+    fractus_attractor_2d_params icon = {.kind = FRACTUS_MAP_FIELD_GOLUBITSKY, .a = -2.5, .b = 5,
+        .c = -1.9, .d = 1, .omega = 0.01, .symmetry = 5, .x0 = 0.01, .y0 = 0.01,
+        .iterations = 1000000, .palette_offset = 1, .palette_span = 255};
+    saved = fractus_graphic_metadata_from_map(&icon, 640, 480);
+    TEST_ASSERT(fractus_graphic_metadata_save_json(path, &saved) == FRACTUS_STATUS_OK &&
+                fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK &&
+                loaded.kind == FRACTUS_GRAPHIC_KIND_FIELD_GOLUBITSKY && loaded.params.map.kind == icon.kind &&
+                loaded.params.map.a == icon.a && loaded.params.map.b == icon.b &&
+                loaded.params.map.c == icon.c && loaded.params.map.d == icon.d &&
+                loaded.params.map.omega == icon.omega && loaded.params.map.symmetry == 5 &&
+                loaded.params.map.iterations == 1000000, "Field-Golubitsky round trip");
     p.kind = FRACTUS_MAP_LOZI;
     p.a = 1.7; p.b = 0.5;
     saved = fractus_graphic_metadata_from_map(&p, 640, 480);

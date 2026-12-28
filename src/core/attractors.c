@@ -723,6 +723,18 @@ static map_point map_step(map_point p, const fractus_attractor_2d_params *params
     if (params->kind == FRACTUS_MAP_LOZI) {
         return (map_point){1.0 - params->a * fabs(p.x) + p.y, params->b * p.x};
     }
+    if (params->kind == FRACTUS_MAP_FIELD_GOLUBITSKY) {
+        /* u + iv = z^(n-1). The last term uses its complex conjugate. */
+        double x = p.x, y = p.y, u = x, v = y;
+        for (int i = 2; i < params->symmetry; ++i) {
+            double real = u * x - v * y;
+            v = u * y + v * x;
+            u = real;
+        }
+        double scale = params->a + params->b * (x * x + y * y) + params->c * (u * x - v * y);
+        return (map_point){scale * x - params->omega * y + params->d * u,
+                           scale * y + params->omega * x - params->d * v};
+    }
     if (params->kind == FRACTUS_MAP_SVENSSON) {
         double ax = params->a * p.x, by = params->b * p.y;
         return (map_point){params->d * sin(ax) - sin(by), params->c * cos(ax) + cos(by)};
@@ -959,9 +971,13 @@ static fractus_status map_measure(const fractus_attractor_2d_params *params, map
     if (!params || (params->window.enabled && !fractus_attractor_window_valid(&params->window)) ||
         !isfinite(params->a) || !isfinite(params->b) ||
         (params->kind != FRACTUS_MAP_HENON && params->kind != FRACTUS_MAP_LOZI && params->kind != FRACTUS_MAP_IKEDA &&
-            params->kind != FRACTUS_MAP_GUMOWSKI_MIRA && !fractus_map_has_four_coefficients(params->kind)) ||
-        (fractus_map_has_four_coefficients(params->kind) &&
+            params->kind != FRACTUS_MAP_GUMOWSKI_MIRA && !fractus_map_has_at_least_four_coefficients(params->kind)) ||
+        (fractus_map_has_at_least_four_coefficients(params->kind) &&
             (!isfinite(params->c) || !isfinite(params->d))) ||
+        (params->kind == FRACTUS_MAP_FIELD_GOLUBITSKY &&
+            (params->symmetry < FRACTUS_ICON_MIN_ORDER || params->symmetry > FRACTUS_ICON_MAX_ORDER ||
+             !isfinite(params->omega) || fabs(params->omega) > 20 || fabs(params->a) > 20 ||
+             fabs(params->b) > 20 || fabs(params->c) > 20 || fabs(params->d) > 20)) ||
         (params->kind == FRACTUS_MAP_GUMOWSKI_MIRA && !isfinite(params->mu)) ||
         (params->kind == FRACTUS_MAP_DUFFING && (!isfinite(params->phase_deg) || params->phase_deg < 0 ||
             params->phase_deg > 360 || (params->continuous != 0 && params->continuous != 1) || params->a < 0 || params->a > 1 ||
@@ -1085,7 +1101,7 @@ static fractus_status render_map(fractus_framebuffer *fb, const fractus_attracto
         }
         if (!cache->touched) cache->touched = malloc((size_t)params->iterations * sizeof(*cache->touched));
         if (!cache->visits || !cache->touched) return FRACTUS_STATUS_ERROR;
-    } else if (fractus_map_has_four_coefficients(params->kind) && !continuous_curve(params)) {
+    } else if (fractus_map_has_at_least_four_coefficients(params->kind) && !continuous_curve(params)) {
         visits = calloc((size_t)fb->size.width * fb->size.height, sizeof(*visits));
         if (!visits) return FRACTUS_STATUS_ERROR;
     }

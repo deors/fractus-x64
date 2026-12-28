@@ -39,7 +39,8 @@ static const fractus_app_attractor_method methods_2d[] = {
     FRACTUS_APP_ATTRACTOR_METHOD_TINKERBELL,
     FRACTUS_APP_ATTRACTOR_METHOD_SVENSSON,
     FRACTUS_APP_ATTRACTOR_METHOD_LOZI,
-    FRACTUS_APP_ATTRACTOR_METHOD_DUFFING
+    FRACTUS_APP_ATTRACTOR_METHOD_DUFFING,
+    FRACTUS_APP_ATTRACTOR_METHOD_FIELD_GOLUBITSKY
 };
 static const attractor_dialog dialog_2d = {
     "Atractores 2D", methods_2d, FRACTUS_APP_ARRAY_COUNT(methods_2d)
@@ -96,6 +97,8 @@ const char *fractus_app_attractor_method_name(fractus_app_attractor_method metho
     case FRACTUS_APP_ATTRACTOR_METHOD_DUFFING_3D:
     case FRACTUS_APP_ATTRACTOR_METHOD_DUFFING:
         return "Georg Duffing";
+    case FRACTUS_APP_ATTRACTOR_METHOD_FIELD_GOLUBITSKY:
+        return "Michael Field y Martin Golubitsky";
     case FRACTUS_APP_ATTRACTOR_METHOD_SVENSSON:
         return "Johnny Svensson";
     case FRACTUS_APP_ATTRACTOR_METHOD_NONE:
@@ -352,6 +355,7 @@ static fractus_status fractus_app_render_attractors_base(
         fractus_app_attractor_method method = dialog->methods[i];
         int draw_active = is_config_view ? method == selected_method : active_index == (int)i;
         fractus_app_menu_entry entry = {method_bounds(i), 8u, is_config_view && !draw_active ? 7u : 0u,
+            method == FRACTUS_APP_ATTRACTOR_METHOD_FIELD_GOLUBITSKY ? "Field-Golubitsky" :
             method == FRACTUS_APP_ATTRACTOR_METHOD_GUMOWSKI_MIRA ? "I. Gumowski y C. Mira" :
             method == FRACTUS_APP_ATTRACTOR_METHOD_SPROTT_F ? "Julien C. Sprott (F)" :
             fractus_app_attractor_method_name(method)};
@@ -438,7 +442,8 @@ static int read_map_exponent(const fractus_ui_numeric_field *field)
 
 static int map_exponent_row(fractus_map_kind kind)
 {
-    if (fractus_map_has_four_coefficients(kind)) return 4;
+    if (kind == FRACTUS_MAP_FIELD_GOLUBITSKY) return 6;
+    if (fractus_map_has_at_least_four_coefficients(kind)) return 4;
     return kind == FRACTUS_MAP_GUMOWSKI_MIRA ? 3 : 2;
 }
 
@@ -456,7 +461,12 @@ static void init_map_field(fractus_ui_numeric_field *field, int index, double va
             FRACTUS_MAP_MIN_EXPONENT, FRACTUS_MAP_MAX_EXPONENT);
     } else if (kind == FRACTUS_MAP_DUFFING) {
         (void)fractus_ui_numeric_field_init_float(field, rect, value, duffing_min[index], duffing_max[index], 4);
-    } else if (fractus_map_has_four_coefficients(kind)) {
+    } else if (kind == FRACTUS_MAP_FIELD_GOLUBITSKY) {
+        if (index == 5)
+            (void)fractus_ui_numeric_field_init_int(field, rect, (int32_t)value, FRACTUS_ICON_MIN_ORDER, FRACTUS_ICON_MAX_ORDER);
+        else
+            (void)fractus_ui_numeric_field_init_float(field, rect, value, -20, 20, 4);
+    } else if (fractus_map_has_at_least_four_coefficients(kind)) {
         (void)fractus_ui_numeric_field_init_float(field, rect, value, -5.0, 5.0, 4);
     } else if (kind == FRACTUS_MAP_IKEDA && index == 0) {
         (void)fractus_ui_numeric_field_init_float(field, rect, value, 0.0, 1.0, 4);
@@ -499,6 +509,7 @@ fractus_status fractus_app_run_attractors_menu_view(
     fractus_attractor_2d_params *dejong_params,
     fractus_attractor_2d_params *lozi_params,
     fractus_attractor_2d_params *duffing_params,
+    fractus_attractor_2d_params *field_golubitsky_params,
     fractus_attractor_2d_params *svensson_params,
     fractus_attractor_2d_params *pickover_params,
     fractus_attractor_2d_params *tinkerbell_params,
@@ -521,7 +532,7 @@ fractus_status fractus_app_run_attractors_menu_view(
     const int32_t y0 = attractor_y0;
 
     if (framebuffer == NULL || fonts == NULL || ui == NULL ||
-        tinkerbell_params == NULL || lozi_params == NULL || duffing_params == NULL || svensson_params == NULL || pickover_params == NULL || dejong_params == NULL || duffing_3d_params == NULL || chua_params == NULL || sprott_f_params == NULL || halvorsen_params == NULL || thomas_params == NULL || aizawa_params == NULL || gumowski_params == NULL || ikeda_params == NULL || dadras_params == NULL || chen_params == NULL || rossler_params == NULL || flow_params == NULL || flow_pending == NULL || henon_params == NULL || attractor_fields == NULL || selected_method == NULL || view == NULL) {
+        tinkerbell_params == NULL || lozi_params == NULL || duffing_params == NULL || field_golubitsky_params == NULL || svensson_params == NULL || pickover_params == NULL || dejong_params == NULL || duffing_3d_params == NULL || chua_params == NULL || sprott_f_params == NULL || halvorsen_params == NULL || thomas_params == NULL || aizawa_params == NULL || gumowski_params == NULL || ikeda_params == NULL || dadras_params == NULL || chen_params == NULL || rossler_params == NULL || flow_params == NULL || flow_pending == NULL || henon_params == NULL || attractor_fields == NULL || selected_method == NULL || view == NULL) {
         return FRACTUS_STATUS_INVALID_ARGUMENT;
     }
 
@@ -553,12 +564,12 @@ fractus_status fractus_app_run_attractors_menu_view(
             *selected_method = (fractus_app_attractor_method)selected_menu;
             if (ikeda && ikeda_params->kind != FRACTUS_MAP_IKEDA) {
                 *ikeda_params = (fractus_attractor_2d_params){
-                    0.9, 0.4, 0, 0, 1000, 1000000, 1, 255, {0}, FRACTUS_MAP_IKEDA, 0, 0, 0, 0, 0};
+                    0.9, 0.4, 0, 0, 1000, 1000000, 1, 255, {0}, FRACTUS_MAP_IKEDA, 0, 0, 0, 0, 0, 0, 0};
             }
             int gm = selected_menu == FRACTUS_APP_ATTRACTOR_METHOD_GUMOWSKI_MIRA;
             if (gm && gumowski_params->kind != FRACTUS_MAP_GUMOWSKI_MIRA) {
                 *gumowski_params = (fractus_attractor_2d_params){
-                    0.008, 0.05, 1, 1, 2000, 1000000, 1, 255, {0}, FRACTUS_MAP_GUMOWSKI_MIRA, -0.496, 0, 0, 0, 0};
+                    0.008, 0.05, 1, 1, 2000, 1000000, 1, 255, {0}, FRACTUS_MAP_GUMOWSKI_MIRA, -0.496, 0, 0, 0, 0, 0, 0};
             }
             int dj = selected_menu == FRACTUS_APP_ATTRACTOR_METHOD_PETER_DE_JONG;
             if (dj && dejong_params->kind != FRACTUS_MAP_PETER_DE_JONG) {
@@ -577,6 +588,13 @@ fractus_status fractus_app_run_attractors_menu_view(
                 *duffing_params = (fractus_attractor_2d_params){
                     .a = 0.2, .b = 0.3, .c = 1, .d = 1, .burn_in = 500, .iterations = 100000,
                     .palette_offset = 1, .palette_span = 255, .kind = FRACTUS_MAP_DUFFING};
+            }
+            int icon = selected_menu == FRACTUS_APP_ATTRACTOR_METHOD_FIELD_GOLUBITSKY;
+            if (icon && field_golubitsky_params->kind != FRACTUS_MAP_FIELD_GOLUBITSKY) {
+                *field_golubitsky_params = (fractus_attractor_2d_params){
+                    .a = -2.195, .b = 10, .c = -12, .d = 1, .omega = 0, .symmetry = 3,
+                    .x0 = 0.01, .y0 = 0.01, .burn_in = 1000, .iterations = 1000000,
+                    .palette_offset = 1, .palette_span = 255, .kind = FRACTUS_MAP_FIELD_GOLUBITSKY};
             }
             int svensson = selected_menu == FRACTUS_APP_ATTRACTOR_METHOD_SVENSSON;
             if (svensson && svensson_params->kind != FRACTUS_MAP_SVENSSON) {
@@ -598,10 +616,10 @@ fractus_status fractus_app_run_attractors_menu_view(
                     .palette_offset = 1, .palette_span = 255, .kind = FRACTUS_MAP_TINKERBELL};
             }
             const fractus_attractor_2d_params *map = tinkerbell ? tinkerbell_params :
-                duffing ? duffing_params : svensson ? svensson_params : pickover ? pickover_params : dj ? dejong_params :
+                icon ? field_golubitsky_params : duffing ? duffing_params : svensson ? svensson_params : pickover ? pickover_params : dj ? dejong_params :
                 gm ? gumowski_params : ikeda ? ikeda_params : lozi ? lozi_params : henon_params;
             int last = map_exponent_row(map->kind);
-            double values[] = {map->a, map->b, gm ? map->mu : map->c, map->d, 0};
+            double values[] = {map->a, map->b, gm ? map->mu : map->c, map->d, map->omega, map->symmetry, 0};
             values[last] = map_exponent(map->iterations);
             for (int i = 0; i <= last; ++i)
                 init_map_field(&attractor_fields->map[i], i, values[i], map->kind);
@@ -614,6 +632,7 @@ fractus_status fractus_app_run_attractors_menu_view(
             if (tinkerbell && !window.enabled) window = (fractus_attractor_window){1, -2, 1.2, -1.7, 0.7};
             if (lozi && !window.enabled) window = (fractus_attractor_window){1, -1.5, 1.5, -0.75, 0.75};
             if (duffing && !window.enabled) window = (fractus_attractor_window){1, -1.6, 1.6, -1, 1};
+            if (icon && !window.enabled) window = (fractus_attractor_window){1, -1, 1, -1, 1};
             if (svensson && !window.enabled) window = (fractus_attractor_window){1, -3, 3, -3, 3};
             if (pickover && !window.enabled) window = (fractus_attractor_window){1, -3, 3, -2, 2};
             if (dj && !window.enabled) window = (fractus_attractor_window){1, -2, 2, -2, 2};
@@ -1281,25 +1300,34 @@ static fractus_status run_map_config(
     const int32_t x = attractor_x0, y = attractor_y0;
     int ikeda = params->kind == FRACTUS_MAP_IKEDA;
     int gm = params->kind == FRACTUS_MAP_GUMOWSKI_MIRA;
-    int four_coefficients = fractus_map_has_four_coefficients(params->kind);
+    int has_cd = fractus_map_has_at_least_four_coefficients(params->kind);
     int tinkerbell = params->kind == FRACTUS_MAP_TINKERBELL;
     fractus_app_attractor_method method = tinkerbell ? FRACTUS_APP_ATTRACTOR_METHOD_TINKERBELL :
         params->kind == FRACTUS_MAP_LOZI ? FRACTUS_APP_ATTRACTOR_METHOD_LOZI :
         params->kind == FRACTUS_MAP_DUFFING ? FRACTUS_APP_ATTRACTOR_METHOD_DUFFING :
+        params->kind == FRACTUS_MAP_FIELD_GOLUBITSKY ? FRACTUS_APP_ATTRACTOR_METHOD_FIELD_GOLUBITSKY :
         params->kind == FRACTUS_MAP_SVENSSON ? FRACTUS_APP_ATTRACTOR_METHOD_SVENSSON :
         params->kind == FRACTUS_MAP_PICKOVER ? FRACTUS_APP_ATTRACTOR_METHOD_PICKOVER :
         params->kind == FRACTUS_MAP_PETER_DE_JONG ? FRACTUS_APP_ATTRACTOR_METHOD_PETER_DE_JONG :
         gm ? FRACTUS_APP_ATTRACTOR_METHOD_GUMOWSKI_MIRA :
         ikeda ? FRACTUS_APP_ATTRACTOR_METHOD_IKEDA : FRACTUS_APP_ATTRACTOR_METHOD_HENON;
     int last = map_exponent_row(params->kind);
-    const char *labels[6] = {ikeda ? "u (0-1)" : "a (-2-2)", ikeda ? "Fase (-2-2)" : "b (-2-2)", "mu (-2-2)"};
+    int icon = params->kind == FRACTUS_MAP_FIELD_GOLUBITSKY;
+    const char *labels[7] = {ikeda ? "u (0-1)" : "a (-2-2)", ikeda ? "Fase (-2-2)" : "b (-2-2)", "mu (-2-2)"};
     int duffing = params->kind == FRACTUS_MAP_DUFFING;
     if (duffing) {
         labels[0] = "Amortiguación (0-1)";
         labels[1] = "Amplitud (0-2)";
         labels[2] = "Frecuencia angular (0.5-2)";
         labels[3] = "Término lineal (-2-2)";
-    } else if (four_coefficients) {
+    } else if (icon) {
+        labels[0] = "Lambda (-20-20)";
+        labels[1] = "Alfa (-20-20)";
+        labels[2] = "Beta (-20-20)";
+        labels[3] = "Gamma (-20-20)";
+        labels[4] = "Omega (-20-20)";
+        labels[5] = "Orden de simetría (2-32)";
+    } else if (has_cd) {
         labels[0] = "a (-5-5)";
         labels[1] = "b (-5-5)";
         labels[2] = "c (-5-5)";
@@ -1307,7 +1335,7 @@ static fractus_status run_map_config(
     }
     labels[last] = "Puntos (exponente 2-12)";
     int last_field = last + duffing;
-    labels[5] = "Fase inicial (0-360)";
+    if (duffing) labels[5] = "Fase inicial (0-360)";
     const fractus_ui_radio_option modes[] = {
         {FRACTUS_APP_RECT(x + 133, y + 230, x + 250, y + 250), "Sección de Poincaré"},
         {FRACTUS_APP_RECT(x + 254, y + 230, x + 398, y + 250), "Espacio de fases continuo"}
@@ -1408,8 +1436,10 @@ static fractus_status run_map_config(
     if (!exponent) return FRACTUS_STATUS_OK;
     if (fractus_ui_numeric_field_get_float(&fields->map[0], &pending.a) != FRACTUS_STATUS_OK ||
         fractus_ui_numeric_field_get_float(&fields->map[1], &pending.b) != FRACTUS_STATUS_OK ||
-        (four_coefficients && (fractus_ui_numeric_field_get_float(&fields->map[2], &pending.c) != FRACTUS_STATUS_OK ||
+        (has_cd && (fractus_ui_numeric_field_get_float(&fields->map[2], &pending.c) != FRACTUS_STATUS_OK ||
                 fractus_ui_numeric_field_get_float(&fields->map[3], &pending.d) != FRACTUS_STATUS_OK)) ||
+        (icon && (fractus_ui_numeric_field_get_float(&fields->map[4], &pending.omega) != FRACTUS_STATUS_OK ||
+                  fractus_ui_numeric_field_get_int(&fields->map[5], &pending.symmetry) != FRACTUS_STATUS_OK)) ||
         (gm && fractus_ui_numeric_field_get_float(&fields->map[2], &pending.mu) != FRACTUS_STATUS_OK)) {
         fields->map_error = 1;
         return FRACTUS_STATUS_OK;
@@ -1434,18 +1464,20 @@ static fractus_status run_map_config(
     } else if (selected >= 0 && selected < draw) {
         int index = selected / 2;
         int direction = selected % 2 ? 1 : -1;
-        double coefficients[] = {pending.a, pending.b, gm ? pending.mu : pending.c, pending.d};
+        double coefficients[] = {pending.a, pending.b, gm ? pending.mu : pending.c, pending.d, pending.omega};
         double value;
         if (index == last) {
             value = fractus_app_clamp_i32(exponent + direction,
                 FRACTUS_MAP_MIN_EXPONENT, FRACTUS_MAP_MAX_EXPONENT);
+        } else if (icon && index == 5) {
+            value = fractus_app_clamp_i32(pending.symmetry + direction, FRACTUS_ICON_MIN_ORDER, FRACTUS_ICON_MAX_ORDER);
         } else if (duffing && index == 5) {
             value = fractus_app_clamp_f64(pending.phase_deg + direction, 0, 360);
         } else if (duffing) {
             value = fractus_app_clamp_f64(coefficients[index] + direction * 0.01,
                 duffing_min[index], duffing_max[index]);
         } else {
-            double limit = four_coefficients ? 5.0 : 2.0;
+            double limit = icon ? 20.0 : has_cd ? 5.0 : 2.0;
             int contraction = ikeda && index == 0;
             value = fractus_app_clamp_f64(coefficients[index] + direction * ((gm || tinkerbell) ? 0.001 : 0.01),
                 contraction ? 0.0 : -limit, contraction ? 1.0 : limit);
@@ -1475,6 +1507,7 @@ fractus_status fractus_app_run_attractors_config_view(
         *selected_method == FRACTUS_APP_ATTRACTOR_METHOD_PETER_DE_JONG ||
         *selected_method == FRACTUS_APP_ATTRACTOR_METHOD_LOZI ||
         *selected_method == FRACTUS_APP_ATTRACTOR_METHOD_DUFFING ||
+        *selected_method == FRACTUS_APP_ATTRACTOR_METHOD_FIELD_GOLUBITSKY ||
         *selected_method == FRACTUS_APP_ATTRACTOR_METHOD_SVENSSON ||
         *selected_method == FRACTUS_APP_ATTRACTOR_METHOD_PICKOVER ||
         *selected_method == FRACTUS_APP_ATTRACTOR_METHOD_TINKERBELL) {

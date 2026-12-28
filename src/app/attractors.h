@@ -27,7 +27,8 @@ typedef enum fractus_app_attractor_method {
     FRACTUS_APP_ATTRACTOR_METHOD_CHEN = 16,
     FRACTUS_APP_ATTRACTOR_METHOD_DADRAS = 17,
     FRACTUS_APP_ATTRACTOR_METHOD_SPROTT_F = 18,
-    FRACTUS_APP_ATTRACTOR_METHOD_COUNT = 19
+    FRACTUS_APP_ATTRACTOR_METHOD_FIELD_GOLUBITSKY = 19,
+    FRACTUS_APP_ATTRACTOR_METHOD_COUNT = 20
 } fractus_app_attractor_method;
 
 typedef enum fractus_app_flow_dialog_action {
@@ -68,7 +69,7 @@ typedef struct fractus_app_flow_fields {
 } fractus_app_flow_fields;
 
 typedef struct fractus_app_attractor_fields {
-    fractus_ui_numeric_field map[6];
+    fractus_ui_numeric_field map[7];
     int duffing_continuous;
     fractus_attractor_panel panel;
     int map_error;
@@ -103,6 +104,7 @@ fractus_status fractus_app_run_attractors_menu_view(
     fractus_attractor_2d_params *dejong_params,
     fractus_attractor_2d_params *lozi_params,
     fractus_attractor_2d_params *duffing_params,
+    fractus_attractor_2d_params *field_golubitsky_params,
     fractus_attractor_2d_params *svensson_params,
     fractus_attractor_2d_params *pickover_params,
     fractus_attractor_2d_params *tinkerbell_params,

@@ -86,12 +86,13 @@ typedef enum fractus_map_kind {
     FRACTUS_MAP_TINKERBELL,
     FRACTUS_MAP_SVENSSON,
     FRACTUS_MAP_LOZI,
-    FRACTUS_MAP_DUFFING
+    FRACTUS_MAP_DUFFING,
+    FRACTUS_MAP_FIELD_GOLUBITSKY
 } fractus_map_kind;
 
-static inline int fractus_map_has_four_coefficients(fractus_map_kind kind)
+static inline int fractus_map_has_at_least_four_coefficients(fractus_map_kind kind)
 {
-    return kind == FRACTUS_MAP_PETER_DE_JONG || kind == FRACTUS_MAP_PICKOVER ||
+    return kind == FRACTUS_MAP_FIELD_GOLUBITSKY || kind == FRACTUS_MAP_PETER_DE_JONG || kind == FRACTUS_MAP_PICKOVER ||
            kind == FRACTUS_MAP_TINKERBELL || kind == FRACTUS_MAP_SVENSSON || kind == FRACTUS_MAP_DUFFING;
 }
 
@@ -109,6 +110,9 @@ typedef struct fractus_attractor_2d_params {
     double c, d;
     double phase_deg;
     int continuous;
+    /* Field-Golubitsky uses a, b, c, d for lambda, alpha, beta, gamma. */
+    double omega;
+    int32_t symmetry;
 } fractus_attractor_2d_params;
 
 typedef struct fractus_duffing_cache fractus_duffing_cache;
@@ -116,6 +120,8 @@ void fractus_duffing_cache_clear(fractus_duffing_cache **cache);
 fractus_status fractus_duffing_render(fractus_framebuffer *fb, const fractus_attractor_2d_params *params,
     const fractus_render_progress *progress, fractus_attractor_window *visible, fractus_duffing_cache **cache);
 
+#define FRACTUS_ICON_MIN_ORDER 2
+#define FRACTUS_ICON_MAX_ORDER 32
 #define FRACTUS_MAP_MIN_EXPONENT 2
 #define FRACTUS_MAP_MAX_EXPONENT 12
 #define FRACTUS_MAP_MAX_STEPS UINT64_C(1000000000000)

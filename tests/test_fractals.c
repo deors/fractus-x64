@@ -332,7 +332,7 @@ static int test_map_rendering(void)
 {
     uint8_t pixels[101 * 105];
     fractus_framebuffer fb = {0};
-    fractus_attractor_2d_params p = {1.4, 0.3, 0, 0, 0, 3, 10, 21, {0}, FRACTUS_MAP_HENON, 0, 0, 0, 0, 0};
+    fractus_attractor_2d_params p = {1.4, 0.3, 0, 0, 0, 3, 10, 21, {0}, FRACTUS_MAP_HENON, 0, 0, 0, 0, 0, 0, 0};
     fb.initialized = 1;
     fb.size = (fractus_size_u32){101, 101};
     fb.pitch_pixels = 105;
@@ -352,6 +352,16 @@ static int test_map_rendering(void)
     TEST_ASSERT(fractus_fractal_render_map(&fb, &sv) == FRACTUS_STATUS_OK, "Svensson render");
     TEST_ASSERT(pixels[10 * 105 + 50] == 30 && pixels[40 * 105 + 59] == 30 &&
                 pixels[23 * 105 + 18] == 30, "Svensson orbit");
+    fractus_attractor_2d_params icon = {.kind = FRACTUS_MAP_FIELD_GOLUBITSKY, .a = 1, .b = 1,
+        .c = 2, .d = 1, .omega = 0.5, .symmetry = 3, .x0 = 0.5, .y0 = 0.5, .iterations = 1,
+        .window = {1, -1.25, 1.25, -1.25, 1.25}, .palette_offset = 10, .palette_span = 21};
+    /* z = (1+i)/2 gives Re(z^3) = -1/4 and conjugate(z)^2 = -i/2. */
+    TEST_ASSERT(fractus_fractal_render_map(&fb, &icon) == FRACTUS_STATUS_OK &&
+                pixels[40 * 105 + 60] == 30, "Field-Golubitsky first point (0.25, 0.25)");
+    icon.symmetry = 1;
+    TEST_ASSERT(!fractus_map_valid(&icon), "Reject order below two");
+    icon.symmetry = 33;
+    TEST_ASSERT(!fractus_map_valid(&icon), "Reject order above 32");
     fractus_attractor_2d_params lozi = {.kind = FRACTUS_MAP_LOZI, .a = 1.6, .b = 0.4, .x0 = -0.5,
         .iterations = 2, .window = {1, -2, 2, -2, 2}, .palette_offset = 10, .palette_span = 21};
     TEST_ASSERT(fractus_fractal_render_map(&fb, &lozi) == FRACTUS_STATUS_OK, "Lozi render");
@@ -406,11 +416,11 @@ static int test_map_rendering(void)
     tb.a = 5;
     tb.iterations = 1000;
     TEST_ASSERT(!fractus_map_valid(&tb), "Divergent Tinkerbell orbit");
-    fractus_attractor_2d_params gm = {0.008, 0.05, 1, 1, 0, 2, 10, 21, {1, 0, 4, -2, 2}, FRACTUS_MAP_GUMOWSKI_MIRA, -0.496, 0, 0, 0, 0};
+    fractus_attractor_2d_params gm = {0.008, 0.05, 1, 1, 0, 2, 10, 21, {1, 0, 4, -2, 2}, FRACTUS_MAP_GUMOWSKI_MIRA, -0.496, 0, 0, 0, 0, 0, 0};
     TEST_ASSERT(fractus_fractal_render_map(&fb, &gm) == FRACTUS_STATUS_OK, "Gumowski-Mira render");
     /* (2.0076, 0.40145), (1.80609, -0.61344) */
     TEST_ASSERT(pixels[40 * 105 + 50] == 30 && pixels[65 * 105 + 45] == 10, "Gumowski-Mira orbit");
-    fractus_attractor_2d_params ikeda = {0.9, 0.4, 0, 0, 0, 2, 10, 21, {1, -2, 2, -2, 2}, FRACTUS_MAP_IKEDA, 0, 0, 0, 0, 0};
+    fractus_attractor_2d_params ikeda = {0.9, 0.4, 0, 0, 0, 2, 10, 21, {1, -2, 2, -2, 2}, FRACTUS_MAP_IKEDA, 0, 0, 0, 0, 0, 0, 0};
     TEST_ASSERT(fractus_fractal_render_map(&fb, &ikeda) == FRACTUS_STATUS_OK, "Ikeda render");
     /* First two iterates from the origin: (1,0) and (0.2288,-0.4640). */
     TEST_ASSERT(pixels[50 * 105 + 75] == 30 && pixels[62 * 105 + 56] == 10, "Ikeda orbit");
