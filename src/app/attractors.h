@@ -25,7 +25,8 @@ typedef enum fractus_app_attractor_method {
     FRACTUS_APP_ATTRACTOR_METHOD_DUFFING = 14,
     FRACTUS_APP_ATTRACTOR_METHOD_DUFFING_3D = 15,
     FRACTUS_APP_ATTRACTOR_METHOD_CHEN = 16,
-    FRACTUS_APP_ATTRACTOR_METHOD_COUNT = 17
+    FRACTUS_APP_ATTRACTOR_METHOD_DADRAS = 17,
+    FRACTUS_APP_ATTRACTOR_METHOD_COUNT = 18
 } fractus_app_attractor_method;
 
 typedef enum fractus_app_flow_dialog_action {
@@ -87,6 +88,7 @@ void fractus_app_init_flow_fields(
 const char *fractus_app_attractor_method_name(fractus_app_attractor_method method);
 
 fractus_status fractus_app_run_attractors_menu_view(
+    fractus_attractor_3d_params *dadras_params,
     fractus_attractor_3d_params *chen_params,
     fractus_attractor_3d_params *rossler_params,
     fractus_attractor_3d_params *aizawa_params,

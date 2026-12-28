@@ -311,6 +311,7 @@ void fractus_app_fill_drawing_hud(
             case FRACTUS_GRAPHIC_KIND_HALVORSEN:
             case FRACTUS_GRAPHIC_KIND_THOMAS:
             case FRACTUS_GRAPHIC_KIND_AIZAWA:
+            case FRACTUS_GRAPHIC_KIND_DADRAS:
             case FRACTUS_GRAPHIC_KIND_CHEN:
             case FRACTUS_GRAPHIC_KIND_ROSSLER:
             case FRACTUS_GRAPHIC_KIND_LORENZ:
@@ -965,6 +966,7 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
     case FRACTUS_GRAPHIC_KIND_HALVORSEN:
     case FRACTUS_GRAPHIC_KIND_THOMAS:
     case FRACTUS_GRAPHIC_KIND_AIZAWA:
+    case FRACTUS_GRAPHIC_KIND_DADRAS:
     case FRACTUS_GRAPHIC_KIND_CHEN:
     case FRACTUS_GRAPHIC_KIND_ROSSLER:
     case FRACTUS_GRAPHIC_KIND_LORENZ:
@@ -974,6 +976,7 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
             metadata->kind == FRACTUS_GRAPHIC_KIND_HALVORSEN ? "Arne Dehli Halvorsen" :
             metadata->kind == FRACTUS_GRAPHIC_KIND_THOMAS ? "René Thomas" :
             metadata->kind == FRACTUS_GRAPHIC_KIND_AIZAWA ? "Yoji Aizawa" :
+            metadata->kind == FRACTUS_GRAPHIC_KIND_DADRAS ? "Sara Dadras" :
             metadata->kind == FRACTUS_GRAPHIC_KIND_CHEN ? "Guanrong Chen" :
             metadata->kind == FRACTUS_GRAPHIC_KIND_ROSSLER ? "Otto E. Roessler" : "Edward N. Lorenz");
         (void)snprintf(lines[line_count++], sizeof(lines[0]), "Resolucion: %ux%u", (unsigned)metadata->width, (unsigned)metadata->height);
@@ -993,6 +996,9 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
         else
             (void)snprintf(lines[line_count++], sizeof(lines[0]), metadata->kind != FRACTUS_GRAPHIC_KIND_LORENZ ? "a: %.4g | b: %.4g | c: %.4g" : "Sigma: %.4g | Rho: %.4g | Beta: %.4g",
             metadata->params.flow.sigma, metadata->params.flow.rho, metadata->params.flow.beta);
+        if (metadata->kind == FRACTUS_GRAPHIC_KIND_DADRAS)
+            (void)snprintf(lines[line_count++], sizeof(lines[0]), "d: %.4g | e: %.4g",
+                metadata->params.flow.d, metadata->params.flow.e);
         if (metadata->kind == FRACTUS_GRAPHIC_KIND_AIZAWA)
             (void)snprintf(lines[line_count++], sizeof(lines[0]), "d: %.4g | e: %.4g | f: %.4g",
                 metadata->params.flow.d, metadata->params.flow.e, metadata->params.flow.f);

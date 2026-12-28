@@ -54,7 +54,7 @@ En el menú principal puedes cambiar la **Resolución de los dibujos** y el **Fo
 
 Para rotar el plano donde se proyectan los aceleradores tridimensionales, mantén pulsado el botón izquierdo y mueve el ratón en vertical o en horizontal para definir la orientación. La rueda tiene función de zoom sobre el punto donde está el puntero del ratón.
 
-En Lorenz, Rössler, Aizawa, Thomas, Halvorsen, Chua, Duffing 3D y Chen, pulsa **A** para animar el dibujo con una estela que se desvanece siguiendo la trayectoria de los puntos. Pulsa **A** de nuevo para volver al dibujo completo conservando el punto de vista y la orientación iniciales.
+En Lorenz, Rössler, Aizawa, Thomas, Halvorsen, Chua, Duffing 3D, Chen y Dadras, pulsa **A** para animar el dibujo con una estela que se desvanece siguiendo la trayectoria de los puntos. Pulsa **A** de nuevo para volver al dibujo completo conservando el punto de vista y la orientación iniciales.
 
 En Hénon, Ikeda, Gumowski-Mira, Peter de Jong, Pickover, Tinkerbell, Svensson, Lozi y la sección de Poincaré de Duffing, pulsa **A** para ver una estela de puntos sobre el dibujo atenuado. La órbita comienza con un punto y cada punto se desvanece en cuatro segundos. Pulsa **A** de nuevo para recuperar el dibujo completo conservando el punto de vista inicial.
 

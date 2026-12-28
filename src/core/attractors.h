@@ -20,7 +20,7 @@ typedef struct fractus_attractor_window {
 int fractus_attractor_window_valid(const fractus_attractor_window *window);
 
 typedef enum fractus_flow_kind {
-    FRACTUS_FLOW_LORENZ, FRACTUS_FLOW_ROSSLER, FRACTUS_FLOW_AIZAWA, FRACTUS_FLOW_THOMAS, FRACTUS_FLOW_HALVORSEN, FRACTUS_FLOW_CHUA, FRACTUS_FLOW_DUFFING, FRACTUS_FLOW_CHEN
+    FRACTUS_FLOW_LORENZ, FRACTUS_FLOW_ROSSLER, FRACTUS_FLOW_AIZAWA, FRACTUS_FLOW_THOMAS, FRACTUS_FLOW_HALVORSEN, FRACTUS_FLOW_CHUA, FRACTUS_FLOW_DUFFING, FRACTUS_FLOW_CHEN, FRACTUS_FLOW_DADRAS
 } fractus_flow_kind;
 
 typedef struct fractus_attractor_3d_params {

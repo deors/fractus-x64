@@ -527,6 +527,27 @@ static int test_lorenz_rendering(void)
     return 1;
 }
 
+static int test_dadras_rendering(void)
+{
+    uint8_t pixels[201 * 121] = {0};
+    fractus_framebuffer fb = {.initialized = 1, .size = {201, 121}, .pitch_pixels = 201, .index_pixels = pixels};
+    fractus_attractor_3d_params p = {
+        .kind = FRACTUS_FLOW_DADRAS, .sigma = 3, .rho = 2.7, .beta = 1.7, .d = 2, .e = 9,
+        .dt = 0.005, .iterations = 30000, .projection = FRACTUS_FLOW_PROJECTION_XZ,
+        .palette_offset = 1, .palette_span = 255
+    };
+    TEST_ASSERT(fractus_fractal_render_flow_view(&fb, &p, NULL) == FRACTUS_STATUS_OK, "Dadras XZ");
+    int left = 0, right = 0;
+    for (int y = 0; y < 121; ++y)
+        for (int x = 0; x < 201; ++x)
+            if (pixels[y * 201 + x]) {
+                left += x < 80;
+                right += x > 120;
+            }
+    TEST_ASSERT(left > 50 && right > 50, "Expected both Dadras wings");
+    return 0;
+}
+
 static int test_duffing_3d_rendering(void)
 {
     uint8_t pixels[101 * 105] = {0}, original[sizeof pixels];
@@ -995,6 +1016,7 @@ int main(void)
     TEST_RUN(test_palette_cycling);
     TEST_RUN(test_map_rendering);
     TEST_RUN(test_lorenz_rendering);
+    TEST_RUN(test_dadras_rendering);
     TEST_RUN(test_duffing_3d_rendering);
     TEST_REPORT();
 }

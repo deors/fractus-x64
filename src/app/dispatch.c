@@ -630,6 +630,7 @@ void fractus_app_dispatch(fractus_app_state *state)
     } else if (state->view == FRACTUS_APP_VIEW_ATTRACTORS_3D_MENU ||
                state->view == FRACTUS_APP_VIEW_ATTRACTORS_2D_MENU) {
         if (fractus_app_run_attractors_menu_view(
+                &state->dadras_params,
                 &state->chen_params,
                 &state->rossler_params,
                 &state->aizawa_params,

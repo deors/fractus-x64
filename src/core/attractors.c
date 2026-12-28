@@ -48,6 +48,10 @@ typedef struct orbit_xyz { double x, y, z; } orbit_xyz;
 static orbit_xyz flow_rate(orbit_xyz p, const fractus_attractor_3d_params *params)
 {
     double a = params->sigma, b = params->rho, c = params->beta;
+    if (params->kind == FRACTUS_FLOW_DADRAS) {
+        return (orbit_xyz){p.y - a * p.x + b * p.y * p.z,
+            c * p.y - p.x * p.z + p.z, params->d * p.x * p.y - params->e * p.z};
+    }
     if (params->kind == FRACTUS_FLOW_CHEN) {
         return (orbit_xyz){a * (p.y - p.x), (c - a) * p.x - p.x * p.z + c * p.y, p.x * p.y - b * p.z};
     }
@@ -450,6 +454,11 @@ fractus_status fractus_flow_render_cached(
         return FRACTUS_STATUS_OK;
     }
 
+    /* The usual seed lies on the invariant x-axis of the Dadras system. */
+    if (params->kind == FRACTUS_FLOW_DADRAS) {
+        x = 5;
+        z = -4;
+    }
     orbit_xyz seed = {x, y, z};
     if (params->kind == FRACTUS_FLOW_DUFFING) {
         if (!isfinite(params->e) || params->e < 0 || params->e > 360 ||
