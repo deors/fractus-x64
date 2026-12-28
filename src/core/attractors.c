@@ -48,6 +48,13 @@ typedef struct orbit_xyz { double x, y, z; } orbit_xyz;
 static orbit_xyz flow_rate(orbit_xyz p, const fractus_attractor_3d_params *params)
 {
     double a = params->sigma, b = params->rho, c = params->beta;
+    if (params->kind == FRACTUS_FLOW_HALVORSEN) {
+        return (orbit_xyz){
+            -a * p.x - 4.0 * (p.y + p.z) - p.y * p.y,
+            -a * p.y - 4.0 * (p.z + p.x) - p.z * p.z,
+            -a * p.z - 4.0 * (p.x + p.y) - p.x * p.x
+        };
+    }
     if (params->kind == FRACTUS_FLOW_THOMAS)
         return (orbit_xyz){sin(p.y) - b*p.x, sin(p.z) - b*p.y, sin(p.x) - b*p.z};
     if (params->kind == FRACTUS_FLOW_AIZAWA) {

@@ -305,6 +305,7 @@ void fractus_app_fill_drawing_hud(
             case FRACTUS_GRAPHIC_KIND_GUMOWSKI_MIRA:
             case FRACTUS_GRAPHIC_KIND_IKEDA:
             case FRACTUS_GRAPHIC_KIND_HENON:
+            case FRACTUS_GRAPHIC_KIND_HALVORSEN:
             case FRACTUS_GRAPHIC_KIND_THOMAS:
             case FRACTUS_GRAPHIC_KIND_AIZAWA:
             case FRACTUS_GRAPHIC_KIND_ROSSLER:
@@ -945,16 +946,20 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
             (void)snprintf(lines[line_count++], sizeof(lines[0]), "Y: %.15g ... %.15g", window->ymin, window->ymax);
         }
         break;
+    case FRACTUS_GRAPHIC_KIND_HALVORSEN:
     case FRACTUS_GRAPHIC_KIND_THOMAS:
     case FRACTUS_GRAPHIC_KIND_AIZAWA:
     case FRACTUS_GRAPHIC_KIND_ROSSLER:
     case FRACTUS_GRAPHIC_KIND_LORENZ:
         (void)snprintf(title, sizeof(title), "Atractor de %s (3D)",
+            metadata->kind == FRACTUS_GRAPHIC_KIND_HALVORSEN ? "Arne Dehli Halvorsen" :
             metadata->kind == FRACTUS_GRAPHIC_KIND_THOMAS ? "René Thomas" :
             metadata->kind == FRACTUS_GRAPHIC_KIND_AIZAWA ? "Yoji Aizawa" :
             metadata->kind == FRACTUS_GRAPHIC_KIND_ROSSLER ? "Otto E. Roessler" : "Edward N. Lorenz");
         (void)snprintf(lines[line_count++], sizeof(lines[0]), "Resolucion: %ux%u", (unsigned)metadata->width, (unsigned)metadata->height);
-        if (metadata->kind == FRACTUS_GRAPHIC_KIND_THOMAS)
+        if (metadata->kind == FRACTUS_GRAPHIC_KIND_HALVORSEN)
+            (void)snprintf(lines[line_count++], sizeof(lines[0]), "a: %.2f", metadata->params.lorenz.sigma);
+        else if (metadata->kind == FRACTUS_GRAPHIC_KIND_THOMAS)
             (void)snprintf(lines[line_count++], sizeof(lines[0]), "b: %.6f", metadata->params.lorenz.rho);
         else
             (void)snprintf(lines[line_count++], sizeof(lines[0]), metadata->kind != FRACTUS_GRAPHIC_KIND_LORENZ ? "a: %.4g | b: %.4g | c: %.4g" : "Sigma: %.4g | Rho: %.4g | Beta: %.4g",

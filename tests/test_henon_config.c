@@ -119,7 +119,7 @@ int main(void)
     state.running = 1;
     click(&state, 100, 160);
     CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_3D_MENU);
-    click(&state, 55, 205);
+    click(&state, 55, 229);
     CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_3D_MENU);
     click(&state, 55, 133);
     CHECK(state.attractor_selected_method == FRACTUS_APP_ATTRACTOR_METHOD_ROSSLER);
@@ -555,6 +555,35 @@ int main(void)
     press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
     click(&state, 55, 277);
     CHECK(strcmp(state.attractor_fields.henon[0].text, "1.7000") == 0);
+
+    state.view = FRACTUS_APP_VIEW_ATTRACTORS_3D_MENU;
+    click(&state, 55, 205);
+    CHECK(state.attractor_selected_method == FRACTUS_APP_ATTRACTOR_METHOD_HALVORSEN);
+    CHECK(strcmp(state.attractor_fields.lorenz.sigma.text, "1.40") == 0);
+    click(&state, 393, 113);
+    CHECK(strcmp(state.attractor_fields.lorenz.sigma.text, "1.41") == 0);
+    click(&state, 358, 113);
+    click(&state, 260, 405);
+    fractus_ui_begin_frame(&state.ui);
+    fractus_app_dispatch(&state);
+    CHECK(state.running && state.lorenz_camera.kind == FRACTUS_FLOW_HALVORSEN && state.lorenz_cache.samples);
+    CHECK(state.lorenz_cache.z_center < -3 && state.lorenz_cache.z_center > -4);
+    CHECK(state.thomas_params.rho == 0.208186);
+    fractus_ui_begin_frame(&state.ui);
+    state.ui.buttons_down.left = state.ui.press_pending = state.ui.press_event.buttons.left = 1;
+    state.ui.press_event.position = (fractus_point_i32){200, 200};
+    state.ui.pointer_position = (fractus_point_i32){250, 220};
+    fractus_app_dispatch(&state);
+    CHECK(state.lorenz_dragging && state.lorenz_camera.rot_y != state.halvorsen_params.rot_y);
+    fractus_ui_begin_frame(&state.ui);
+    state.ui.buttons_down.left = 0;
+    state.ui.release_pending = state.ui.release_event.buttons.left = 1;
+    state.ui.release_event.position = state.ui.pointer_position;
+    fractus_app_dispatch(&state);
+    CHECK(check_pan(&state) == 0);
+    press_key(&state, 'a');
+    CHECK(state.lorenz_animating && state.lorenz_cache.trail);
+    press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
 
     fractus_framebuffer_shutdown(&state.zone_overlay_framebuffer);
     fractus_font_library_shutdown(&state.fonts);
