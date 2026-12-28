@@ -117,7 +117,7 @@ int main(void)
     CHECK(fractus_config_init_default(&state.config) == FRACTUS_STATUS_OK);
     state.view = FRACTUS_APP_VIEW_ATTRACTORS_MENU;
     state.running = 1;
-    state.henon_params = (fractus_attractor_2d_params){1.4, 0.3, 0, 0, 1000, 100000, 1, 255, {0}, FRACTUS_MAP_HENON, 0};
+    state.henon_params = (fractus_attractor_2d_params){1.4, 0.3, 0, 0, 1000, 100000, 1, 255, {0}, FRACTUS_MAP_HENON, 0, 0, 0};
     state.lorenz_params.sigma = 10.0;
 
     click(&state, 55, 133);
@@ -435,6 +435,23 @@ int main(void)
     CHECK(state.lorenz_animating && state.lorenz_cache.trail);
     press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
     CHECK(!state.lorenz_cache.samples && !state.lorenz_cache.trail);
+
+    state.view = FRACTUS_APP_VIEW_ATTRACTORS_MENU;
+    click(&state, 55, 253);
+    CHECK(state.attractor_selected_method == FRACTUS_APP_ATTRACTOR_METHOD_PETER_DE_JONG);
+    CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_CONFIG && !state.attractor_fields.panel.manual);
+    CHECK(strcmp(state.attractor_fields.henon[4].text, "6") == 0);
+    click(&state, 393, 191);
+    CHECK(strcmp(state.attractor_fields.henon[3].text, "-2.0900") == 0);
+    click(&state, 358, 191);
+    click(&state, 260, 405);
+    fractus_ui_begin_frame(&state.ui);
+    fractus_app_dispatch(&state);
+    CHECK(state.running && state.view == FRACTUS_APP_VIEW_HENON && state.zoom_history.count == 1);
+    CHECK(state.dejong_params.d == -2.1 && state.dejong_params.iterations == 1000000);
+    CHECK(check_map_trail(&state) == 0);
+    CHECK(check_pan(&state) == 0);
+    press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
 
     fractus_framebuffer_shutdown(&state.zone_overlay_framebuffer);
     fractus_font_library_shutdown(&state.fonts);

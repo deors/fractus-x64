@@ -619,6 +619,7 @@ void fractus_app_dispatch(fractus_app_state *state)
                 &state->aizawa_params,
                 &state->ikeda_params,
                 &state->gumowski_params,
+                &state->dejong_params,
                 &state->core.ui_framebuffer,
                 &state->fonts,
                 &state->ui,

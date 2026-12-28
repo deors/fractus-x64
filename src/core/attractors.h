@@ -77,7 +77,8 @@ fractus_status fractus_fractal_render_lorenz(
 typedef enum fractus_map_kind {
     FRACTUS_MAP_HENON,
     FRACTUS_MAP_IKEDA,
-    FRACTUS_MAP_GUMOWSKI_MIRA
+    FRACTUS_MAP_GUMOWSKI_MIRA,
+    FRACTUS_MAP_PETER_DE_JONG
 } fractus_map_kind;
 
 typedef struct fractus_attractor_2d_params {
@@ -90,6 +91,7 @@ typedef struct fractus_attractor_2d_params {
     fractus_attractor_window window;
     fractus_map_kind kind;
     double mu;
+    double c, d;
 } fractus_attractor_2d_params;
 
 #define FRACTUS_HENON_MIN_EXPONENT 2

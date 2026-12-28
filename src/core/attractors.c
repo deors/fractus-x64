@@ -594,6 +594,10 @@ static double gumowski_g(double x, double mu)
 
 static map_point map_step(map_point p, const fractus_attractor_2d_params *params)
 {
+    if (params->kind == FRACTUS_MAP_PETER_DE_JONG) {
+        return (map_point){sin(params->a * p.y) - cos(params->b * p.x),
+                           sin(params->c * p.x) - cos(params->d * p.y)};
+    }
     if (params->kind == FRACTUS_MAP_GUMOWSKI_MIRA) {
         double x = p.y + params->a * p.y * (1.0 - params->b * p.y * p.y) + gumowski_g(p.x, params->mu);
         return (map_point){x, gumowski_g(x, params->mu) - p.x};
@@ -736,7 +740,8 @@ static fractus_status map_measure(const fractus_attractor_2d_params *params, map
     if (!params || (params->window.enabled && !fractus_attractor_window_valid(&params->window)) ||
         !isfinite(params->a) || !isfinite(params->b) ||
         (params->kind != FRACTUS_MAP_HENON && params->kind != FRACTUS_MAP_IKEDA &&
-            params->kind != FRACTUS_MAP_GUMOWSKI_MIRA) ||
+            params->kind != FRACTUS_MAP_GUMOWSKI_MIRA && params->kind != FRACTUS_MAP_PETER_DE_JONG) ||
+        (params->kind == FRACTUS_MAP_PETER_DE_JONG && (!isfinite(params->c) || !isfinite(params->d))) ||
         (params->kind == FRACTUS_MAP_GUMOWSKI_MIRA && !isfinite(params->mu)) ||
         (params->kind == FRACTUS_MAP_IKEDA && (params->a < 0 || params->a > 1)) ||
         !isfinite(params->x0) || !isfinite(params->y0) ||
@@ -820,6 +825,12 @@ fractus_status fractus_fractal_render_henon_progress(
     const unsigned first = params->palette_offset ? params->palette_offset : 1u;
     const unsigned last = params->palette_offset + params->palette_span - 1u;
     map_point p = bounds.start;
+    /* Count visits independently of the palette and the framebuffer pitch. */
+    uint64_t *visits = NULL, peak = 0;
+    if (params->kind == FRACTUS_MAP_PETER_DE_JONG) {
+        visits = calloc((size_t)fb->size.width * fb->size.height, sizeof(*visits));
+        if (!visits) return FRACTUS_STATUS_ERROR;
+    }
 
     for (uint32_t row = 0; row < fb->size.height; ++row) {
         memset(fb->index_pixels + (size_t)row * fb->pitch_pixels, 0, fb->size.width);
@@ -828,6 +839,7 @@ fractus_status fractus_fractal_render_henon_progress(
         if (i % MAP_BLOCK == 0) {
             fb->pixels_dirty = 1;
             if (map_cancelled(progress, params->iterations + i, params->iterations)) {
+                free(visits);
                 return FRACTUS_STATUS_CANCELLED;
             }
         }
@@ -838,10 +850,26 @@ fractus_status fractus_fractal_render_henon_progress(
         double x = window_pixel(p.x, window.xmin, window.xmax, w);
         double y = window_pixel(p.y, window.ymax, window.ymin, h);
         if (x >= 0 && x <= w && y >= 0 && y <= h) {
+            if (visits) {
+                uint64_t hits = ++visits[(size_t)y * fb->size.width + (size_t)x];
+                if (hits > peak) peak = hits;
+                continue;
+            }
             double t = dx > 0 ? (p.x - bounds.min.x) / dx : 0.5;
             fb->index_pixels[(size_t)y * fb->pitch_pixels + (size_t)x] =
                 (uint8_t)(first + round(t * (last - first)));
         }
+    }
+    if (visits) {
+        double scale = peak ? (last - first) / log1p((double)peak) : 0;
+        for (uint32_t row = 0; row < fb->size.height; ++row) {
+            for (uint32_t col = 0; col < fb->size.width; ++col) {
+                uint64_t hits = visits[(size_t)row * fb->size.width + col];
+                if (hits) fb->index_pixels[(size_t)row * fb->pitch_pixels + col] =
+                    (uint8_t)(first + round(log1p((double)hits) * scale));
+            }
+        }
+        free(visits);
     }
     if (visible) *visible = window;
     fb->pixels_dirty = 1;

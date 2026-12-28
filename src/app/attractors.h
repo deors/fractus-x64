@@ -60,7 +60,7 @@ typedef struct fractus_app_lorenz_fields {
 } fractus_app_lorenz_fields;
 
 typedef struct fractus_app_attractor_fields {
-    fractus_ui_numeric_field henon[4];
+    fractus_ui_numeric_field henon[5];
     fractus_attractor_panel panel;
     int henon_error;
     fractus_app_lorenz_fields lorenz;
@@ -84,6 +84,7 @@ fractus_status fractus_app_run_attractors_menu_view(
     fractus_attractor_3d_params *aizawa_params,
     fractus_attractor_2d_params *ikeda_params,
     fractus_attractor_2d_params *gumowski_params,
+    fractus_attractor_2d_params *dejong_params,
     fractus_framebuffer *framebuffer,
     const fractus_font_library *fonts,
     fractus_ui_context *ui,

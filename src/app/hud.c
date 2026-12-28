@@ -297,6 +297,7 @@ void fractus_app_fill_drawing_hud(
             case FRACTUS_GRAPHIC_KIND_PLASMA_RECTANGULAR:
             case FRACTUS_GRAPHIC_KIND_PLASMA_FRACTINT:
             case FRACTUS_GRAPHIC_KIND_PLASMA_CIRCULAR:
+            case FRACTUS_GRAPHIC_KIND_PETER_DE_JONG:
             case FRACTUS_GRAPHIC_KIND_GUMOWSKI_MIRA:
             case FRACTUS_GRAPHIC_KIND_IKEDA:
             case FRACTUS_GRAPHIC_KIND_HENON:
@@ -907,13 +908,18 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
             (int)metadata->params.plasma_circular.circle_count, (int)metadata->params.plasma_circular.max_radius);
         break;
 
+    case FRACTUS_GRAPHIC_KIND_PETER_DE_JONG:
     case FRACTUS_GRAPHIC_KIND_GUMOWSKI_MIRA:
     case FRACTUS_GRAPHIC_KIND_IKEDA:
     case FRACTUS_GRAPHIC_KIND_HENON:
-        (void)snprintf(title, sizeof(title), "Atractor de %s", metadata->kind == FRACTUS_GRAPHIC_KIND_GUMOWSKI_MIRA ? "Gumowski-Mira" :
+        (void)snprintf(title, sizeof(title), "Atractor de %s", metadata->kind == FRACTUS_GRAPHIC_KIND_PETER_DE_JONG ? "Peter de Jong" :
+            metadata->kind == FRACTUS_GRAPHIC_KIND_GUMOWSKI_MIRA ? "Gumowski-Mira" :
             metadata->kind == FRACTUS_GRAPHIC_KIND_IKEDA ? "Ikeda" : "Henon");
         (void)snprintf(lines[line_count++], sizeof(lines[0]), "Resolucion: %ux%u", (unsigned)metadata->width, (unsigned)metadata->height);
-        if (metadata->kind == FRACTUS_GRAPHIC_KIND_GUMOWSKI_MIRA)
+        if (metadata->kind == FRACTUS_GRAPHIC_KIND_PETER_DE_JONG)
+            (void)snprintf(lines[line_count++], sizeof(lines[0]), "a: %.6g | b: %.6g | c: %.6g | d: %.6g",
+                metadata->params.henon.a, metadata->params.henon.b, metadata->params.henon.c, metadata->params.henon.d);
+        else if (metadata->kind == FRACTUS_GRAPHIC_KIND_GUMOWSKI_MIRA)
             (void)snprintf(lines[line_count++], sizeof(lines[0]), "a: %.4g | b: %.4g | mu: %.4g",
                 metadata->params.henon.a, metadata->params.henon.b, metadata->params.henon.mu);
         else (void)snprintf(lines[line_count++], sizeof(lines[0]), metadata->kind == FRACTUS_GRAPHIC_KIND_IKEDA ? "u: %.6g | Fase: %.6g" : "a: %.6g | b: %.6g", metadata->params.henon.a, metadata->params.henon.b);

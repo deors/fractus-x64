@@ -332,16 +332,21 @@ static int test_henon_rendering(void)
 {
     uint8_t pixels[101 * 105];
     fractus_framebuffer fb = {0};
-    fractus_attractor_2d_params p = {1.4, 0.3, 0, 0, 0, 3, 10, 21, {0}, FRACTUS_MAP_HENON, 0};
+    fractus_attractor_2d_params p = {1.4, 0.3, 0, 0, 0, 3, 10, 21, {0}, FRACTUS_MAP_HENON, 0, 0, 0};
     fb.initialized = 1;
     fb.size = (fractus_size_u32){101, 101};
     fb.pitch_pixels = 105;
     fb.index_pixels = pixels;
-    fractus_attractor_2d_params gm = {0.008, 0.05, 1, 1, 0, 2, 10, 21, {1, 0, 4, -2, 2}, FRACTUS_MAP_GUMOWSKI_MIRA, -0.496};
+    fractus_attractor_2d_params dj = {.a = 1.4, .b = -2.3, .c = 2.4, .d = -2.1, .iterations = 2,
+        .window = {1, -2, 2, -2, 2}, .palette_offset = 10, .palette_span = 21, .kind = FRACTUS_MAP_PETER_DE_JONG};
+    TEST_ASSERT(fractus_fractal_render_henon(&fb, &dj) == FRACTUS_STATUS_OK, "Peter de Jong render");
+    /* (-1,-1) and (-0.31917,-0.17062) */
+    TEST_ASSERT(pixels[75 * 105 + 25] == 30 && pixels[54 * 105 + 42] == 30, "Peter de Jong orbit");
+    fractus_attractor_2d_params gm = {0.008, 0.05, 1, 1, 0, 2, 10, 21, {1, 0, 4, -2, 2}, FRACTUS_MAP_GUMOWSKI_MIRA, -0.496, 0, 0};
     TEST_ASSERT(fractus_fractal_render_henon(&fb, &gm) == FRACTUS_STATUS_OK, "Gumowski-Mira render");
     /* (2.0076, 0.40145), (1.80609, -0.61344) */
     TEST_ASSERT(pixels[40 * 105 + 50] == 30 && pixels[65 * 105 + 45] == 10, "Gumowski-Mira orbit");
-    fractus_attractor_2d_params ikeda = {0.9, 0.4, 0, 0, 0, 2, 10, 21, {1, -2, 2, -2, 2}, FRACTUS_MAP_IKEDA, 0};
+    fractus_attractor_2d_params ikeda = {0.9, 0.4, 0, 0, 0, 2, 10, 21, {1, -2, 2, -2, 2}, FRACTUS_MAP_IKEDA, 0, 0, 0};
     TEST_ASSERT(fractus_fractal_render_henon(&fb, &ikeda) == FRACTUS_STATUS_OK, "Ikeda render");
     /* First two iterates from the origin: (1,0) and (0.2288,-0.4640). */
     TEST_ASSERT(pixels[50 * 105 + 75] == 30 && pixels[62 * 105 + 56] == 10, "Ikeda orbit");
