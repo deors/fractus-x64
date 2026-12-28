@@ -132,6 +132,7 @@ typedef struct fractus_app_state {
     fractus_attractor_2d_params gumowski_params;
     fractus_attractor_2d_params dejong_params;
     fractus_attractor_2d_params pickover_params;
+    fractus_attractor_2d_params tinkerbell_params;
     fractus_attractor_window attractor_visible;
     int attractor_panning, attractor_pan_moved;
     fractus_point_i32 attractor_pan_start, attractor_pan_end;
@@ -176,6 +177,7 @@ static inline fractus_attractor_3d_params *fractus_active_flow(fractus_app_state
 static inline fractus_attractor_2d_params *fractus_active_map(fractus_app_state *state)
 {
     switch (state->attractor_selected_method) {
+    case FRACTUS_APP_ATTRACTOR_METHOD_TINKERBELL: return &state->tinkerbell_params;
     case FRACTUS_APP_ATTRACTOR_METHOD_PICKOVER: return &state->pickover_params;
     case FRACTUS_APP_ATTRACTOR_METHOD_PETER_DE_JONG: return &state->dejong_params;
     case FRACTUS_APP_ATTRACTOR_METHOD_GUMOWSKI_MIRA: return &state->gumowski_params;

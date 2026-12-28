@@ -86,6 +86,7 @@ fractus_status fractus_app_run_attractors_menu_view(
     fractus_attractor_2d_params *gumowski_params,
     fractus_attractor_2d_params *dejong_params,
     fractus_attractor_2d_params *pickover_params,
+    fractus_attractor_2d_params *tinkerbell_params,
     fractus_framebuffer *framebuffer,
     const fractus_font_library *fonts,
     fractus_ui_context *ui,

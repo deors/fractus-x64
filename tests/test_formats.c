@@ -299,6 +299,15 @@ static int test_henon_metadata(void)
                 loaded.kind == FRACTUS_GRAPHIC_KIND_PICKOVER && loaded.params.henon.kind == p.kind &&
                 loaded.params.henon.a == p.a && loaded.params.henon.b == p.b &&
                 loaded.params.henon.c == p.c && loaded.params.henon.d == p.d, "Pickover round trip");
+    p = (fractus_attractor_2d_params){.kind = FRACTUS_MAP_TINKERBELL, .a = 0.9, .b = -0.6013, .c = 2, .d = 0.5,
+        .x0 = -0.72, .y0 = -0.64, .iterations = 1000000, .burn_in = 1000, .palette_offset = 1, .palette_span = 255};
+    saved = fractus_graphic_metadata_from_henon(&p, 640, 480);
+    TEST_ASSERT(fractus_graphic_metadata_save_json(path, &saved) == FRACTUS_STATUS_OK &&
+                fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK &&
+                loaded.kind == FRACTUS_GRAPHIC_KIND_TINKERBELL && loaded.params.henon.kind == p.kind &&
+                loaded.params.henon.x0 == p.x0 && loaded.params.henon.y0 == p.y0 &&
+                loaded.params.henon.a == p.a && loaded.params.henon.b == p.b &&
+                loaded.params.henon.c == p.c && loaded.params.henon.d == p.d, "Tinkerbell round trip");
     fractus_attractor_3d_params lorenz = {.sigma = 10, .rho = 28, .beta = 8.0 / 3.0, .dt = 0.01,
         .iterations = 10000, .window = {1, -12.125, 3.5, 15, 42}};
     saved = fractus_graphic_metadata_from_lorenz(&lorenz, 640, 480);

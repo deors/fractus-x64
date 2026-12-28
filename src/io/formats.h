@@ -189,7 +189,8 @@ typedef enum fractus_graphic_kind {
     FRACTUS_GRAPHIC_KIND_GUMOWSKI_MIRA,
     FRACTUS_GRAPHIC_KIND_AIZAWA,
     FRACTUS_GRAPHIC_KIND_PETER_DE_JONG,
-    FRACTUS_GRAPHIC_KIND_PICKOVER
+    FRACTUS_GRAPHIC_KIND_PICKOVER,
+    FRACTUS_GRAPHIC_KIND_TINKERBELL
 } fractus_graphic_kind;
 
 typedef struct fractus_graphic_metadata {

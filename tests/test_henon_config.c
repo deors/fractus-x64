@@ -472,6 +472,24 @@ int main(void)
     CHECK(check_pan(&state) == 0);
     press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
 
+    state.view = FRACTUS_APP_VIEW_ATTRACTORS_MENU;
+    click(&state, 55, 301);
+    CHECK(state.attractor_selected_method == FRACTUS_APP_ATTRACTOR_METHOD_TINKERBELL);
+    CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_CONFIG && !state.attractor_fields.panel.manual);
+    CHECK(strcmp(state.attractor_fields.henon[4].text, "6") == 0);
+    click(&state, 393, 139);
+    CHECK(strcmp(state.attractor_fields.henon[1].text, "-0.6003") == 0);
+    click(&state, 358, 139);
+    click(&state, 260, 405);
+    fractus_ui_begin_frame(&state.ui);
+    fractus_app_dispatch(&state);
+    CHECK(state.running && state.view == FRACTUS_APP_VIEW_HENON && state.zoom_history.count == 1);
+    CHECK(state.tinkerbell_params.b == -0.6013 && state.tinkerbell_params.iterations == 1000000);
+    CHECK(state.pickover_params.d == -0.4 && state.pickover_params.iterations == 100000);
+    CHECK(check_map_trail(&state) == 0);
+    CHECK(check_pan(&state) == 0);
+    press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
+
     fractus_framebuffer_shutdown(&state.zone_overlay_framebuffer);
     fractus_font_library_shutdown(&state.fonts);
     fractus_ui_shutdown(&state.ui);

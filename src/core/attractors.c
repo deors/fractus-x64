@@ -594,6 +594,12 @@ static double gumowski_g(double x, double mu)
 
 static map_point map_step(map_point p, const fractus_attractor_2d_params *params)
 {
+    if (params->kind == FRACTUS_MAP_TINKERBELL) {
+        return (map_point){
+            p.x * p.x - p.y * p.y + params->a * p.x + params->b * p.y,
+            2.0 * p.x * p.y + params->c * p.x + params->d * p.y
+        };
+    }
     if (params->kind == FRACTUS_MAP_PICKOVER) {
         return (map_point){sin(params->a * p.y) + params->c * cos(params->a * p.x),
                            sin(params->b * p.x) + params->d * cos(params->b * p.y)};
@@ -744,9 +750,8 @@ static fractus_status map_measure(const fractus_attractor_2d_params *params, map
     if (!params || (params->window.enabled && !fractus_attractor_window_valid(&params->window)) ||
         !isfinite(params->a) || !isfinite(params->b) ||
         (params->kind != FRACTUS_MAP_HENON && params->kind != FRACTUS_MAP_IKEDA &&
-            params->kind != FRACTUS_MAP_GUMOWSKI_MIRA && params->kind != FRACTUS_MAP_PETER_DE_JONG &&
-            params->kind != FRACTUS_MAP_PICKOVER) ||
-        ((params->kind == FRACTUS_MAP_PETER_DE_JONG || params->kind == FRACTUS_MAP_PICKOVER) &&
+            params->kind != FRACTUS_MAP_GUMOWSKI_MIRA && !fractus_map_has_four_coefficients(params->kind)) ||
+        (fractus_map_has_four_coefficients(params->kind) &&
             (!isfinite(params->c) || !isfinite(params->d))) ||
         (params->kind == FRACTUS_MAP_GUMOWSKI_MIRA && !isfinite(params->mu)) ||
         (params->kind == FRACTUS_MAP_IKEDA && (params->a < 0 || params->a > 1)) ||
@@ -833,7 +838,7 @@ fractus_status fractus_fractal_render_henon_progress(
     map_point p = bounds.start;
     /* Count visits independently of the palette and the framebuffer pitch. */
     uint64_t *visits = NULL, peak = 0;
-    if (params->kind == FRACTUS_MAP_PETER_DE_JONG || params->kind == FRACTUS_MAP_PICKOVER) {
+    if (fractus_map_has_four_coefficients(params->kind)) {
         visits = calloc((size_t)fb->size.width * fb->size.height, sizeof(*visits));
         if (!visits) return FRACTUS_STATUS_ERROR;
     }

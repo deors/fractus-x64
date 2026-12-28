@@ -347,6 +347,14 @@ static int test_henon_rendering(void)
     TEST_ASSERT(fractus_fractal_render_henon(&fb, &pickover) == FRACTUS_STATUS_OK, "Pickover render");
     /* (-1.9,-0.4) and (2.52137,-0.02590) */
     TEST_ASSERT(pixels[60 * 105 + 18] == 30 && pixels[51 * 105 + 92] == 30, "Pickover orbit");
+    fractus_attractor_2d_params tb = {.kind = FRACTUS_MAP_TINKERBELL, .a = 0.9, .b = -0.6013, .c = 2, .d = 0.5,
+        .x0 = -0.72, .y0 = -0.64, .iterations = 2, .window = {1, -1, 1, -1, 1}, .palette_offset = 10, .palette_span = 21};
+    TEST_ASSERT(fractus_fractal_render_henon(&fb, &tb) == FRACTUS_STATUS_OK, "Tinkerbell render");
+    /* (-0.154368, -0.8384) and (-0.313886, -0.469092) */
+    TEST_ASSERT(pixels[92 * 105 + 42] == 30 && pixels[73 * 105 + 34] == 30, "Tinkerbell orbit");
+    tb.a = 5;
+    tb.iterations = 1000;
+    TEST_ASSERT(!fractus_henon_valid(&tb), "Divergent Tinkerbell orbit");
     fractus_attractor_2d_params gm = {0.008, 0.05, 1, 1, 0, 2, 10, 21, {1, 0, 4, -2, 2}, FRACTUS_MAP_GUMOWSKI_MIRA, -0.496, 0, 0};
     TEST_ASSERT(fractus_fractal_render_henon(&fb, &gm) == FRACTUS_STATUS_OK, "Gumowski-Mira render");
     /* (2.0076, 0.40145), (1.80609, -0.61344) */
