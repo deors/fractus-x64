@@ -390,6 +390,18 @@ static int test_attractor_metadata(void)
                 fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK &&
                 loaded.kind == FRACTUS_GRAPHIC_KIND_CHUA && loaded.params.flow.kind == FRACTUS_FLOW_CHUA &&
                 loaded.params.flow.sigma == 15.6 && loaded.params.flow.rho == 28, "Chua round trip");
+    flow = (fractus_attractor_3d_params){.kind = FRACTUS_FLOW_DUFFING, .sigma = 0.2, .rho = 0.3,
+        .beta = 1.1, .d = -0.5, .e = 91.25, .dt = 0.025, .iterations = 10000,
+        .projection = FRACTUS_FLOW_PROJECTION_CUSTOM, .rot_x = 30, .rot_y = -20,
+        .window = {1, -5, 5, -4, 4}, .palette_offset = 1, .palette_span = 255};
+    saved = fractus_graphic_metadata_from_flow(&flow, 640, 480);
+    TEST_ASSERT(fractus_graphic_metadata_save_json(path, &saved) == FRACTUS_STATUS_OK &&
+                fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK &&
+                loaded.kind == FRACTUS_GRAPHIC_KIND_DUFFING_3D && loaded.params.flow.kind == FRACTUS_FLOW_DUFFING &&
+                loaded.params.flow.sigma == flow.sigma && loaded.params.flow.rho == flow.rho &&
+                loaded.params.flow.beta == flow.beta && loaded.params.flow.d == flow.d &&
+                loaded.params.flow.e == flow.e && loaded.params.flow.rot_y == -20 &&
+                loaded.params.flow.window.ymin == -4, "Duffing 3D round trip");
     FILE *file = fopen(path, "w");
     TEST_ASSERT(file != NULL, "Open incomplete JSON");
     fputs("{\"fractal_type\":\"henon\",\"width\":640,\"height\":480}", file);

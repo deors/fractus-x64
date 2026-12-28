@@ -156,6 +156,7 @@ typedef struct fractus_app_state {
     fractus_attractor_3d_params flow_pending;
     fractus_attractor_3d_params rossler_params;
     fractus_attractor_3d_params aizawa_params;
+    fractus_attractor_3d_params duffing_3d_params;
     fractus_attractor_3d_params chua_params;
     fractus_attractor_3d_params halvorsen_params;
     fractus_attractor_3d_params thomas_params;
@@ -179,6 +180,7 @@ static inline fractus_attractor_3d_params *fractus_active_flow(fractus_app_state
 {
     switch (state->attractor_selected_method) {
     case FRACTUS_APP_ATTRACTOR_METHOD_ROSSLER: return &state->rossler_params;
+    case FRACTUS_APP_ATTRACTOR_METHOD_DUFFING_3D: return &state->duffing_3d_params;
     case FRACTUS_APP_ATTRACTOR_METHOD_CHUA: return &state->chua_params;
     case FRACTUS_APP_ATTRACTOR_METHOD_HALVORSEN: return &state->halvorsen_params;
     case FRACTUS_APP_ATTRACTOR_METHOD_THOMAS: return &state->thomas_params;

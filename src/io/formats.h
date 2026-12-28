@@ -196,7 +196,8 @@ typedef enum fractus_graphic_kind {
     FRACTUS_GRAPHIC_KIND_LOZI,
     FRACTUS_GRAPHIC_KIND_HALVORSEN,
     FRACTUS_GRAPHIC_KIND_CHUA,
-    FRACTUS_GRAPHIC_KIND_DUFFING
+    FRACTUS_GRAPHIC_KIND_DUFFING,
+    FRACTUS_GRAPHIC_KIND_DUFFING_3D
 } fractus_graphic_kind;
 
 typedef struct fractus_graphic_metadata {

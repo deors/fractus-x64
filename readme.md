@@ -54,9 +54,15 @@ En el menú principal puedes cambiar la **Resolución de los dibujos** y el **Fo
 
 Para rotar el plano donde se proyectan los aceleradores tridimensionales, mantén pulsado el botón izquierdo y mueve el ratón en vertical o en horizontal para definir la orientación. La rueda tiene función de zoom sobre el punto donde está el puntero del ratón.
 
-En Lorenz, Rössler, Aizawa, Thomas, Halvorsen y Chua, pulsa **A** para animar el dibujo con una estela que se desvanece siguiendo la trayectoria de los puntos. Pulsa **A** de nuevo para volver al dibujo completo conservando el punto de vista y la orientación iniciales.
+En Lorenz, Rössler, Aizawa, Thomas, Halvorsen, Chua y Duffing 3D, pulsa **A** para animar el dibujo con una estela que se desvanece siguiendo la trayectoria de los puntos. Pulsa **A** de nuevo para volver al dibujo completo conservando el punto de vista y la orientación iniciales.
 
 En Hénon, Ikeda, Gumowski-Mira, Peter de Jong, Pickover, Tinkerbell, Svensson, Lozi y la sección de Poincaré de Duffing, pulsa **A** para ver una estela de puntos sobre el dibujo atenuado. La órbita comienza con un punto y cada punto se desvanece en cuatro segundos. Pulsa **A** de nuevo para recuperar el dibujo completo conservando el punto de vista inicial.
+
+### Georg Duffing en 3D
+
+En **Atractores 3D**, la fase de la fuerza externa determina el ángulo alrededor del eje Z, la posición determina el radio (`3 + x`) y la velocidad determina la altura. La trayectoria cruza de 360° a 0° sin saltos.
+
+El dibujo parte del reposo y descarta 500 periodos antes de aplicar la fase inicial. Por defecto utiliza un paso de 0,025 y 10 000 iteraciones. Puedes girar la vista con el ratón y activar la estela con **A**. Los ajustes de Duffing 2D y 3D se conservan por separado.
 
 ### Georg Duffing en 2D
 

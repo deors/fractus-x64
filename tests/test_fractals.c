@@ -527,6 +527,43 @@ static int test_lorenz_rendering(void)
     return 1;
 }
 
+static int test_duffing_3d_rendering(void)
+{
+    uint8_t pixels[101 * 105] = {0}, original[sizeof pixels];
+    fractus_framebuffer fb = {.initialized=1, .size={101,101}, .pitch_pixels=105, .index_pixels=pixels};
+    fractus_flow_cache cache = {0};
+    fractus_attractor_3d_params p = {
+        .kind=FRACTUS_FLOW_DUFFING, .sigma=0.2, .rho=0.3, .beta=1, .d=1, .e=359,
+        .dt=0.025, .iterations=2, .projection=FRACTUS_FLOW_PROJECTION_XY,
+        .palette_offset=1, .palette_span=255, .window={1,-5,5,-5,5}
+    };
+    TEST_ASSERT(fractus_flow_render_cached(&fb, &p, NULL, &cache) == FRACTUS_STATUS_OK, "Duffing phase wrap");
+    int count = 0;
+    for (int y = 0; y < 101; ++y)
+        for (int x = 0; x < 101; ++x)
+            if (pixels[y * 105 + x]) {
+                TEST_ASSERT(x > 50 && y >= 48 && y <= 52, "Discontinuous Duffing phase");
+                ++count;
+            }
+    TEST_ASSERT(count && cache.initial_state[2] == 359, "Missing Duffing start");
+    p.iterations = 5000;
+    p.e = 0;
+    TEST_ASSERT(fractus_flow_render_cached(&fb, &p, NULL, &cache) == FRACTUS_STATUS_OK, "Duffing zero");
+    memcpy(original, pixels, sizeof pixels);
+    p.e = 360;
+    TEST_ASSERT(fractus_flow_render_cached(&fb, &p, NULL, &cache) == FRACTUS_STATUS_OK &&
+        !memcmp(original, pixels, sizeof pixels), "Duffing full turn");
+    struct fractus_flow_sample *samples = cache.samples;
+    p.projection = FRACTUS_FLOW_PROJECTION_CUSTOM;
+    p.rot_x = 30;
+    TEST_ASSERT(fractus_flow_render_cached(&fb, &p, NULL, &cache) == FRACTUS_STATUS_OK &&
+        samples && cache.samples == samples && memcmp(original, pixels, sizeof pixels), "Duffing rotation");
+    p.e = 361;
+    TEST_ASSERT(fractus_flow_render_cached(&fb, &p, NULL, &cache) == FRACTUS_STATUS_INVALID_ARGUMENT, "Duffing phase limit");
+    fractus_flow_cache_clear(&cache);
+    return 0;
+}
+
 static int test_plane_point_and_zoom(void)
 {
     double real_part = 0.0;
@@ -958,5 +995,6 @@ int main(void)
     TEST_RUN(test_palette_cycling);
     TEST_RUN(test_map_rendering);
     TEST_RUN(test_lorenz_rendering);
+    TEST_RUN(test_duffing_3d_rendering);
     TEST_REPORT();
 }

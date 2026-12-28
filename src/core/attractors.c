@@ -97,6 +97,25 @@ static void orbit_step(double *x, double *y, double *z, const fractus_attractor_
     *z += dt / 6 * (k1.z + 2*k2.z + 2*k3.z + k4.z);
 }
 
+static orbit_xyz duffing_initial_state(const fractus_attractor_3d_params *params);
+static void duffing_step(orbit_xyz *state, const fractus_attractor_3d_params *params);
+
+/* Keep the oscillator state separate from its Cartesian display coordinates. */
+static orbit_xyz flow_position(orbit_xyz state, const fractus_attractor_3d_params *params)
+{
+    if (params->kind != FRACTUS_FLOW_DUFFING) return state;
+    double radius = 3.0 + state.x;
+    double angle = state.z * (3.14159265358979323846 / 180);
+    return (orbit_xyz){radius * cos(angle), radius * sin(angle), state.y};
+}
+
+static orbit_xyz next_position(orbit_xyz *state, const fractus_attractor_3d_params *params)
+{
+    if (params->kind == FRACTUS_FLOW_DUFFING) duffing_step(state, params);
+    else orbit_step(&state->x, &state->y, &state->z, params);
+    return flow_position(*state, params);
+}
+
 static void fractus_flow_plot_line(
     uint8_t *pixels,
     int32_t width,
@@ -242,6 +261,7 @@ typedef struct fractus_flow_trail {
     uint64_t last_ms;
     double remainder;
     uint32_t length, first, used;
+    orbit_xyz state;
     fractus_flow_sample points[];
 } fractus_flow_trail;
 
@@ -277,11 +297,13 @@ int fractus_flow_draw_trail(fractus_framebuffer *fb, const fractus_attractor_3d_
     if (!t) {
         uint32_t base_length = (uint32_t)fmin(camera->iterations, fmax(1, round(8.0 / camera->dt)));
         uint32_t length = camera->kind == FRACTUS_FLOW_THOMAS ? 8u * base_length :
-            (camera->kind == FRACTUS_FLOW_ROSSLER || camera->kind == FRACTUS_FLOW_CHUA) ? 4u * base_length : base_length;
+            (camera->kind == FRACTUS_FLOW_ROSSLER || camera->kind == FRACTUS_FLOW_CHUA ||
+            camera->kind == FRACTUS_FLOW_DUFFING) ? 4u * base_length : base_length;
         t = calloc(1, sizeof(*t) + (length + 1u) * sizeof(*t->points));
         if (!t) return 0;
         t->length = length;
         t->last_ms = now_ms;
+        t->state = (orbit_xyz){cache->initial_state[0], cache->initial_state[1], cache->initial_state[2]};
         t->points[0] = cache->samples[0];
         cache->trail = t;
     }
@@ -289,11 +311,12 @@ int fractus_flow_draw_trail(fractus_framebuffer *fb, const fractus_attractor_3d_
     double elapsed = now_ms >= t->last_ms ? fmin(now_ms - t->last_ms, 100) : 0;
     t->last_ms = now_ms;
     const double units_per_second = camera->kind == FRACTUS_FLOW_THOMAS ? 8.0 :
-        (camera->kind == FRACTUS_FLOW_ROSSLER || camera->kind == FRACTUS_FLOW_CHUA) ? 4.0 : 2.0;
+        (camera->kind == FRACTUS_FLOW_ROSSLER || camera->kind == FRACTUS_FLOW_CHUA ||
+            camera->kind == FRACTUS_FLOW_DUFFING) ? 4.0 : 2.0;
     t->remainder += elapsed * units_per_second / 1000.0;
     while (t->remainder >= camera->dt) {
-        fractus_flow_sample next = t->points[(t->first + t->used) % capacity];
-        orbit_step(&next.x, &next.y, &next.z, camera);
+        orbit_xyz point = next_position(&t->state, camera);
+        fractus_flow_sample next = {point.x, point.y, point.z, 0};
         if (!isfinite(next.x) || !isfinite(next.y) || !isfinite(next.z)) return 0;
         if (t->used < t->length) ++t->used;
         else t->first = (t->first + 1) % capacity;
@@ -424,17 +447,30 @@ fractus_status fractus_flow_render_cached(
         return FRACTUS_STATUS_OK;
     }
 
-    /* Rössler spirals outward slowly from the initial point. */
-    uint32_t warmup = params->kind != FRACTUS_FLOW_LORENZ ? (uint32_t)fmin(100000, ceil(100.0 / params->dt)) : 2000u;
-    for (i = 0u; i < warmup; ++i) {
-        orbit_step(&x, &y, &z, params);
+    orbit_xyz seed = {x, y, z};
+    if (params->kind == FRACTUS_FLOW_DUFFING) {
+        if (!isfinite(params->e) || params->e < 0 || params->e > 360 ||
+            !(params->sigma >= 0 && params->sigma <= 1) ||
+            !(params->rho >= 0 && params->rho <= 2) ||
+            !(params->d >= -2 && params->d <= 2) ||
+            !(params->beta >= 0.5 && params->beta <= 2)) return FRACTUS_STATUS_INVALID_ARGUMENT;
+        seed = duffing_initial_state(params);
+        orbit_xyz start = flow_position(seed, params);
+        x = start.x;
+        y = start.y;
+        z = start.z;
+    } else {
+        uint32_t warmup = params->kind != FRACTUS_FLOW_LORENZ ? (uint32_t)fmin(100000, ceil(100.0 / params->dt)) : 2000u;
+        for (i = 0u; i < warmup; ++i) orbit_step(&x, &y, &z, params);
+        seed = (orbit_xyz){x, y, z};
     }
 
     /* 2. Muestreo para determinar limites reales con simetria horizontal estricta */
     {
-        double sx = x, sy = y, sz = z;
+        orbit_xyz sample = seed;
         for (i = 0u; i < sample_steps; ++i) {
-            orbit_step(&sx, &sy, &sz, params);
+            orbit_xyz point = next_position(&sample, params);
+            double sx = point.x, sy = point.y, sz = point.z;
             if (!isfinite(sx) || !isfinite(sy) || !isfinite(sz)) return FRACTUS_STATUS_INVALID_ARGUMENT;
             if (sx < x_min_s) x_min_s = sx;
             if (sx > x_max_s) x_max_s = sx;
@@ -474,11 +510,12 @@ fractus_status fractus_flow_render_cached(
     } else if (params->projection == FRACTUS_FLOW_PROJECTION_CUSTOM) {
         double u_min_s = 1e9, u_max_s = -1e9;
         double v_min_s = 1e9, v_max_s = -1e9;
-        double sx = x, sy = y, sz = z;
+        orbit_xyz sample = seed;
 
         for (i = 0u; i < sample_steps; ++i) {
             double u1, v1, u2, v2;
-            orbit_step(&sx, &sy, &sz, params);
+            orbit_xyz point = next_position(&sample, params);
+            double sx = point.x, sy = point.y, sz = point.z;
             fractus_flow_project_point_3d(sx, sy, sz - z_center, params->rot_x, params->rot_y, params->rot_z, &u1, &v1);
             if (params->kind != FRACTUS_FLOW_LORENZ) {
                 u2 = u1;
@@ -528,6 +565,9 @@ fractus_status fractus_flow_render_cached(
     if (cache) {
         fractus_flow_cache_clear(cache);
         cache->z_center = z_center;
+        cache->initial_state[0] = seed.x;
+        cache->initial_state[1] = seed.y;
+        cache->initial_state[2] = seed.z;
         if (params->iterations <= 99999u) {
             cache->samples = malloc(((size_t)params->iterations + 1) * sizeof(*cache->samples));
             if (cache->samples) cache->samples[0] = (fractus_flow_sample){x, y, z, 0};
@@ -556,7 +596,10 @@ fractus_status fractus_flow_render_cached(
             uint32_t cidx;
             uint8_t color_val;
 
-            orbit_step(&x, &y, &z, params);
+            orbit_xyz pos = next_position(&seed, params);
+            x = pos.x;
+            y = pos.y;
+            z = pos.z;
 
             if (!isfinite(x) || !isfinite(y) || !isfinite(z)) return FRACTUS_STATUS_INVALID_ARGUMENT;
 
@@ -697,6 +740,30 @@ static map_point duffing_at_phase(map_point p, const fractus_attractor_2d_params
     double fraction = fmod(phase, DUFFING_DEGREES);
     if (fraction > 0) p = duffing_advance(p, params, 0, fraction, 1, NULL);
     return duffing_advance(p, params, fraction, phase - fraction, (int)(phase / DUFFING_DEGREES), NULL);
+}
+
+static fractus_attractor_2d_params duffing_coefficients(const fractus_attractor_3d_params *params)
+{
+    return (fractus_attractor_2d_params){.kind = FRACTUS_MAP_DUFFING,
+        .a = params->sigma, .b = params->rho, .c = params->beta, .d = params->d,
+        .phase_deg = params->e};
+}
+
+static orbit_xyz duffing_initial_state(const fractus_attractor_3d_params *params)
+{
+    fractus_attractor_2d_params p = duffing_coefficients(params);
+    map_point point = {0, 0};
+    for (int i = 0; i < 500; ++i) point = map_step(point, &p);
+    point = duffing_at_phase(point, &p);
+    return (orbit_xyz){point.x, point.y, fmod(p.phase_deg, 360)};
+}
+
+static void duffing_step(orbit_xyz *state, const fractus_attractor_3d_params *params)
+{
+    fractus_attractor_2d_params p = duffing_coefficients(params);
+    double span = params->dt * p.c * (180 / 3.14159265358979323846);
+    map_point point = duffing_advance((map_point){state->x, state->y}, &p, state->z, span, 1, NULL);
+    *state = (orbit_xyz){point.x, point.y, fmod(state->z + span, 360)};
 }
 
 static int continuous_curve(const fractus_attractor_2d_params *params)
