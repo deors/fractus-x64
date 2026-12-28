@@ -19,7 +19,8 @@ typedef enum fractus_app_attractor_method {
     FRACTUS_APP_ATTRACTOR_METHOD_TINKERBELL = 8,
     FRACTUS_APP_ATTRACTOR_METHOD_THOMAS = 9,
     FRACTUS_APP_ATTRACTOR_METHOD_SVENSSON = 10,
-    FRACTUS_APP_ATTRACTOR_METHOD_COUNT = 11
+    FRACTUS_APP_ATTRACTOR_METHOD_LOZI = 11,
+    FRACTUS_APP_ATTRACTOR_METHOD_COUNT = 12
 } fractus_app_attractor_method;
 
 typedef enum fractus_app_lorenz_dialog_action {
@@ -86,6 +87,7 @@ fractus_status fractus_app_run_attractors_menu_view(
     fractus_attractor_2d_params *ikeda_params,
     fractus_attractor_2d_params *gumowski_params,
     fractus_attractor_2d_params *dejong_params,
+    fractus_attractor_2d_params *lozi_params,
     fractus_attractor_2d_params *svensson_params,
     fractus_attractor_2d_params *pickover_params,
     fractus_attractor_2d_params *tinkerbell_params,

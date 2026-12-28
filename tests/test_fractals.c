@@ -352,6 +352,11 @@ static int test_henon_rendering(void)
     TEST_ASSERT(fractus_fractal_render_henon(&fb, &sv) == FRACTUS_STATUS_OK, "Svensson render");
     TEST_ASSERT(pixels[10 * 105 + 50] == 30 && pixels[40 * 105 + 59] == 30 &&
                 pixels[23 * 105 + 18] == 30, "Svensson orbit");
+    fractus_attractor_2d_params lozi = {.kind = FRACTUS_MAP_LOZI, .a = 1.6, .b = 0.4, .x0 = -0.5,
+        .iterations = 2, .window = {1, -2, 2, -2, 2}, .palette_offset = 10, .palette_span = 21};
+    TEST_ASSERT(fractus_fractal_render_henon(&fb, &lozi) == FRACTUS_STATUS_OK, "Lozi render");
+    /* (-0.5, 0) -> (0.2, -0.2) -> (0.48, 0.08) */
+    TEST_ASSERT(pixels[55 * 105 + 55] == 10 && pixels[48 * 105 + 62] == 30, "Lozi orbit");
     fractus_attractor_2d_params tb = {.kind = FRACTUS_MAP_TINKERBELL, .a = 0.9, .b = -0.6013, .c = 2, .d = 0.5,
         .x0 = -0.72, .y0 = -0.64, .iterations = 2, .window = {1, -1, 1, -1, 1}, .palette_offset = 10, .palette_span = 21};
     TEST_ASSERT(fractus_fractal_render_henon(&fb, &tb) == FRACTUS_STATUS_OK, "Tinkerbell render");

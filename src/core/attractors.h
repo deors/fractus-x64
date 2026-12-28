@@ -81,7 +81,8 @@ typedef enum fractus_map_kind {
     FRACTUS_MAP_PETER_DE_JONG,
     FRACTUS_MAP_PICKOVER,
     FRACTUS_MAP_TINKERBELL,
-    FRACTUS_MAP_SVENSSON
+    FRACTUS_MAP_SVENSSON,
+    FRACTUS_MAP_LOZI
 } fractus_map_kind;
 
 static inline int fractus_map_has_four_coefficients(fractus_map_kind kind)

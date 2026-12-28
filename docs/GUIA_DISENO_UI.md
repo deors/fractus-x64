@@ -165,7 +165,7 @@ En `src/app/navigation.c`, el grupo «Tipos de conjuntos» ocupa el rectángulo 
 | Botón y título del diálogo | Rectángulo del botón | Métodos en orden de aparición |
 |---|---|---|
 | **Atractores 3D** | `(10, 150, 312, 170)` | Lorenz, Rössler, Aizawa, Thomas |
-| **Atractores 2D** | `(10, 170, 312, 190)` | Hénon, Ikeda, Gumowski-Mira, Peter de Jong, Pickover, Tinkerbell, Svensson |
+| **Atractores 2D** | `(10, 170, 312, 190)` | Hénon, Ikeda, Gumowski-Mira, Peter de Jong, Pickover, Tinkerbell, Svensson, Lozi |
 
 Ambos diálogos usan la misma presentación en `src/app/attractors.c`. Las listas `methods_3d` y `methods_2d` determinan el orden de los botones y las zonas de clic. Las posiciones siguientes son absolutas en la pantalla lógica de 640 × 480 px.
 

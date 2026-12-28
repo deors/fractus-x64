@@ -56,7 +56,7 @@ Para rotar el plano donde se proyectan los aceleradores tridimensionales, manté
 
 En Lorenz, Rössler, Aizawa y Thomas, pulsa **A** para animar el dibujo con una estela que se desvanece siguiendo la trayectoria de los puntos. Pulsa **A** de nuevo para volver al dibujo completo conservando el punto de vista y la orientación iniciales.
 
-En Hénon, Ikeda, Gumowski-Mira, Peter de Jong, Pickover, Tinkerbell y Svensson, pulsa **A** para ver una estela de puntos sobre el dibujo atenuado. La órbita comienza con un punto y cada punto se desvanece en cuatro segundos. Pulsa **A** de nuevo para recuperar el dibujo completo conservando el punto de vista inicial.
+En Hénon, Ikeda, Gumowski-Mira, Peter de Jong, Pickover, Tinkerbell, Svensson y Lozi, pulsa **A** para ver una estela de puntos sobre el dibujo atenuado. La órbita comienza con un punto y cada punto se desvanece en cuatro segundos. Pulsa **A** de nuevo para recuperar el dibujo completo conservando el punto de vista inicial.
 
 ### Grabar una animación de Julia en MP4
 

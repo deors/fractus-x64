@@ -604,6 +604,9 @@ static map_point map_step(map_point p, const fractus_attractor_2d_params *params
             2.0 * p.x * p.y + params->c * p.x + params->d * p.y
         };
     }
+    if (params->kind == FRACTUS_MAP_LOZI) {
+        return (map_point){1.0 - params->a * fabs(p.x) + p.y, params->b * p.x};
+    }
     if (params->kind == FRACTUS_MAP_SVENSSON) {
         double ax = params->a * p.x, by = params->b * p.y;
         return (map_point){params->d * sin(ax) - sin(by), params->c * cos(ax) + cos(by)};
@@ -757,7 +760,7 @@ static fractus_status map_measure(const fractus_attractor_2d_params *params, map
 {
     if (!params || (params->window.enabled && !fractus_attractor_window_valid(&params->window)) ||
         !isfinite(params->a) || !isfinite(params->b) ||
-        (params->kind != FRACTUS_MAP_HENON && params->kind != FRACTUS_MAP_IKEDA &&
+        (params->kind != FRACTUS_MAP_HENON && params->kind != FRACTUS_MAP_LOZI && params->kind != FRACTUS_MAP_IKEDA &&
             params->kind != FRACTUS_MAP_GUMOWSKI_MIRA && !fractus_map_has_four_coefficients(params->kind)) ||
         (fractus_map_has_four_coefficients(params->kind) &&
             (!isfinite(params->c) || !isfinite(params->d))) ||

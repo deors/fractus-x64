@@ -129,7 +129,7 @@ int main(void)
     CHECK(state.view == FRACTUS_APP_VIEW_MAIN_MENU);
     click(&state, 100, 180);
     CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_2D_MENU);
-    click(&state, 55, 277);
+    click(&state, 55, 301);
     CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_2D_MENU);
     state.henon_params = (fractus_attractor_2d_params){1.4, 0.3, 0, 0, 1000, 100000, 1, 255, {0}, FRACTUS_MAP_HENON, 0, 0, 0};
     state.lorenz_params.sigma = 10.0;
@@ -534,6 +534,27 @@ int main(void)
     CHECK(check_map_trail(&state) == 0);
     CHECK(check_pan(&state) == 0);
     press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
+
+    state.view = FRACTUS_APP_VIEW_ATTRACTORS_2D_MENU;
+    click(&state, 55, 277);
+    CHECK(state.attractor_selected_method == FRACTUS_APP_ATTRACTOR_METHOD_LOZI);
+    CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_CONFIG && !state.attractor_fields.panel.manual);
+    CHECK(strcmp(state.attractor_fields.henon[2].text, "6") == 0);
+    click(&state, 260, 405);
+    fractus_ui_begin_frame(&state.ui);
+    fractus_app_dispatch(&state);
+    CHECK(state.running && state.view == FRACTUS_APP_VIEW_HENON);
+    CHECK(state.lozi_params.kind == FRACTUS_MAP_LOZI && state.lozi_params.iterations == 1000000);
+    CHECK(state.lozi_params.a == 1.7 && state.lozi_params.b == 0.5);
+    CHECK(check_map_trail(&state) == 0);
+    CHECK(check_pan(&state) == 0);
+    press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
+    state.view = FRACTUS_APP_VIEW_ATTRACTORS_2D_MENU;
+    click(&state, 55, 109);
+    CHECK(strcmp(state.attractor_fields.henon[0].text, "1.4000") == 0);
+    press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
+    click(&state, 55, 277);
+    CHECK(strcmp(state.attractor_fields.henon[0].text, "1.7000") == 0);
 
     fractus_framebuffer_shutdown(&state.zone_overlay_framebuffer);
     fractus_font_library_shutdown(&state.fonts);

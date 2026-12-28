@@ -31,7 +31,8 @@ static const fractus_app_attractor_method methods_2d[] = {
     FRACTUS_APP_ATTRACTOR_METHOD_PETER_DE_JONG,
     FRACTUS_APP_ATTRACTOR_METHOD_PICKOVER,
     FRACTUS_APP_ATTRACTOR_METHOD_TINKERBELL,
-    FRACTUS_APP_ATTRACTOR_METHOD_SVENSSON
+    FRACTUS_APP_ATTRACTOR_METHOD_SVENSSON,
+    FRACTUS_APP_ATTRACTOR_METHOD_LOZI
 };
 static const attractor_dialog dialog_2d = {
     "Atractores 2D", methods_2d, FRACTUS_APP_ARRAY_COUNT(methods_2d)
@@ -73,6 +74,8 @@ const char *fractus_app_attractor_method_name(fractus_app_attractor_method metho
         return "Tinkerbell";
     case FRACTUS_APP_ATTRACTOR_METHOD_THOMAS:
         return "Thomas";
+    case FRACTUS_APP_ATTRACTOR_METHOD_LOZI:
+        return "Lozi";
     case FRACTUS_APP_ATTRACTOR_METHOD_SVENSSON:
         return "Svensson";
     case FRACTUS_APP_ATTRACTOR_METHOD_NONE:
@@ -432,6 +435,7 @@ fractus_status fractus_app_run_attractors_menu_view(
     fractus_attractor_2d_params *ikeda_params,
     fractus_attractor_2d_params *gumowski_params,
     fractus_attractor_2d_params *dejong_params,
+    fractus_attractor_2d_params *lozi_params,
     fractus_attractor_2d_params *svensson_params,
     fractus_attractor_2d_params *pickover_params,
     fractus_attractor_2d_params *tinkerbell_params,
@@ -454,7 +458,7 @@ fractus_status fractus_app_run_attractors_menu_view(
     const int32_t y0 = attractor_y0;
 
     if (framebuffer == NULL || fonts == NULL || ui == NULL ||
-        tinkerbell_params == NULL || svensson_params == NULL || pickover_params == NULL || dejong_params == NULL || thomas_params == NULL || aizawa_params == NULL || gumowski_params == NULL || ikeda_params == NULL || rossler_params == NULL || lorenz_params == NULL || lorenz_pending == NULL || henon_params == NULL || attractor_fields == NULL || selected_method == NULL || view == NULL) {
+        tinkerbell_params == NULL || lozi_params == NULL || svensson_params == NULL || pickover_params == NULL || dejong_params == NULL || thomas_params == NULL || aizawa_params == NULL || gumowski_params == NULL || ikeda_params == NULL || rossler_params == NULL || lorenz_params == NULL || lorenz_pending == NULL || henon_params == NULL || attractor_fields == NULL || selected_method == NULL || view == NULL) {
         return FRACTUS_STATUS_INVALID_ARGUMENT;
     }
 
@@ -499,6 +503,12 @@ fractus_status fractus_app_run_attractors_menu_view(
                     .a = 1.4, .b = -2.3, .c = 2.4, .d = -2.1, .iterations = 1000000,
                     .palette_offset = 1, .palette_span = 255, .kind = FRACTUS_MAP_PETER_DE_JONG};
             }
+            int lozi = selected_menu == FRACTUS_APP_ATTRACTOR_METHOD_LOZI;
+            if (lozi && lozi_params->kind != FRACTUS_MAP_LOZI) {
+                *lozi_params = (fractus_attractor_2d_params){
+                    .a = 1.7, .b = 0.5, .burn_in = 1000, .iterations = 1000000,
+                    .palette_offset = 1, .palette_span = 255, .kind = FRACTUS_MAP_LOZI};
+            }
             int svensson = selected_menu == FRACTUS_APP_ATTRACTOR_METHOD_SVENSSON;
             if (svensson && svensson_params->kind != FRACTUS_MAP_SVENSSON) {
                 *svensson_params = (fractus_attractor_2d_params){
@@ -520,7 +530,7 @@ fractus_status fractus_app_run_attractors_menu_view(
             }
             const fractus_attractor_2d_params *map = tinkerbell ? tinkerbell_params :
                 svensson ? svensson_params : pickover ? pickover_params : dj ? dejong_params :
-                gm ? gumowski_params : ikeda ? ikeda_params : henon_params;
+                gm ? gumowski_params : ikeda ? ikeda_params : lozi ? lozi_params : henon_params;
             int last = map_exponent_row(map->kind);
             double values[] = {map->a, map->b, gm ? map->mu : map->c, map->d, 0};
             values[last] = henon_exponent(map->iterations);
@@ -529,6 +539,7 @@ fractus_status fractus_app_run_attractors_menu_view(
             fractus_attractor_window window = map->window;
             if (ikeda && !window.enabled) window = (fractus_attractor_window){1, -1, 2, -2, 1.5};
             if (tinkerbell && !window.enabled) window = (fractus_attractor_window){1, -2, 1.2, -1.7, 0.7};
+            if (lozi && !window.enabled) window = (fractus_attractor_window){1, -1.5, 1.5, -0.75, 0.75};
             if (svensson && !window.enabled) window = (fractus_attractor_window){1, -3, 3, -3, 3};
             if (pickover && !window.enabled) window = (fractus_attractor_window){1, -3, 3, -2, 2};
             if (dj && !window.enabled) window = (fractus_attractor_window){1, -2, 2, -2, 2};
@@ -1100,6 +1111,7 @@ static fractus_status run_map_config(
     int four_coefficients = fractus_map_has_four_coefficients(params->kind);
     int tinkerbell = params->kind == FRACTUS_MAP_TINKERBELL;
     fractus_app_attractor_method method = tinkerbell ? FRACTUS_APP_ATTRACTOR_METHOD_TINKERBELL :
+        params->kind == FRACTUS_MAP_LOZI ? FRACTUS_APP_ATTRACTOR_METHOD_LOZI :
         params->kind == FRACTUS_MAP_SVENSSON ? FRACTUS_APP_ATTRACTOR_METHOD_SVENSSON :
         params->kind == FRACTUS_MAP_PICKOVER ? FRACTUS_APP_ATTRACTOR_METHOD_PICKOVER :
         params->kind == FRACTUS_MAP_PETER_DE_JONG ? FRACTUS_APP_ATTRACTOR_METHOD_PETER_DE_JONG :
@@ -1249,6 +1261,7 @@ fractus_status fractus_app_run_attractors_config_view(
     if (*selected_method == FRACTUS_APP_ATTRACTOR_METHOD_HENON || *selected_method == FRACTUS_APP_ATTRACTOR_METHOD_IKEDA ||
         *selected_method == FRACTUS_APP_ATTRACTOR_METHOD_GUMOWSKI_MIRA ||
         *selected_method == FRACTUS_APP_ATTRACTOR_METHOD_PETER_DE_JONG ||
+        *selected_method == FRACTUS_APP_ATTRACTOR_METHOD_LOZI ||
         *selected_method == FRACTUS_APP_ATTRACTOR_METHOD_SVENSSON ||
         *selected_method == FRACTUS_APP_ATTRACTOR_METHOD_PICKOVER ||
         *selected_method == FRACTUS_APP_ATTRACTOR_METHOD_TINKERBELL) {
