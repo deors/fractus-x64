@@ -942,14 +942,14 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
     case FRACTUS_GRAPHIC_KIND_KOCH: {
         const fractus_curve_params *p = &metadata->params.curve;
         (void)snprintf(title, sizeof(title), "%s", metadata->kind == FRACTUS_GRAPHIC_KIND_KOCH ?
-            "Copo de nieve de Koch" : metadata->kind == FRACTUS_GRAPHIC_KIND_HILBERT_3D ?
-            "Curva de Hilbert 3D" : metadata->kind == FRACTUS_GRAPHIC_KIND_LEVY_C ?
-            "Curva C de Lévy" : metadata->kind == FRACTUS_GRAPHIC_KIND_GOSPER ?
-            "Curva de Gosper" : metadata->kind == FRACTUS_GRAPHIC_KIND_HILBERT_2D ?
-            "Curva de Hilbert 2D" : metadata->kind == FRACTUS_GRAPHIC_KIND_PEANO ?
-            "Curva de Peano" : metadata->kind == FRACTUS_GRAPHIC_KIND_HEIGHWAY_DRAGON ?
-            "Dragón de Heighway" : metadata->kind == FRACTUS_GRAPHIC_KIND_SIERPINSKI_CARPET ?
-            "Alfombra de Sierpinski" : "Triángulo de Sierpinski");
+            "Copo de nieve de Helge von Koch" : metadata->kind == FRACTUS_GRAPHIC_KIND_HILBERT_3D ?
+            "Curva de David Hilbert en 3D" : metadata->kind == FRACTUS_GRAPHIC_KIND_LEVY_C ?
+            "Curva C de Paul Lévy" : metadata->kind == FRACTUS_GRAPHIC_KIND_GOSPER ?
+            "Curva de Ralph William Gosper" : metadata->kind == FRACTUS_GRAPHIC_KIND_HILBERT_2D ?
+            "Curva de David Hilbert en 2D" : metadata->kind == FRACTUS_GRAPHIC_KIND_PEANO ?
+            "Curva de Giuseppe Peano" : metadata->kind == FRACTUS_GRAPHIC_KIND_HEIGHWAY_DRAGON ?
+            "Dragón de John Heighway" : metadata->kind == FRACTUS_GRAPHIC_KIND_SIERPINSKI_CARPET ?
+            "Alfombra de Waclaw Sierpinski" : "Triángulo de Waclaw Sierpinski");
         (void)snprintf(lines[line_count++], sizeof(lines[0]), "Resolución: %ux%u", (unsigned)metadata->width, (unsigned)metadata->height);
         (void)snprintf(lines[line_count++], sizeof(lines[0]), "Nivel: %d | Grosor: %d px", (int)p->level, (int)p->width);
         const char *axes = fractus_projection_axes(p->projection);
