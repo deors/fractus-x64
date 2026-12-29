@@ -16,7 +16,7 @@ static const curve_spec models[FRACTUS_CURVE_COUNT] = {
     [FRACTUS_CURVE_PEANO] = {"Peano", "Parámetros de la curva de Peano", "Segmentos", 3, FRACTUS_PEANO_MAX_LEVEL, 9, 1, 1},
     [FRACTUS_CURVE_HILBERT] = {"Hilbert 2D", "Parámetros de la curva de Hilbert 2D", "Segmentos", 5, FRACTUS_HILBERT_2D_MAX_LEVEL, 4, 1, 1},
     [FRACTUS_CURVE_HILBERT_3D] = {"Hilbert 3D", "Parámetros de la curva de Hilbert 3D", "Segmentos", 3, FRACTUS_HILBERT_3D_MAX_LEVEL, 8, 1, 1},
-    [FRACTUS_CURVE_GOSPER] = {"Gosper", "Parámetros de la curva de Gosper", "Segmentos", 4, 8, 7, 1, 0},
+    [FRACTUS_CURVE_GOSPER] = {"Gosper", "Parámetros de la curva de Gosper", "Segmentos", 4, FRACTUS_GOSPER_MAX_LEVEL, 7, 1, 0},
     [FRACTUS_CURVE_LEVY] = {"C de Lévy", "Parámetros de la curva C de Lévy", "Segmentos", 12, 21, 2, 1, 0}
 };
 
@@ -27,7 +27,8 @@ const fractus_curve_drawing fractus_curve_drawings[FRACTUS_CURVE_COUNT] = {
     [FRACTUS_CURVE_DRAGON] = {fractus_render_heighway_dragon, FRACTUS_GRAPHIC_KIND_HEIGHWAY_DRAGON},
     [FRACTUS_CURVE_PEANO] = {fractus_render_peano, FRACTUS_GRAPHIC_KIND_PEANO},
     [FRACTUS_CURVE_HILBERT] = {fractus_render_hilbert_2d, FRACTUS_GRAPHIC_KIND_HILBERT_2D},
-    [FRACTUS_CURVE_HILBERT_3D] = {fractus_render_hilbert_3d, FRACTUS_GRAPHIC_KIND_HILBERT_3D}
+    [FRACTUS_CURVE_HILBERT_3D] = {fractus_render_hilbert_3d, FRACTUS_GRAPHIC_KIND_HILBERT_3D},
+    [FRACTUS_CURVE_GOSPER] = {fractus_render_gosper, FRACTUS_GRAPHIC_KIND_GOSPER}
 };
 
 static const fractus_rect_i32 axes = {149, 263, 90, 86};

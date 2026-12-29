@@ -414,6 +414,62 @@ fractus_status fractus_render_hilbert_3d(fractus_framebuffer *fb, const fractus_
     return FRACTUS_STATUS_OK;
 }
 
+static int gosper_edge(curve_canvas *c, curve_point a, curve_point b, int reverse, uint64_t count)
+{
+    if (count == 1) {
+        if (!report_shape(c)) return 0;
+        double t = (double)c->done++ / (double)(c->total - 1);
+        segment(c, a, b, (uint8_t)(31 + round(224 * t)));
+        return 1;
+    }
+    double dx = b.x - a.x, dy = b.y - a.y;
+    /* The largest perpendicular offset is 5*sqrt(3)/14. Successive
+       offsets shrink by 1/sqrt(7), so their sum is below one edge. */
+    double margin = fabs(dx) + fabs(dy);
+    if (fmax(a.x,b.x) + margin < c->clip.xmin || fmin(a.x,b.x) - margin > c->clip.xmax ||
+        fmax(a.y,b.y) + margin < c->clip.ymin || fmin(a.y,b.y) - margin > c->clip.ymax) {
+        c->done += count;
+        return 1;
+    }
+    /* A -> A-B--B+A++AA+B- in coordinates (x, y*sqrt(3))/14.
+       B traverses the reversed pattern with A and B exchanged. */
+    static const int vertices[8][2] = {
+        {0,0}, {5,1}, {9,-1}, {4,-2}, {3,-5}, {8,-4}, {13,-3}, {14,0}
+    };
+    static const int pattern[7] = {0,1,1,0,0,0,1};
+    curve_point start = a;
+    for (int i = 0; i < 7; ++i) {
+        int j = reverse ? 6-i : i;
+        int k = reverse ? j : j+1;
+        double u = (reverse ? 14-vertices[k][0] : vertices[k][0]) / 14.0;
+        double v = vertices[k][1] * (reverse ? -radius : radius) / 7.0;
+        curve_point end = i == 6 ? b : (curve_point){a.x + u*dx - v*dy, a.y + u*dy + v*dx};
+        if (!gosper_edge(c, start, end, reverse ^ pattern[j], count / 7)) return 0;
+        start = end;
+    }
+    return 1;
+}
+
+fractus_status fractus_render_gosper(fractus_framebuffer *fb, const fractus_curve_params *params,
+    const fractus_render_progress *progress, fractus_attractor_window *visible)
+{
+    curve_canvas c;
+    fractus_status status = init_canvas(&c, fb, params, progress, FRACTUS_GOSPER_MAX_LEVEL, 2.3, 2.4);
+    if (status != FRACTUS_STATUS_OK) return status;
+    /* Keep a gap of at least two pen widths on the triangular lattice. */
+    double spacing = 2 * radius * fmin(c.sx, c.sy) / sqrt(7.0);
+    c.total = 7;
+    for (int i = 1; i < params->level && spacing >= 3 * c.width * sqrt(7.0); ++i) {
+        spacing /= sqrt(7.0);
+        c.total *= 7;
+    }
+    curve_point a = {-1, 1 / sqrt(3.0)}, b = {1, a.y};
+    if (!gosper_edge(&c, a, b, 0, c.total)) return FRACTUS_STATUS_CANCELLED;
+    if (visible) *visible = c.window;
+    fb->pixels_dirty = 1;
+    return FRACTUS_STATUS_OK;
+}
+
 static int sierpinski_triangle(curve_canvas *c, double x, double y, double half_width,
     double height, uint64_t count)
 {

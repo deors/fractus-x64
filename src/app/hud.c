@@ -299,6 +299,7 @@ void fractus_app_fill_drawing_hud(
             case FRACTUS_GRAPHIC_KIND_PLASMA_FRACTINT:
             case FRACTUS_GRAPHIC_KIND_PLASMA_CIRCULAR:
             case FRACTUS_GRAPHIC_KIND_HILBERT_3D:
+            case FRACTUS_GRAPHIC_KIND_GOSPER:
             case FRACTUS_GRAPHIC_KIND_HILBERT_2D:
             case FRACTUS_GRAPHIC_KIND_PEANO:
             case FRACTUS_GRAPHIC_KIND_HEIGHWAY_DRAGON:
@@ -930,6 +931,7 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
         break;
 
     case FRACTUS_GRAPHIC_KIND_HILBERT_3D:
+    case FRACTUS_GRAPHIC_KIND_GOSPER:
     case FRACTUS_GRAPHIC_KIND_HILBERT_2D:
     case FRACTUS_GRAPHIC_KIND_PEANO:
     case FRACTUS_GRAPHIC_KIND_HEIGHWAY_DRAGON:
@@ -939,7 +941,8 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
         const fractus_curve_params *p = &metadata->params.curve;
         (void)snprintf(title, sizeof(title), "%s", metadata->kind == FRACTUS_GRAPHIC_KIND_KOCH ?
             "Copo de nieve de Koch" : metadata->kind == FRACTUS_GRAPHIC_KIND_HILBERT_3D ?
-            "Curva de Hilbert 3D" : metadata->kind == FRACTUS_GRAPHIC_KIND_HILBERT_2D ?
+            "Curva de Hilbert 3D" : metadata->kind == FRACTUS_GRAPHIC_KIND_GOSPER ?
+            "Curva de Gosper" : metadata->kind == FRACTUS_GRAPHIC_KIND_HILBERT_2D ?
             "Curva de Hilbert 2D" : metadata->kind == FRACTUS_GRAPHIC_KIND_PEANO ?
             "Curva de Peano" : metadata->kind == FRACTUS_GRAPHIC_KIND_HEIGHWAY_DRAGON ?
             "Dragón de Heighway" : metadata->kind == FRACTUS_GRAPHIC_KIND_SIERPINSKI_CARPET ?

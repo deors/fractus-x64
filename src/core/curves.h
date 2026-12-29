@@ -10,6 +10,7 @@
 #define FRACTUS_PEANO_MAX_LEVEL 20
 #define FRACTUS_HILBERT_2D_MAX_LEVEL 31
 #define FRACTUS_HILBERT_3D_MAX_LEVEL 12
+#define FRACTUS_GOSPER_MAX_LEVEL 22
 #define FRACTUS_CURVE_MAX_WIDTH 10
 
 typedef struct fractus_curve_params {
@@ -38,6 +39,9 @@ fractus_status fractus_render_hilbert_2d(fractus_framebuffer *fb, const fractus_
     const fractus_render_progress *progress, fractus_attractor_window *visible);
 
 fractus_status fractus_render_hilbert_3d(fractus_framebuffer *fb, const fractus_curve_params *params,
+    const fractus_render_progress *progress, fractus_attractor_window *visible);
+
+fractus_status fractus_render_gosper(fractus_framebuffer *fb, const fractus_curve_params *params,
     const fractus_render_progress *progress, fractus_attractor_window *visible);
 
 #endif

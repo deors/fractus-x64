@@ -456,7 +456,8 @@ static int test_deep_curve_zoom(void)
         {fractus_render_sierpinski_carpet, 7, FRACTUS_CARPET_MAX_LEVEL, -1, 1},
         {fractus_render_heighway_dragon, 21, FRACTUS_DRAGON_MAX_LEVEL, -5.0/6, -1.0/3},
         {fractus_render_peano, 7, FRACTUS_PEANO_MAX_LEVEL, 0, 0},
-        {fractus_render_hilbert_2d, 11, FRACTUS_HILBERT_2D_MAX_LEVEL, 0, 0}
+        {fractus_render_hilbert_2d, 11, FRACTUS_HILBERT_2D_MAX_LEVEL, 0, 0},
+        {fractus_render_gosper, 8, FRACTUS_GOSPER_MAX_LEVEL, -1, 1 / sqrt(3.0)}
     };
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
         double x = cases[i].x, y = cases[i].y, delta = 1e-7;
@@ -591,6 +592,30 @@ static int test_hilbert_3d(void)
         total == 511, "Cancel spatial curve");
     p.level = FRACTUS_HILBERT_3D_MAX_LEVEL + 1;
     TEST_ASSERT(fractus_render_hilbert_3d(&fb, &p, NULL, NULL) == FRACTUS_STATUS_INVALID_ARGUMENT, "Hilbert 3D level limit");
+    return 1;
+}
+
+static int test_gosper(void)
+{
+    uint8_t pixels[281 * 281], reference[sizeof pixels];
+    fractus_framebuffer fb = {.initialized = 1, .size = {281,281}, .pitch_pixels = 281, .index_pixels = pixels};
+    fractus_curve_params p = {.width = 1, .level = 1, .window = {1,-2,2,-2,2}};
+    TEST_ASSERT(fractus_render_gosper(&fb, &p, NULL, NULL) == FRACTUS_STATUS_OK, "Gosper first level");
+    TEST_ASSERT(pixels[100*281+70] == 31 && pixels[82*281+120] && pixels[117*281+160] &&
+        pixels[134*281+110] && pixels[186*281+100] && pixels[169*281+150] &&
+        pixels[152*281+200] && pixels[100*281+210] == 255, "Seven Gosper edges on a triangular grid");
+    p.level = 3;
+    TEST_ASSERT(fractus_render_gosper(&fb, &p, NULL, NULL) == FRACTUS_STATUS_OK, "Gosper reference");
+    memcpy(reference, pixels, sizeof pixels);
+    p.level = FRACTUS_GOSPER_MAX_LEVEL;
+    TEST_ASSERT(fractus_render_gosper(&fb, &p, NULL, NULL) == FRACTUS_STATUS_OK &&
+        !memcmp(reference, pixels, sizeof pixels), "Gosper preserves gaps at high levels");
+    uint32_t total = 0;
+    fractus_render_progress stop = {stop_map, &total};
+    TEST_ASSERT(fractus_render_gosper(&fb, &p, &stop, NULL) == FRACTUS_STATUS_CANCELLED &&
+        total == 343, "Cancel visible Gosper segments");
+    p.level++;
+    TEST_ASSERT(fractus_render_gosper(&fb, &p, NULL, NULL) == FRACTUS_STATUS_INVALID_ARGUMENT, "Gosper level limit");
     return 1;
 }
 
@@ -1298,6 +1323,7 @@ int main(void)
     TEST_RUN(test_peano);
     TEST_RUN(test_hilbert_2d);
     TEST_RUN(test_hilbert_3d);
+    TEST_RUN(test_gosper);
     TEST_RUN(test_deep_curve_zoom);
     TEST_RUN(test_lorenz_rendering);
     TEST_RUN(test_dadras_rendering);
