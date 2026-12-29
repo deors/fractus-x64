@@ -40,7 +40,7 @@ int main(void)
     state.view = FRACTUS_APP_VIEW_MAIN_MENU;
     state.running = 1;
 
-    click(&state, 100, 200);
+    click(&state, 100, 260);
     CHECK(state.view == FRACTUS_APP_VIEW_CURVES_MENU);
     click(&state, 260, 405);
     CHECK(state.view == FRACTUS_APP_VIEW_CURVES_MENU);
@@ -90,7 +90,7 @@ int main(void)
     CHECK(state.attractor_visible.xmin == -0.5);
     press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
     CHECK(state.view == FRACTUS_APP_VIEW_MAIN_MENU);
-    click(&state, 100, 200);
+    click(&state, 100, 260);
     CHECK(d->saved[0].window.enabled && d->saved[0].window.xmin == -0.5);
     click(&state, 55, 109);
     CHECK(d->panel.manual && d->draft.width == 2 && d->draft.level == 5);
@@ -110,7 +110,7 @@ int main(void)
     press_key(&state, 'm');
     CHECK(state.graphic_metadata_panel_visible);
     press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
-    click(&state, 100, 200);
+    click(&state, 100, 260);
     CHECK(state.view == FRACTUS_APP_VIEW_CURVES_MENU && d->saved[0].level == 5);
 
     click(&state, 55, 157);
@@ -125,7 +125,7 @@ int main(void)
     press_key(&state, 'm');
     CHECK(state.graphic_metadata_panel_visible);
     press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
-    click(&state, 100, 200);
+    click(&state, 100, 260);
     CHECK(state.view == FRACTUS_APP_VIEW_CURVES_MENU && d->saved[FRACTUS_CURVE_TRIANGLE].level == 6);
 
     click(&state, 55, 181);
@@ -138,7 +138,7 @@ int main(void)
     press_key(&state, 'm');
     CHECK(state.graphic_metadata_panel_visible);
     press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
-    click(&state, 100, 200);
+    click(&state, 100, 260);
     CHECK(state.view == FRACTUS_APP_VIEW_CURVES_MENU && d->saved[FRACTUS_CURVE_DRAGON].level == 12);
 
     click(&state, 55, 205);
@@ -151,7 +151,7 @@ int main(void)
     press_key(&state, 'm');
     CHECK(state.graphic_metadata_panel_visible);
     press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
-    click(&state, 100, 200);
+    click(&state, 100, 260);
     CHECK(state.view == FRACTUS_APP_VIEW_CURVES_MENU && d->saved[FRACTUS_CURVE_PEANO].level == 3);
 
     click(&state, 55, 277);
@@ -164,7 +164,7 @@ int main(void)
     press_key(&state, 'm');
     CHECK(state.graphic_metadata_panel_visible);
     press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
-    click(&state, 100, 200);
+    click(&state, 100, 260);
     CHECK(state.view == FRACTUS_APP_VIEW_CURVES_MENU && d->saved[FRACTUS_CURVE_GOSPER].level == 4);
 
     click(&state, 55, 301);
@@ -177,7 +177,7 @@ int main(void)
     press_key(&state, 'm');
     CHECK(state.graphic_metadata_panel_visible);
     press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
-    click(&state, 100, 200);
+    click(&state, 100, 260);
     CHECK(state.view == FRACTUS_APP_VIEW_CURVES_MENU && d->saved[FRACTUS_CURVE_LEVY].level == 12);
 
     click(&state, 55, 229);
@@ -190,7 +190,7 @@ int main(void)
     press_key(&state, 'm');
     CHECK(state.graphic_metadata_panel_visible);
     press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
-    click(&state, 100, 200);
+    click(&state, 100, 260);
     CHECK(state.view == FRACTUS_APP_VIEW_CURVES_MENU && d->saved[FRACTUS_CURVE_HILBERT].level == 5);
 
     click(&state, 55, 253);
@@ -226,7 +226,7 @@ int main(void)
     press_key(&state, 'm');
     CHECK(state.graphic_metadata_panel_visible);
     press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
-    click(&state, 100, 200);
+    click(&state, 100, 260);
     CHECK(state.view == FRACTUS_APP_VIEW_CURVES_MENU);
     press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
     CHECK(state.view == FRACTUS_APP_VIEW_MAIN_MENU && state.running);

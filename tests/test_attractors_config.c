@@ -117,7 +117,7 @@ int main(void)
     CHECK(fractus_config_init_default(&state.config) == FRACTUS_STATUS_OK);
     state.view = FRACTUS_APP_VIEW_MAIN_MENU;
     state.running = 1;
-    click(&state, 100, 160);
+    click(&state, 100, 220);
     CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_3D_MENU);
     click(&state, 55, 349);
     CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_3D_MENU);
@@ -127,7 +127,7 @@ int main(void)
     CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_3D_MENU);
     click(&state, 380, 405);
     CHECK(state.view == FRACTUS_APP_VIEW_MAIN_MENU);
-    click(&state, 100, 180);
+    click(&state, 100, 240);
     CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_2D_MENU);
     click(&state, 55, 349);
     CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_2D_MENU);
