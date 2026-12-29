@@ -561,6 +561,39 @@ static int test_hilbert_2d(void)
     return 1;
 }
 
+static int test_hilbert_3d(void)
+{
+    uint8_t pixels[257 * 257], reference[sizeof pixels];
+    fractus_framebuffer fb = {.initialized = 1, .size = {257,257}, .pitch_pixels = 257, .index_pixels = pixels};
+    fractus_curve_params p = {.width = 1, .level = 1, .window = {1,-1,1,-1,1},
+        .projection = FRACTUS_FLOW_PROJECTION_XZ};
+    TEST_ASSERT(fractus_render_hilbert_3d(&fb, &p, NULL, NULL) == FRACTUS_STATUS_OK &&
+        pixels[128*257+64] == 31 && pixels[128*257+192] == 255 && pixels[192*257+128] &&
+        !pixels[64*257+128], "XZ nearest edges occlude the back of the cube");
+    p.projection = FRACTUS_FLOW_PROJECTION_XY;
+    TEST_ASSERT(fractus_render_hilbert_3d(&fb, &p, NULL, NULL) == FRACTUS_STATUS_OK &&
+        pixels[64*257+128] && !pixels[192*257+128], "XY bridge");
+    p.projection = FRACTUS_FLOW_PROJECTION_YZ;
+    TEST_ASSERT(fractus_render_hilbert_3d(&fb, &p, NULL, NULL) == FRACTUS_STATUS_OK &&
+        pixels[128*257+64] == 255, "YZ front edge");
+    p.projection = FRACTUS_FLOW_PROJECTION_CUSTOM;
+    p.angles[0] = -35.3;
+    p.angles[1] = 45;
+    p.level = FRACTUS_HILBERT_3D_MAX_LEVEL;
+    TEST_ASSERT(fractus_render_hilbert_3d(&fb, &p, NULL, NULL) == FRACTUS_STATUS_OK, "Hilbert 3D overview");
+    memcpy(reference, pixels, sizeof pixels);
+    p.level = 3;
+    TEST_ASSERT(fractus_render_hilbert_3d(&fb, &p, NULL, NULL) == FRACTUS_STATUS_OK &&
+        !memcmp(reference, pixels, sizeof pixels), "Hilbert 3D projected detail limit");
+    uint32_t total = 0;
+    fractus_render_progress stop = {stop_map, &total};
+    TEST_ASSERT(fractus_render_hilbert_3d(&fb, &p, &stop, NULL) == FRACTUS_STATUS_CANCELLED &&
+        total == 511, "Cancel spatial curve");
+    p.level = FRACTUS_HILBERT_3D_MAX_LEVEL + 1;
+    TEST_ASSERT(fractus_render_hilbert_3d(&fb, &p, NULL, NULL) == FRACTUS_STATUS_INVALID_ARGUMENT, "Hilbert 3D level limit");
+    return 1;
+}
+
 static int test_map_rendering(void)
 {
     uint8_t pixels[101 * 105];
@@ -1264,6 +1297,7 @@ int main(void)
     TEST_RUN(test_dragon);
     TEST_RUN(test_peano);
     TEST_RUN(test_hilbert_2d);
+    TEST_RUN(test_hilbert_3d);
     TEST_RUN(test_deep_curve_zoom);
     TEST_RUN(test_lorenz_rendering);
     TEST_RUN(test_dadras_rendering);

@@ -189,6 +189,8 @@ fractus_graphic_metadata fractus_graphic_metadata_from_flow(
     return meta;
 }
 
+static const char *const curve_projections[] = {"xz", "xy", "yz", "custom"};
+
 static void save_attractor_window(FILE *file, const fractus_attractor_window *window)
 {
     if (!window->enabled) return;
@@ -435,6 +437,7 @@ static fractus_status save_json(const char *path, const fractus_graphic_metadata
         fprintf(file, "  }\n");
         break;
 
+    case FRACTUS_GRAPHIC_KIND_HILBERT_3D:
     case FRACTUS_GRAPHIC_KIND_HILBERT_2D:
     case FRACTUS_GRAPHIC_KIND_PEANO:
     case FRACTUS_GRAPHIC_KIND_HEIGHWAY_DRAGON:
@@ -442,7 +445,8 @@ static fractus_status save_json(const char *path, const fractus_graphic_metadata
     case FRACTUS_GRAPHIC_KIND_SIERPINSKI_TRIANGLE:
     case FRACTUS_GRAPHIC_KIND_KOCH:
         fprintf(file, "  \"fractal_type\": \"%s\",\n", metadata->kind == FRACTUS_GRAPHIC_KIND_KOCH ?
-            "koch_snowflake" : metadata->kind == FRACTUS_GRAPHIC_KIND_HILBERT_2D ?
+            "koch_snowflake" : metadata->kind == FRACTUS_GRAPHIC_KIND_HILBERT_3D ?
+            "hilbert_3d" : metadata->kind == FRACTUS_GRAPHIC_KIND_HILBERT_2D ?
             "hilbert_2d" : metadata->kind == FRACTUS_GRAPHIC_KIND_PEANO ?
             "peano" : metadata->kind == FRACTUS_GRAPHIC_KIND_HEIGHWAY_DRAGON ?
             "heighway_dragon" : metadata->kind == FRACTUS_GRAPHIC_KIND_SIERPINSKI_CARPET ?
@@ -453,6 +457,13 @@ static fractus_status save_json(const char *path, const fractus_graphic_metadata
         fprintf(file, "  },\n");
         fprintf(file, "  \"parameters\": {\n");
         save_attractor_window(file, &metadata->params.curve.window);
+        if (metadata->kind == FRACTUS_GRAPHIC_KIND_HILBERT_3D) {
+            const fractus_curve_params *p = &metadata->params.curve;
+            fprintf(file, "    \"projection\": \"%s\",\n",
+                (unsigned)p->projection <= FRACTUS_FLOW_PROJECTION_CUSTOM ? curve_projections[p->projection] : "");
+            fprintf(file, "    \"rot_x\": %.17g,\n    \"rot_y\": %.17g,\n    \"rot_z\": %.17g,\n",
+                p->angles[0], p->angles[1], p->angles[2]);
+        }
         fprintf(file, "    \"level\": %d,\n", (int)metadata->params.curve.level);
         fprintf(file, "    \"line_width\": %d\n", (int)metadata->params.curve.width);
         fprintf(file, "  }\n");
@@ -901,11 +912,15 @@ fractus_status fractus_graphic_metadata_load_json(
         fractus_json_parse_uint16(buffer, "palette_offset", &metadata->params.plasma_circular.palette_offset);
         fractus_json_parse_uint16(buffer, "palette_span", &metadata->params.plasma_circular.palette_span);
     } else if (strcmp(type_str, "koch_snowflake") == 0 || strcmp(type_str, "sierpinski_triangle") == 0 ||
+               strcmp(type_str, "hilbert_3d") == 0 ||
                strcmp(type_str, "hilbert_2d") == 0 ||
                strcmp(type_str, "peano") == 0 ||
                strcmp(type_str, "heighway_dragon") == 0 || strcmp(type_str, "sierpinski_carpet") == 0) {
         int maximum;
-        if (strcmp(type_str, "hilbert_2d") == 0) {
+        if (strcmp(type_str, "hilbert_3d") == 0) {
+            metadata->kind = FRACTUS_GRAPHIC_KIND_HILBERT_3D;
+            maximum = FRACTUS_HILBERT_3D_MAX_LEVEL;
+        } else if (strcmp(type_str, "hilbert_2d") == 0) {
             metadata->kind = FRACTUS_GRAPHIC_KIND_HILBERT_2D;
             maximum = FRACTUS_HILBERT_2D_MAX_LEVEL;
         } else if (strcmp(type_str, "peano") == 0) {
@@ -934,6 +949,20 @@ fractus_status fractus_graphic_metadata_load_json(
         p->level = (int32_t)level;
         p->width = (int32_t)width;
         p->projection = FRACTUS_FLOW_PROJECTION_XY;
+        if (metadata->kind == FRACTUS_GRAPHIC_KIND_HILBERT_3D) {
+            char projection[16];
+            if (!fractus_json_parse_string(buffer, "projection", projection, sizeof projection))
+                return FRACTUS_STATUS_INVALID_ARGUMENT;
+            int index = 0;
+            while (index <= FRACTUS_FLOW_PROJECTION_CUSTOM && strcmp(projection, curve_projections[index])) ++index;
+            if (index > FRACTUS_FLOW_PROJECTION_CUSTOM) return FRACTUS_STATUS_INVALID_ARGUMENT;
+            p->projection = (fractus_flow_projection)index;
+            const char *keys[] = {"rot_x", "rot_y", "rot_z"};
+            for (int i = 0; i < 3; ++i) {
+                if (!fractus_json_parse_double(buffer, keys[i], &p->angles[i]) ||
+                    !(fabs(p->angles[i]) <= 180)) return FRACTUS_STATUS_INVALID_ARGUMENT;
+            }
+        }
     } else if (strcmp(type_str, "henon") == 0 || strcmp(type_str, "ikeda") == 0 || strcmp(type_str, "gumowski_mira") == 0 ||
                strcmp(type_str, "peter_de_jong") == 0 || strcmp(type_str, "duffing") == 0 ||
                strcmp(type_str, "field_golubitsky") == 0 || strcmp(type_str, "svensson") == 0 || strcmp(type_str, "lozi") == 0 ||

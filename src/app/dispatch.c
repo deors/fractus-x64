@@ -393,6 +393,13 @@ static void fractus_app_transition(fractus_app_state *state, fractus_app_view pr
             state->attractor_needs_render = 1;
             state->duffing_phase = state->duffing_params.phase_deg;
             state->flow_camera = *fractus_active_flow(state);
+            if (state->view == FRACTUS_APP_VIEW_CURVE && state->curves.model == FRACTUS_CURVE_HILBERT_3D) {
+                const fractus_curve_params *p = &state->curves.draft;
+                state->flow_camera.projection = p->projection;
+                state->flow_camera.rot_x = p->angles[0];
+                state->flow_camera.rot_y = p->angles[1];
+                state->flow_camera.rot_z = p->angles[2];
+            }
             state->flow_dragging = 0;
             state->attractor_panning = 0;
             state->attractor_visible = state->view == FRACTUS_APP_VIEW_CURVE ? state->curves.draft.window :

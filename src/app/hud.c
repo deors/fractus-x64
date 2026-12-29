@@ -298,6 +298,7 @@ void fractus_app_fill_drawing_hud(
             case FRACTUS_GRAPHIC_KIND_PLASMA_RECTANGULAR:
             case FRACTUS_GRAPHIC_KIND_PLASMA_FRACTINT:
             case FRACTUS_GRAPHIC_KIND_PLASMA_CIRCULAR:
+            case FRACTUS_GRAPHIC_KIND_HILBERT_3D:
             case FRACTUS_GRAPHIC_KIND_HILBERT_2D:
             case FRACTUS_GRAPHIC_KIND_PEANO:
             case FRACTUS_GRAPHIC_KIND_HEIGHWAY_DRAGON:
@@ -928,6 +929,7 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
             (int)metadata->params.plasma_circular.circle_count, (int)metadata->params.plasma_circular.max_radius);
         break;
 
+    case FRACTUS_GRAPHIC_KIND_HILBERT_3D:
     case FRACTUS_GRAPHIC_KIND_HILBERT_2D:
     case FRACTUS_GRAPHIC_KIND_PEANO:
     case FRACTUS_GRAPHIC_KIND_HEIGHWAY_DRAGON:
@@ -936,16 +938,23 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
     case FRACTUS_GRAPHIC_KIND_KOCH: {
         const fractus_curve_params *p = &metadata->params.curve;
         (void)snprintf(title, sizeof(title), "%s", metadata->kind == FRACTUS_GRAPHIC_KIND_KOCH ?
-            "Copo de nieve de Koch" : metadata->kind == FRACTUS_GRAPHIC_KIND_HILBERT_2D ?
+            "Copo de nieve de Koch" : metadata->kind == FRACTUS_GRAPHIC_KIND_HILBERT_3D ?
+            "Curva de Hilbert 3D" : metadata->kind == FRACTUS_GRAPHIC_KIND_HILBERT_2D ?
             "Curva de Hilbert 2D" : metadata->kind == FRACTUS_GRAPHIC_KIND_PEANO ?
             "Curva de Peano" : metadata->kind == FRACTUS_GRAPHIC_KIND_HEIGHWAY_DRAGON ?
             "Dragón de Heighway" : metadata->kind == FRACTUS_GRAPHIC_KIND_SIERPINSKI_CARPET ?
             "Alfombra de Sierpinski" : "Triángulo de Sierpinski");
         (void)snprintf(lines[line_count++], sizeof(lines[0]), "Resolución: %ux%u", (unsigned)metadata->width, (unsigned)metadata->height);
         (void)snprintf(lines[line_count++], sizeof(lines[0]), "Nivel: %d | Grosor: %d px", (int)p->level, (int)p->width);
+        const char *axes = fractus_projection_axes(p->projection);
+        if (metadata->kind == FRACTUS_GRAPHIC_KIND_HILBERT_3D) {
+            (void)snprintf(lines[line_count++], sizeof(lines[0]), "Proyección: %c-%c", axes[0], axes[1]);
+            (void)snprintf(lines[line_count++], sizeof(lines[0]), "Rotación: X=%.1f Y=%.1f Z=%.1f",
+                p->angles[0], p->angles[1], p->angles[2]);
+        }
         if (p->window.enabled) {
-            (void)snprintf(lines[line_count++], sizeof(lines[0]), "X: %.15g ... %.15g", p->window.xmin, p->window.xmax);
-            (void)snprintf(lines[line_count++], sizeof(lines[0]), "Y: %.15g ... %.15g", p->window.ymin, p->window.ymax);
+            (void)snprintf(lines[line_count++], sizeof(lines[0]), "%c: %.15g ... %.15g", axes[0], p->window.xmin, p->window.xmax);
+            (void)snprintf(lines[line_count++], sizeof(lines[0]), "%c: %.15g ... %.15g", axes[1], p->window.ymin, p->window.ymax);
         }
         break;
     }

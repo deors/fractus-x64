@@ -15,10 +15,11 @@ typedef struct curve_canvas {
     const fractus_render_progress *progress;
     uint64_t done, side, total;
     unsigned until_report;
+    float *depth;
 } curve_canvas;
 
 /* Stamp a round pen. Even diameters are centred between pixels. */
-static void stamp(const curve_canvas *c, int x, int y, uint8_t color)
+static void stamp(const curve_canvas *c, int x, int y, uint8_t color, float z)
 {
     fractus_framebuffer *fb = c->fb;
     int left = x - c->width / 2;
@@ -28,12 +29,23 @@ static void stamp(const curve_canvas *c, int x, int y, uint8_t color)
         int start = left + c->inset[i], end = left + c->width - c->inset[i];
         if (start < 0) start = 0;
         if (end > (int)fb->size.width) end = (int)fb->size.width;
-        if (start < end)
-            memset(fb->index_pixels + (size_t)row * fb->pitch_pixels + start, color, end - start);
+        if (start >= end) continue;
+        uint8_t *line = fb->index_pixels + (size_t)row * fb->pitch_pixels;
+        if (!c->depth) {
+            memset(line + start, color, end - start);
+        } else {
+            float *depth = c->depth + (size_t)row * fb->size.width;
+            for (int col = start; col < end; ++col) {
+                if (z < depth[col]) continue;
+                depth[col] = z;
+                line[col] = color;
+            }
+        }
     }
 }
 
-static void segment(const curve_canvas *c, curve_point a, curve_point b, uint8_t color)
+static void depth_segment(const curve_canvas *c, curve_point a, curve_point b, uint8_t color,
+    double za, double zb)
 {
     double from = 0, to = 1, dx = b.x - a.x, dy = b.y - a.y;
     if (!fractus_plane_clip_axis(a.x, dx, c->clip.xmin, c->clip.xmax, &from, &to) ||
@@ -45,13 +57,22 @@ static void segment(const curve_canvas *c, curve_point a, curve_point b, uint8_t
     int y1 = (int)round((c->window.ymax - (a.y + to * dy)) * c->sy);
     int w = abs(x1 - x), h = -abs(y1 - y), error = w + h;
     int step_x = x < x1 ? 1 : -1, step_y = y < y1 ? 1 : -1;
+    int steps = w > -h ? w : -h;
+    double z = steps ? za + from * (zb - za) : fmax(za, zb);
+    double dz = steps ? (to - from) * (zb - za) / steps : 0;
     for (;;) {
-        stamp(c, x, y, color);
+        stamp(c, x, y, color, (float)z);
+        z += dz;
         if (x == x1 && y == y1) break;
         int twice = 2 * error;
         if (twice >= h) { error += h; x += step_x; }
         if (twice <= w) { error += w; y += step_y; }
     }
+}
+
+static void segment(const curve_canvas *c, curve_point a, curve_point b, uint8_t color)
+{
+    depth_segment(c, a, b, color, 0, 0);
 }
 
 /* Poll by actual work, but report the logical position in the full curve.
@@ -289,6 +310,110 @@ fractus_status fractus_render_hilbert_2d(fractus_framebuffer *fb, const fractus_
     return render_grid(fb, params, progress, visible, 2, FRACTUS_HILBERT_2D_MAX_LEVEL);
 }
 
+/* Project the three basis vectors once. All subsequent subdivision is
+   linear in screen coordinates and depth. */
+typedef struct spatial_vector { double x, y, z; } spatial_vector;
+
+static spatial_vector scaled(spatial_vector v, double k)
+{
+    return (spatial_vector){v.x*k, v.y*k, v.z*k};
+}
+
+static spatial_vector offset_vertex(spatial_vector p, const spatial_vector axes[3], int corner, double h)
+{
+    for (int j = 0; j < 3; ++j) {
+        double d = (corner & (4 >> j)) ? h : -h;
+        p.x += axes[j].x * d;
+        p.y += axes[j].y * d;
+        p.z += axes[j].z * d;
+    }
+    return p;
+}
+
+static int hilbert_cube(curve_canvas *c, spatial_vector *prev, spatial_vector centre,
+    const spatial_vector axes[3], double half, uint64_t cells)
+{
+    if (cells == 1) {
+        if (c->done) {
+            if (!report_shape(c)) return 0;
+            double t = (double)(c->done - 1) / (double)(c->total - 1);
+            depth_segment(c, (curve_point){prev->x, prev->y}, (curve_point){centre.x, centre.y},
+                (uint8_t)(31 + round(224 * t)), prev->z, centre.z);
+        }
+        *prev = centre;
+        ++c->done;
+        return 1;
+    }
+    /* Bounding sphere plus one incoming edge. The exit lies at (+,-,-). */
+    double margin = 1.733 * half + 2.0 / c->side;
+    if (centre.x + margin < c->clip.xmin || centre.x - margin > c->clip.xmax ||
+        centre.y + margin < c->clip.ymin || centre.y - margin > c->clip.ymax) {
+        *prev = offset_vertex(centre, axes, 4, half - 1.0 / c->side);
+        c->done += cells;
+        return 1;
+    }
+    /* Signed permutations of the local axes in reflected Gray code order. */
+    static const int orientation[8][3] = {
+        {3,1,2}, {2,1,3}, {1,2,3}, {-3,2,-1},
+        {3,2,1}, {1,2,3}, {-2,-1,3}, {-3,-1,2}
+    };
+    for (int i = 0; i < 8; ++i) {
+        spatial_vector next = offset_vertex(centre, axes, i ^ (i >> 1), half / 2);
+        spatial_vector child[3];
+        for (int j = 0; j < 3; ++j) {
+            int k = orientation[i][j];
+            child[j] = scaled(axes[abs(k)-1], k < 0 ? -1 : 1);
+        }
+        if (!hilbert_cube(c, prev, next, child, half / 2, cells / 8)) return 0;
+    }
+    return 1;
+}
+
+fractus_status fractus_render_hilbert_3d(fractus_framebuffer *fb, const fractus_curve_params *params,
+    const fractus_render_progress *progress, fractus_attractor_window *visible)
+{
+    if (!params || (unsigned)params->projection > FRACTUS_FLOW_PROJECTION_CUSTOM)
+        return FRACTUS_STATUS_INVALID_ARGUMENT;
+    spatial_vector axes[3] = {{0}};
+    for (int i = 0; i < 3; ++i) {
+        if (!isfinite(params->angles[i])) return FRACTUS_STATUS_INVALID_ARGUMENT;
+        if (params->projection == FRACTUS_FLOW_PROJECTION_CUSTOM) {
+            fractus_flow_project_point_3d(i == 0, i == 1, i == 2, params->angles[0],
+                params->angles[1], params->angles[2], &axes[i].x, &axes[i].y);
+        } else {
+            axes[i].x = i == (params->projection == FRACTUS_FLOW_PROJECTION_YZ ? 1 : 0);
+            axes[i].y = i == (params->projection == FRACTUS_FLOW_PROJECTION_XY ? 1 : 2);
+        }
+    }
+    for (int i = 0; i < 3; ++i) {
+        int j = (i+1)%3, k = (i+2)%3;
+        axes[i].z = axes[j].x * axes[k].y - axes[k].x * axes[j].y;
+    }
+    curve_canvas c;
+    /* A fixed bounding sphere keeps the whole cube in frame during rotation. */
+    double span = 2 * sqrt(3.0);
+    fractus_status status = init_canvas(&c, fb, params, progress, FRACTUS_HILBERT_3D_MAX_LEVEL, span, span);
+    if (status != FRACTUS_STATUS_OK) return status;
+    /* Projected stroke length grows fourfold per subdivision. */
+    double pixels = 2 * fmin(c.sx, c.sy);
+    c.side = 2;
+    for (int i = 1; i < params->level && pixels >= 6.0 * c.width * c.side * c.side; ++i)
+        c.side *= 2;
+    c.total = c.side * c.side * c.side - 1;
+    size_t n = (size_t)fb->size.width * fb->size.height;
+    if (n > SIZE_MAX / sizeof(float)) return FRACTUS_STATUS_ERROR;
+    c.depth = malloc(n * sizeof(float));
+    if (!c.depth) return FRACTUS_STATUS_ERROR;
+    for (size_t i = 0; i < n; ++i) c.depth[i] = -INFINITY;
+    spatial_vector origin = {0}, previous = {0};
+    int complete = hilbert_cube(&c, &previous, origin, axes, 1, c.total + 1);
+    free(c.depth);
+    if (!complete) return FRACTUS_STATUS_CANCELLED;
+    if (visible) *visible = c.window;
+    fb->pixels_dirty = 1;
+    return FRACTUS_STATUS_OK;
+}
+
 static int sierpinski_triangle(curve_canvas *c, double x, double y, double half_width,
     double height, uint64_t count)
 {
@@ -352,7 +477,7 @@ static int sierpinski_carpet(curve_canvas *c, double x, double y, double half, u
             int top = (int)round((c->window.ymax - d.y) * c->sy);
             int bottom = (int)round((c->window.ymax - a.y) * c->sy);
             for (int row = top; row <= bottom; ++row)
-                for (int col = left; col <= right; ++col) stamp(c, col, row, color);
+                for (int col = left; col <= right; ++col) stamp(c, col, row, color, 0);
         } else {
             segment(c, a, b, color);
             segment(c, b, e, color);

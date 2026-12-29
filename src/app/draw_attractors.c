@@ -68,7 +68,7 @@ static void preview_pan(fractus_framebuffer *dst, const fractus_framebuffer *src
     }
 }
 
-static int rotate_flow(fractus_app_state *state, const fractus_framebuffer *fb)
+static int rotate_view(fractus_app_state *state, const fractus_framebuffer *fb)
 {
     const fractus_ui_context *ui = &state->ui;
     if (state->zone_selection.active || !state->zoom_history.count ||
@@ -95,7 +95,7 @@ static int rotate_flow(fractus_app_state *state, const fractus_framebuffer *fb)
     if (camera->projection != FRACTUS_FLOW_PROJECTION_CUSTOM) {
         /* Custom projections rotate around the sampled Z midpoint. Translate
            every zoom level into that coordinate system without changing scale. */
-        if (camera->projection != FRACTUS_FLOW_PROJECTION_XY) {
+        if (state->view == FRACTUS_APP_VIEW_ATTRACTOR_3D && camera->projection != FRACTUS_FLOW_PROJECTION_XY) {
             double offset = state->flow_cache.z_center;
             state->attractor_visible.ymin -= offset;
             state->attractor_visible.ymax -= offset;
@@ -173,7 +173,8 @@ void fractus_app_draw_projection(fractus_app_state *state, fractus_drawing_frame
     int is_curve = state->view == FRACTUS_APP_VIEW_CURVE;
     int is_flow = state->view == FRACTUS_APP_VIEW_ATTRACTOR_3D;
     int is_map = state->view == FRACTUS_APP_VIEW_ATTRACTOR_2D;
-    if (!state->attractor_panning && ((is_flow && rotate_flow(state, fb)) || handle_attractor_zoom(state, fb))) {
+    int spatial_curve = is_curve && state->curves.model == FRACTUS_CURVE_HILBERT_3D;
+    if (!state->attractor_panning && (((is_flow || spatial_curve) && rotate_view(state, fb)) || handle_attractor_zoom(state, fb))) {
         state->attractor_needs_render = 1;
         state->drawing_presented_once = 0;
         state->save_next_graphic = 0;
@@ -184,6 +185,12 @@ void fractus_app_draw_projection(fractus_app_state *state, fractus_drawing_frame
     }
     fractus_attractor_2d_params current = is_map ? *fractus_active_map(state) : (fractus_attractor_2d_params){0};
     fractus_curve_params curve = state->curves.draft;
+    if (spatial_curve) {
+        curve.projection = state->flow_camera.projection;
+        curve.angles[0] = state->flow_camera.rot_x;
+        curve.angles[1] = state->flow_camera.rot_y;
+        curve.angles[2] = state->flow_camera.rot_z;
+    }
     const fractus_curve_drawing *drawing = is_curve ? &fractus_curve_drawings[state->curves.model] : NULL;
     int duffing = is_map && current.kind == FRACTUS_MAP_DUFFING;
     if (duffing) {
@@ -290,7 +297,8 @@ void fractus_app_draw_projection(fractus_app_state *state, fractus_drawing_frame
                 (void)fractus_app_draw_drawing_footer_ex(
                     &state->zone_overlay_framebuffer,
                     &state->fonts,
-                    is_curve ? "ESC: menú - Arrastre derecho: desplazar - S: zona - rueda: zoom - X/Z: historial\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información"
+                    spatial_curve ? "ESC: menú - Izq: girar - Der: desplazar - S: zona - rueda: zoom - X/Z: historial\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información"
+                    : is_curve ? "ESC: menú - Arrastre derecho: desplazar - S: zona - rueda: zoom - X/Z: historial\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información"
                     : duffing && !current.continuous ?
                     "ESC: menú - A: estela - P: animar/pausar fase - Der: desplazar - S: zona - rueda: zoom - X/Z: historial\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información"
                     : is_map ? "ESC: menú - A: estela - Arrastre derecho: desplazar - S: zona - rueda: zoom - X/Z: historial\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información"

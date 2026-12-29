@@ -303,6 +303,18 @@ static int test_curve_metadata(void)
         fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK &&
         loaded.kind == saved.kind && loaded.params.curve.level == FRACTUS_HILBERT_2D_MAX_LEVEL &&
         loaded.params.curve.width == 3 && loaded.params.curve.window.xmin == -0.45, "Load Hilbert 2D");
+    saved.kind = FRACTUS_GRAPHIC_KIND_HILBERT_3D;
+    saved.params.curve.level = FRACTUS_HILBERT_3D_MAX_LEVEL;
+    saved.params.curve.projection = FRACTUS_FLOW_PROJECTION_CUSTOM;
+    saved.params.curve.angles[0] = -35.3;
+    saved.params.curve.angles[1] = 45;
+    saved.params.curve.angles[2] = 10;
+    TEST_ASSERT(fractus_graphic_metadata_save_json(path, &saved) == FRACTUS_STATUS_OK &&
+        fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK &&
+        loaded.kind == saved.kind && loaded.params.curve.level == FRACTUS_HILBERT_3D_MAX_LEVEL &&
+        loaded.params.curve.projection == FRACTUS_FLOW_PROJECTION_CUSTOM &&
+        loaded.params.curve.angles[0] == -35.3 && loaded.params.curve.angles[1] == 45 &&
+        loaded.params.curve.angles[2] == 10 && loaded.params.curve.window.xmin == -0.45, "Hilbert 3D camera");
     remove(path);
     return 1;
 }
