@@ -52,26 +52,13 @@ En el menú principal puedes cambiar la **Resolución de los dibujos** y el **Fo
 
 ### Controles adicionales en conjuntos específicos
 
-Para rotar el plano donde se proyectan los aceleradores tridimensionales, mantén pulsado el botón izquierdo y mueve el ratón en vertical o en horizontal para definir la orientación. La rueda tiene función de zoom sobre el punto donde está el puntero del ratón.
+Para rotar el plano donde se proyectan los atractores tridimensionales, mantén pulsado el botón izquierdo y mueve el ratón en vertical o en horizontal para definir la orientación. La rueda tiene función de zoom sobre el punto donde está el puntero del ratón.
 
-En Lorenz, Rössler, Aizawa, Thomas, Halvorsen, Chua, Duffing 3D, Chen, Dadras y Sprott F, pulsa **A** para animar el dibujo con una estela que se desvanece siguiendo la trayectoria de los puntos. Pulsa **A** de nuevo para volver al dibujo completo conservando el punto de vista y la orientación iniciales.
+En los atractores tridimensionales, pulsa **A** para animar el dibujo con una estela que se desvanece siguiendo la trayectoria de los puntos. Pulsa **A** de nuevo para volver al dibujo completo conservando el punto de vista y la orientación iniciales.
 
-En Hénon, Ikeda, Gumowski-Mira, Peter de Jong, Pickover, Tinkerbell, Svensson, Lozi, Field-Golubitsky y la sección de Poincaré de Duffing, pulsa **A** para ver una estela de puntos sobre el dibujo atenuado. La órbita comienza con un punto y cada punto se desvanece en cuatro segundos. Pulsa **A** de nuevo para recuperar el dibujo completo conservando el punto de vista inicial.
+En los atractores bidimensionales, pulsa **A** para ver una estela de puntos sobre el dibujo atenuado. La órbita comienza con un punto y cada punto se desvanece en cuatro segundos. Pulsa **A** de nuevo para recuperar el dibujo completo conservando el punto de vista inicial.
 
-### Georg Duffing en 3D
-
-En **Atractores 3D**, la fase de la fuerza externa determina el ángulo alrededor del eje Z, la posición determina el radio (`3 + x`) y la velocidad determina la altura. La trayectoria cruza de 360° a 0° sin saltos.
-
-El dibujo parte del reposo y descarta 500 periodos antes de aplicar la fase inicial. Por defecto utiliza un paso de 0,025 y 10 000 iteraciones. Puedes girar la vista con el ratón y activar la estela con **A**. Los ajustes de Duffing 2D y 3D se conservan por separado.
-
-### Georg Duffing en 2D
-
-X representa la posición e Y la velocidad. Tras descartar 500 periodos, el dibujo empieza en la fase elegida entre 0° y 360°. Ambos extremos son equivalentes.
-
-- **Sección de Poincaré** toma una muestra por periodo. Pulsa **P** para recorrer las fases y vuelve a pulsarla para pausar. El encuadre automático abarca el ciclo completo. **G** guarda la fase visible en los metadatos del dibujo.
-- **Espacio de fases continuo** une los pasos de la trayectoria, con 64 pasos por periodo. Para distinguir unas vueltas de otras, prueba con el exponente 3 (1.000 pasos). El color indica la fase de la fuerza externa.
-
-**A** activa y desactiva la estela en ambas vistas. Al iniciar la estela, el recorrido de fase se pausa. Al reanudarlo con **P**, la estela se desactiva.
+En el atractor de Georg Duffing en 2D con la sección de Poincaré activa, pulsa **P** para recorrer las fases y vuelve a pulsarla para pausar. **A** activa y desactiva la estela en la fase activa en ese momento. Al iniciar la estela, el recorrido de fases se pausa. Al reanudarlo con **P**, la estela se desactiva.
 
 ### Grabar una animación de Julia en MP4
 
