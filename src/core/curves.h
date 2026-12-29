@@ -4,6 +4,7 @@
 #include "core/attractors.h"
 
 #define FRACTUS_KOCH_MAX_LEVEL 10
+#define FRACTUS_TRIANGLE_MAX_LEVEL 13
 #define FRACTUS_CURVE_MAX_WIDTH 10
 
 typedef struct fractus_curve_params {
@@ -14,6 +15,9 @@ typedef struct fractus_curve_params {
 } fractus_curve_params;
 
 fractus_status fractus_render_koch(fractus_framebuffer *fb, const fractus_curve_params *params,
+    const fractus_render_progress *progress, fractus_attractor_window *visible);
+
+fractus_status fractus_render_sierpinski_triangle(fractus_framebuffer *fb, const fractus_curve_params *params,
     const fractus_render_progress *progress, fractus_attractor_window *visible);
 
 #endif

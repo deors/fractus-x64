@@ -184,6 +184,7 @@ void fractus_app_draw_projection(fractus_app_state *state, fractus_drawing_frame
     }
     fractus_attractor_2d_params current = is_map ? *fractus_active_map(state) : (fractus_attractor_2d_params){0};
     fractus_curve_params curve = state->curves.draft;
+    const fractus_curve_drawing *drawing = is_curve ? &fractus_curve_drawings[state->curves.model] : NULL;
     int duffing = is_map && current.kind == FRACTUS_MAP_DUFFING;
     if (duffing) {
         uint64_t now = fractus_platform_get_ticks_ms(&state->platform);
@@ -219,7 +220,7 @@ void fractus_app_draw_projection(fractus_app_state *state, fractus_drawing_frame
             fb, &state->zone_overlay_framebuffer, &state->fonts, state->render_started_ms);
         feedback.blank_background = 1;
         fractus_status status = is_curve
-            ? fractus_render_koch(fb, &curve, &progress, &state->attractor_visible)
+            ? drawing->render(fb, &curve, &progress, &state->attractor_visible)
             : duffing
             ? fractus_duffing_render(fb, &current, &progress, &state->attractor_visible, &state->duffing_cache)
             : is_map
@@ -262,7 +263,7 @@ void fractus_app_draw_projection(fractus_app_state *state, fractus_drawing_frame
             current.window.ymin, current.window.ymax, NULL);
     }
     fractus_graphic_metadata metadata = is_curve
-        ? (fractus_graphic_metadata){.kind = FRACTUS_GRAPHIC_KIND_KOCH, .width = fb->size.width,
+        ? (fractus_graphic_metadata){.kind = drawing->kind, .width = fb->size.width,
             .height = fb->size.height, .params.curve = curve}
         : is_map
         ? fractus_graphic_metadata_from_map(&current, fb->size.width, fb->size.height)

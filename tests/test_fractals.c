@@ -363,6 +363,45 @@ static int test_koch_rendering(void)
     return 1;
 }
 
+static int test_sierpinski_triangle(void)
+{
+    uint8_t pixels[161 * 165];
+    memset(pixels, 42, sizeof pixels);
+    fractus_framebuffer fb = {.initialized = 1, .size = {161,161}, .pitch_pixels = 165, .index_pixels = pixels};
+    fractus_curve_params p = {.level = 1, .width = 1, .window = {1, -1, 1, -1, 1}};
+    fractus_attractor_window visible;
+    TEST_ASSERT(fractus_render_sierpinski_triangle(&fb, &p, NULL, &visible) == FRACTUS_STATUS_OK,
+        "Sierpinski level one");
+    TEST_ASSERT(pixels[20*165+80] && pixels[140*165+11] && pixels[140*165+149], "Outer vertices");
+    TEST_ASSERT(pixels[80*165+80] && !pixels[100*165+80] && !pixels[50*165+80], "Central hole");
+    p.level = 2;
+    TEST_ASSERT(fractus_render_sierpinski_triangle(&fb, &p, NULL, NULL) == FRACTUS_STATUS_OK &&
+        pixels[50*165+80] && !pixels[100*165+80], "Subdivision keeps central hole");
+    uint8_t color = pixels[50*165+80];
+    p.window = (fractus_attractor_window){1, -0.1, 0.1, 0.275, 0.475};
+    p.width = 4;
+    TEST_ASSERT(fractus_render_sierpinski_triangle(&fb, &p, NULL, NULL) == FRACTUS_STATUS_OK, "Triangle zoom");
+    int thickness = 0;
+    for (int y = 0; y < 161; ++y) {
+        thickness += pixels[y*165+80] == color;
+        TEST_ASSERT(pixels[y*165+161] == 42, "Triangle preserves padding");
+    }
+    TEST_ASSERT(thickness == 4, "Triangle colour and width after clipping");
+    p.window.enabled = 0;
+    p.level = 6;
+    TEST_ASSERT(fractus_render_sierpinski_triangle(&fb, &p, NULL, &visible) == FRACTUS_STATUS_OK &&
+        visible.enabled && fabs(visible.xmax - visible.ymax) < 1e-10, "Triangle automatic scale");
+    uint32_t total = 0;
+    fractus_render_progress stop = {stop_map, &total};
+    p.level = FRACTUS_TRIANGLE_MAX_LEVEL;
+    TEST_ASSERT(fractus_render_sierpinski_triangle(&fb, &p, &stop, NULL) == FRACTUS_STATUS_CANCELLED &&
+        total == 1594323u, "Cancel triangle at level 13");
+    ++p.level;
+    TEST_ASSERT(fractus_render_sierpinski_triangle(&fb, &p, NULL, NULL) == FRACTUS_STATUS_INVALID_ARGUMENT,
+        "Triangle level limit");
+    return 1;
+}
+
 static int test_map_rendering(void)
 {
     uint8_t pixels[101 * 105];
@@ -1061,6 +1100,7 @@ int main(void)
     TEST_RUN(test_palette_cycling);
     TEST_RUN(test_map_rendering);
     TEST_RUN(test_koch_rendering);
+    TEST_RUN(test_sierpinski_triangle);
     TEST_RUN(test_lorenz_rendering);
     TEST_RUN(test_dadras_rendering);
     TEST_RUN(test_duffing_3d_rendering);

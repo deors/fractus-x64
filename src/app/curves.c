@@ -10,7 +10,7 @@ typedef struct curve_spec {
 /* Count = multiplier * factor^level - subtract. */
 static const curve_spec models[FRACTUS_CURVE_COUNT] = {
     [FRACTUS_CURVE_KOCH] = {"Copo de Koch", "Parámetros del copo de nieve de Koch", "Segmentos", 4, FRACTUS_KOCH_MAX_LEVEL, 4, 3, 0},
-    [FRACTUS_CURVE_TRIANGLE] = {"Triángulo Sierpinski", "Parámetros del triángulo de Sierpinski", "Triángulos", 6, 13, 3, 1, 0},
+    [FRACTUS_CURVE_TRIANGLE] = {"Triángulo Sierpinski", "Parámetros del triángulo de Sierpinski", "Triángulos", 6, FRACTUS_TRIANGLE_MAX_LEVEL, 3, 1, 0},
     [FRACTUS_CURVE_CARPET] = {"Alfombra Sierpinski", "Parámetros de la alfombra de Sierpinski", "Cuadrados", 4, 7, 8, 1, 0},
     [FRACTUS_CURVE_DRAGON] = {"Dragón de Heighway", "Parámetros del dragón de Heighway", "Segmentos", 12, 21, 2, 1, 0},
     [FRACTUS_CURVE_PEANO] = {"Peano", "Parámetros de la curva de Peano", "Segmentos", 3, 7, 9, 1, 1},
@@ -18,6 +18,11 @@ static const curve_spec models[FRACTUS_CURVE_COUNT] = {
     [FRACTUS_CURVE_HILBERT_3D] = {"Hilbert 3D", "Parámetros de la curva de Hilbert 3D", "Segmentos", 3, 7, 8, 1, 1},
     [FRACTUS_CURVE_GOSPER] = {"Gosper", "Parámetros de la curva de Gosper", "Segmentos", 4, 8, 7, 1, 0},
     [FRACTUS_CURVE_LEVY] = {"C de Lévy", "Parámetros de la curva C de Lévy", "Segmentos", 12, 21, 2, 1, 0}
+};
+
+const fractus_curve_drawing fractus_curve_drawings[FRACTUS_CURVE_COUNT] = {
+    [FRACTUS_CURVE_KOCH] = {fractus_render_koch, FRACTUS_GRAPHIC_KIND_KOCH},
+    [FRACTUS_CURVE_TRIANGLE] = {fractus_render_sierpinski_triangle, FRACTUS_GRAPHIC_KIND_SIERPINSKI_TRIANGLE}
 };
 
 static const fractus_rect_i32 axes = {149, 263, 90, 86};
@@ -53,7 +58,7 @@ static void select_curve(fractus_curve_dialog *d, fractus_curve_kind model)
     fractus_attractor_panel_init(&d->panel, window, 0, d->draft.projection);
     d->panel.manual = d->draft.window.enabled;
     d->panel.curve = 1;
-    d->panel.show_zoom_help = model == FRACTUS_CURVE_KOCH;
+    d->panel.show_zoom_help = fractus_curve_drawings[model].render != NULL;
 }
 
 static double wrap_angle(double a)
@@ -146,7 +151,7 @@ fractus_status fractus_app_curves(fractus_curve_dialog *d, fractus_framebuffer *
 {
     enum { APPLY, CANCEL, STEPS, PROJECTION = STEPS + 4 };
     int configuring = *view == FRACTUS_APP_VIEW_CURVES_CONFIG;
-    int drawable = configuring && d->model == FRACTUS_CURVE_KOCH;
+    int drawable = configuring && fractus_curve_drawings[d->model].render != NULL;
     int spatial = configuring && d->model == FRACTUS_CURVE_HILBERT_3D;
     fractus_ui_button buttons[PROJECTION] = {
         {FRACTUS_APP_RECT(210,395,310,415), 8, configuring ? 0 : 7, drawable || !configuring ? "Dibujar" : "Aplicar"},

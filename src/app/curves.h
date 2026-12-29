@@ -18,6 +18,16 @@ typedef enum fractus_curve_kind {
 } fractus_curve_kind;
 
 
+typedef fractus_status (*fractus_curve_renderer)(fractus_framebuffer *, const fractus_curve_params *,
+    const fractus_render_progress *, fractus_attractor_window *);
+
+typedef struct fractus_curve_drawing {
+    fractus_curve_renderer render;
+    fractus_graphic_kind kind;
+} fractus_curve_drawing;
+
+extern const fractus_curve_drawing fractus_curve_drawings[FRACTUS_CURVE_COUNT];
+
 typedef struct fractus_curve_dialog {
     fractus_curve_kind model;
     fractus_curve_params saved[FRACTUS_CURVE_COUNT], draft;

@@ -98,6 +98,21 @@ int main(void)
     press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
     CHECK(state.view == FRACTUS_APP_VIEW_CURVES_MENU && d->saved[0].level == 5);
 
+    click(&state, 55, 133);
+    CHECK(d->model == FRACTUS_CURVE_TRIANGLE && d->panel.show_zoom_help && !d->panel.manual);
+    CHECK(d->draft.level == 6 && d->draft.width == 1);
+    click(&state, 260, 405);
+    CHECK(state.view == FRACTUS_APP_VIEW_CURVE);
+    fractus_ui_begin_frame(&state.ui);
+    fractus_app_dispatch(&state);
+    CHECK(state.running && state.present_is_drawing && state.zoom_history.count == 1);
+    CHECK(state.attractor_visible.ymax > 0.75 && state.attractor_visible.ymax < 1);
+    press_key(&state, 'm');
+    CHECK(state.graphic_metadata_panel_visible);
+    press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
+    click(&state, 100, 200);
+    CHECK(state.view == FRACTUS_APP_VIEW_CURVES_MENU && d->saved[0].level == 5);
+
     click(&state, 55, 253);
     click(&state, 292, 243);
     CHECK(d->draft.projection == FRACTUS_FLOW_PROJECTION_XY && d->draft.angles[0] == 90);

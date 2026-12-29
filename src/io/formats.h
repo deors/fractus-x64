@@ -203,7 +203,8 @@ typedef enum fractus_graphic_kind {
     FRACTUS_GRAPHIC_KIND_DADRAS,
     FRACTUS_GRAPHIC_KIND_SPROTT_F,
     FRACTUS_GRAPHIC_KIND_FIELD_GOLUBITSKY,
-    FRACTUS_GRAPHIC_KIND_KOCH
+    FRACTUS_GRAPHIC_KIND_KOCH,
+    FRACTUS_GRAPHIC_KIND_SIERPINSKI_TRIANGLE
 } fractus_graphic_kind;
 
 typedef struct fractus_graphic_metadata {
