@@ -280,6 +280,8 @@ fractus_status fractus_app_run_main_menu_view(
             *attractor_selected_method = FRACTUS_APP_ATTRACTOR_METHOD_NONE;
             *view = selected_menu == MENU_ATTRACTORS_3D ?
                 FRACTUS_APP_VIEW_ATTRACTORS_3D_MENU : FRACTUS_APP_VIEW_ATTRACTORS_2D_MENU;
+        } else if (selected_menu == MENU_SIMPLE_CURVES) {
+            *view = FRACTUS_APP_VIEW_CURVES_MENU;
         } else if (selected_menu == MENU_VIDEO) {
             *config_draft = *config;
             *view = FRACTUS_APP_VIEW_VIDEO_CONFIG;

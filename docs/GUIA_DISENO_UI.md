@@ -149,6 +149,7 @@ Todos los diálogos de la aplicación cumplen con la arquitectura relativa $(x_0
 | **Plasmas** | `src/app/plasma.c` | `(135, 115)` | `(135, 115, 504, 363)` | $370 \times 249\text{ px}$ | `y0+32 .. y0+72` | `y0+80 .. y0+178` | `y0+186, y0+200` | `y0+218 .. y0+238` | $115\text{ px} / 116\text{ px}$ |
 | **Atractores 3D** | `src/app/attractors.c` | `(16, 55)` | `(16, 55, 623, 425)` | $608 \times 371\text{ px}$ | `y0+32 .. y0+314` (izq) | `y0+32 .. y0+314` (centro y dcha) | `y0+322` | `y0+340 .. y0+360` | $55\text{ px} / 55\text{ px}$ |
 | **Atractores 2D** | `src/app/attractors.c` | `(16, 55)` | `(16, 55, 623, 425)` | $608 \times 371\text{ px}$ | `y0+32 .. y0+314` (izq) | `y0+32 .. y0+314` (centro y dcha) | `y0+322` | `y0+340 .. y0+360` | $55\text{ px} / 55\text{ px}$ |
+| **Curvas fractales sencillas** | `src/app/curves.c` | `(16, 55)` | `(16, 55, 623, 425)` | $608 \times 371\text{ px}$ | `y0+32 .. y0+314` (izq) | `y0+32 .. y0+314` (centro y dcha) | `y0+322` | `y0+340 .. y0+360` | $55\text{ px} / 55\text{ px}$ |
 | **Parámetros de conjuntos (1/2)** | `src/app/config.c` | `(135, 106)` | `(135, 106, 504, 372)` | $370 \times 267\text{ px}$ | `y0+32 .. y0+104` | `y0+112 .. y0+210` | `y0+218` | `y0+236 .. y0+256` | $106\text{ px} / 107\text{ px}$ |
 | **Parámetros de conjuntos (2/2)** | `src/app/config.c` | `(135, 66)` | `(135, 66, 504, 412)` | $370 \times 347\text{ px}$ | `y0+32 .. y0+104` | `y0+112 .. y0+184` / `P3: y0+192 .. y0+290` | `y0+298` | `y0+316 .. y0+336` | $66\text{ px} / 67\text{ px}$ |
 | **Modo de Vídeo** | `src/app/config.c` | `(160, 86)` | `(160, 86, 479, 393)` | $320 \times 308\text{ px}$ | `y0+32 .. y0+251` | — (1 panel) | `y0+259` | `y0+277 .. y0+297` | $86\text{ px} / 86\text{ px}$ |
@@ -173,6 +174,15 @@ Ambos diálogos usan la misma presentación en `src/app/attractors.c`. Las lista
 * **Field-Golubitsky.** El botón muestra ambos apellidos y el panel utiliza los nombres completos. Tras los cinco coeficientes se muestran el orden de simetría (2-32) y el exponente de puntos (2-12) en filas independientes.
 * **Panel central.** Al elegir un método aparece «Parámetros del atractor de …» en `x = 139..420`, `y = 87..369`. El método activo queda pulsado y los demás se muestran en gris. En 2D se indica el exponente del número de puntos y su equivalencia en gris. En Duffing, «Representación» agrupa dos botones de radio en la fila `y0 + 230` para elegir la sección de Poincaré o el espacio de fases continuo. El campo «Fase inicial (0-360)» y los botones de ajuste se sitúan en `y0 + 260`. El pie indica el uso de A para la estela y de P para la fase en la sección de Poincaré. En 3D se muestran el paso de integración, las iteraciones, la proyección y los ángulos.
 * **Pie y navegación.** En `y = 377` la ayuda invita a elegir un método y, al configurarlo, explica la tecla **A** para la estela. «Dibujar» permanece desactivado hasta elegir un método. «Cancelar» o **Esc** vuelve de la configuración al selector del mismo grupo y, desde allí, al menú principal.
+
+### Curvas fractales sencillas
+
+El botón del menú principal ocupa `(10, 190, 312, 210)`. El diálogo de `src/app/curves.c` utiliza la ventana y las tres columnas de los atractores.
+
+* **Selector izquierdo.** Los botones muestran el copo de Koch, el triángulo y la alfombra de Sierpinski, el dragón de Heighway, Peano, Hilbert 2D, Hilbert 3D, Gosper y C de Lévy. Pulsar el modelo activo vuelve al selector.
+* **Panel central.** Cada modelo tiene su propio límite de detalle. Se muestra el número de segmentos, triángulos o cuadrados y una muestra del grosor de trazo en píxeles. Hilbert 3D utiliza las proyecciones y los ejes interactivos de los atractores. El arrastre izquierdo modifica X e Y y el derecho modifica Z.
+* **Panel derecho.** «Mostrar toda la curva» y «Definir los límites de la vista» comparten los controles del encuadre de atractores. Los nombres de los ejes siguen la proyección.
+* **Acciones.** En esta fase «Aplicar» conserva los ajustes del modelo durante la sesión. «Cancelar» o `Esc` descarta la edición y vuelve al selector. Desde el selector se regresa al menú principal.
 
 ### Encuadre común de atractores
 

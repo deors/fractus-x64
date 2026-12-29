@@ -9,10 +9,15 @@
 typedef struct fractus_attractor_panel {
     fractus_ui_numeric_field limits[4];
     int manual;
+    int curve;
     int error;
     double step;
     double range;
 } fractus_attractor_panel;
+
+extern const fractus_ui_radio_option fractus_projection_options[4];
+void fractus_app_draw_3d_axes(fractus_framebuffer *framebuffer, const fractus_font_library *fonts,
+    fractus_rect_i32 box, double rot_x, double rot_y, double rot_z, int is_active);
 
 const char *fractus_projection_axes(fractus_flow_projection projection);
 

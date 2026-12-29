@@ -28,6 +28,7 @@ add_library(fractus_app STATIC
     biomorphs.c
     plasma.c
     attractors.c
+    curves.c
 )
 fractus_enable_warnings(fractus_app)
 target_link_libraries(fractus_app PUBLIC fractus_io fractus_ui)

@@ -108,129 +108,6 @@ const char *fractus_app_attractor_method_name(fractus_app_attractor_method metho
     }
 }
 
-static void fractus_app_draw_line(
-    fractus_framebuffer *framebuffer,
-    int32_t x0,
-    int32_t y0,
-    int32_t x1,
-    int32_t y1,
-    uint8_t color,
-    fractus_rect_i32 clip)
-{
-    int32_t dx = abs(x1 - x0);
-    int32_t dy = -abs(y1 - y0);
-    int32_t sx = (x0 < x1) ? 1 : -1;
-    int32_t sy = (y0 < y1) ? 1 : -1;
-    int32_t err = dx + dy;
-    int32_t clip_x2 = clip.x + clip.width;
-    int32_t clip_y2 = clip.y + clip.height;
-    int32_t pitch = (int32_t)framebuffer->pitch_pixels;
-
-    while (1) {
-        if (x0 >= clip.x && x0 < clip_x2 && y0 >= clip.y && y0 < clip_y2) {
-            framebuffer->index_pixels[(size_t)y0 * (size_t)pitch + (size_t)x0] = color;
-        }
-        if (x0 == x1 && y0 == y1) {
-            break;
-        }
-        {
-            int32_t e2 = 2 * err;
-            if (e2 >= dy) {
-                err += dy;
-                x0 += sx;
-            }
-            if (e2 <= dx) {
-                err += dx;
-                y0 += sy;
-            }
-        }
-    }
-}
-
-static void fractus_app_draw_3d_axes(
-    fractus_framebuffer *framebuffer,
-    const fractus_font_library *fonts,
-    fractus_rect_i32 box,
-    double rot_x,
-    double rot_y,
-    double rot_z,
-    int is_active)
-{
-    int32_t cx = box.x + box.width / 2;
-    int32_t cy = box.y + box.height / 2;
-    const double L_axis = 22.0;
-    const double L_label = 30.0;
-    double ux, vx, uy, vy, uz, vz;
-    double lx, ly;
-    int32_t px_x, py_x, px_y, py_y, px_z, py_z;
-    int32_t lbl_x, lbl_y;
-
-    /* 1. Fondo y marco 3D */
-    (void)fractus_ui_fill_edges(framebuffer, box.x, box.y, box.x + box.width, box.y + box.height, 0u, 0u);
-    (void)fractus_ui_draw_frame(framebuffer, box.x, box.y, box.x + box.width, box.y + box.height);
-
-    /* 2. Proyeccion 3D de las lineas de los ejes */
-    fractus_flow_project_point_3d(L_axis, 0.0, 0.0, rot_x, rot_y, rot_z, &ux, &vx);
-    fractus_flow_project_point_3d(0.0, L_axis, 0.0, rot_x, rot_y, rot_z, &uy, &vy);
-    fractus_flow_project_point_3d(0.0, 0.0, L_axis, rot_x, rot_y, rot_z, &uz, &vz);
-
-    px_x = cx + (int32_t)(ux + (ux >= 0.0 ? 0.5 : -0.5));
-    py_x = cy - (int32_t)(vx + (vx >= 0.0 ? 0.5 : -0.5));
-    px_y = cx + (int32_t)(uy + (uy >= 0.0 ? 0.5 : -0.5));
-    py_y = cy - (int32_t)(vy + (vy >= 0.0 ? 0.5 : -0.5));
-    px_z = cx + (int32_t)(uz + (uz >= 0.0 ? 0.5 : -0.5));
-    py_z = cy - (int32_t)(vz + (vz >= 0.0 ? 0.5 : -0.5));
-
-    /* 3. Semiejes negativos atenuados */
-    fractus_app_draw_line(framebuffer, cx, cy, cx - (int32_t)(ux * 0.6), cy + (int32_t)(vx * 0.6), 8u, box);
-    fractus_app_draw_line(framebuffer, cx, cy, cx - (int32_t)(uy * 0.6), cy + (int32_t)(vy * 0.6), 8u, box);
-    fractus_app_draw_line(framebuffer, cx, cy, cx - (int32_t)(uz * 0.6), cy + (int32_t)(vz * 0.6), 8u, box);
-
-    /* 4. Semiejes positivos con colores distintivos */
-    fractus_app_draw_line(framebuffer, cx, cy, px_x, py_x, 12u, box); /* X: Rojo */
-    fractus_app_draw_line(framebuffer, cx, cy, px_y, py_y, 10u, box); /* Y: Verde */
-    fractus_app_draw_line(framebuffer, cx, cy, px_z, py_z, 11u, box); /* Z: Cyan */
-
-    /* 5. Punto de origen */
-    if (cx >= box.x && cx < box.x + box.width && cy >= box.y && cy < box.y + box.height) {
-        framebuffer->index_pixels[(size_t)cy * framebuffer->pitch_pixels + (size_t)cx] = 15u;
-    }
-
-    /* 6. Etiquetas separadas de los extremos de los ejes */
-    /* Eje X */
-    fractus_flow_project_point_3d(L_label, 0.0, 0.0, rot_x, rot_y, rot_z, &lx, &ly);
-    lbl_x = cx + (int32_t)(lx + (lx >= 0.0 ? 0.5 : -0.5)) - 2;
-    lbl_y = cy - (int32_t)(ly + (ly >= 0.0 ? 0.5 : -0.5)) - 4;
-    if (lbl_x < box.x + 3) lbl_x = box.x + 3;
-    if (lbl_x > box.x + box.width - 9) lbl_x = box.x + box.width - 9;
-    if (lbl_y < box.y + 3) lbl_y = box.y + 3;
-    if (lbl_y > box.y + box.height - 18) lbl_y = box.y + box.height - 18;
-    (void)fractus_ui_draw_text_left(framebuffer, fonts, FRACTUS_FONT_SMALL, lbl_x, lbl_y, 12u, "X");
-
-    /* Eje Y */
-    fractus_flow_project_point_3d(0.0, L_label, 0.0, rot_x, rot_y, rot_z, &lx, &ly);
-    lbl_x = cx + (int32_t)(lx + (lx >= 0.0 ? 0.5 : -0.5)) - 2;
-    lbl_y = cy - (int32_t)(ly + (ly >= 0.0 ? 0.5 : -0.5)) - 4;
-    if (lbl_x < box.x + 3) lbl_x = box.x + 3;
-    if (lbl_x > box.x + box.width - 9) lbl_x = box.x + box.width - 9;
-    if (lbl_y < box.y + 3) lbl_y = box.y + 3;
-    if (lbl_y > box.y + box.height - 18) lbl_y = box.y + box.height - 18;
-    (void)fractus_ui_draw_text_left(framebuffer, fonts, FRACTUS_FONT_SMALL, lbl_x, lbl_y, 10u, "Y");
-
-    /* Eje Z */
-    fractus_flow_project_point_3d(0.0, 0.0, L_label, rot_x, rot_y, rot_z, &lx, &ly);
-    lbl_x = cx + (int32_t)(lx + (lx >= 0.0 ? 0.5 : -0.5)) - 2;
-    lbl_y = cy - (int32_t)(ly + (ly >= 0.0 ? 0.5 : -0.5)) - 4;
-    if (lbl_x < box.x + 3) lbl_x = box.x + 3;
-    if (lbl_x > box.x + box.width - 9) lbl_x = box.x + box.width - 9;
-    if (lbl_y < box.y + 3) lbl_y = box.y + 3;
-    if (lbl_y > box.y + box.height - 18) lbl_y = box.y + box.height - 18;
-    (void)fractus_ui_draw_text_left(framebuffer, fonts, FRACTUS_FONT_SMALL, lbl_x, lbl_y, 11u, "Z");
-
-    /* 7. Texto en la esquina inferior */
-    (void)fractus_ui_draw_text_centered(framebuffer, fonts, FRACTUS_FONT_SMALL, cx, box.y + box.height - 13, is_active ? 0u : 7u, "Proyeccion 3D");
-}
-
 void fractus_app_init_flow_fields(
     fractus_app_flow_fields *fields,
     double sigma,
@@ -767,12 +644,6 @@ static fractus_status fractus_app_run_flow_config_view(
 {
     const int32_t x0 = attractor_x0;
     const int32_t y0 = attractor_y0;
-    const fractus_ui_radio_option proj_options[] = {
-        {FRACTUS_APP_RECT(x0 + 224, y0 + 178, x0 + 264, y0 + 198), "X-Z"},
-        {FRACTUS_APP_RECT(x0 + 267, y0 + 178, x0 + 307, y0 + 198), "X-Y"},
-        {FRACTUS_APP_RECT(x0 + 310, y0 + 178, x0 + 350, y0 + 198), "Y-Z"},
-        {FRACTUS_APP_RECT(x0 + 354, y0 + 178, x0 + 394, y0 + 198), "3D"}
-    };
     fractus_app_menu_entry dialog_entries[FRACTUS_APP_DIALOG_BUTTON_CAPACITY];
     fractus_ui_menu_option dialog_options[FRACTUS_APP_DIALOG_BUTTON_CAPACITY + FRACTUS_VIEW_CONTROLS];
     fractus_rect_i32 box_3d = {x0 + 133, y0 + 208, 90, 86};
@@ -881,8 +752,8 @@ static fractus_status fractus_app_run_flow_config_view(
         fractus_ui_draw_radio_list(
             framebuffer,
             fonts,
-            proj_options,
-            FRACTUS_APP_ARRAY_COUNT(proj_options),
+            fractus_projection_options,
+            FRACTUS_APP_ARRAY_COUNT(fractus_projection_options),
             (int)pending->projection,
             (active_index >= FRACTUS_APP_FLOW_PROJ_XZ && active_index <= FRACTUS_APP_FLOW_PROJ_3D) ?
                 active_index - FRACTUS_APP_FLOW_PROJ_XZ : -1) != FRACTUS_STATUS_OK) {

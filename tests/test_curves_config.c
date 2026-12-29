@@ -1,0 +1,108 @@
+#include "app/dispatch.h"
+#include <stdio.h>
+#include <string.h>
+
+#define CHECK(expr) do { if (!(expr)) { fprintf(stderr, "Line %d: %s\n", __LINE__, #expr); return 1; } } while (0)
+
+static void click(fractus_app_state *state, int x, int y)
+{
+    fractus_ui_context *ui = &state->ui;
+    fractus_ui_begin_frame(ui);
+    ui->press_pending = 1;
+    ui->press_event.buttons.right = 0;
+    ui->press_event.buttons.left = 1;
+    ui->press_event.position = (fractus_point_i32){x, y};
+    fractus_app_dispatch(state);
+    fractus_ui_begin_frame(ui);
+    ui->release_pending = 1;
+    ui->release_event.buttons.right = 0;
+    ui->release_event.buttons.left = 1;
+    ui->release_event.position = ui->press_event.position;
+    fractus_app_dispatch(state);
+}
+
+static void press_key(fractus_app_state *state, uint32_t key)
+{
+    fractus_ui_begin_frame(&state->ui);
+    state->ui.key_press_pending = 1;
+    state->ui.key_pressed = key;
+    fractus_app_dispatch(state);
+}
+
+int main(void)
+{
+    static fractus_app_state state;
+    fractus_size_u32 size = {640, 480};
+    CHECK(fractus_app_buffers_init(&state.core, size) == FRACTUS_STATUS_OK);
+    CHECK(fractus_ui_init(&state.ui, size) == FRACTUS_STATUS_OK);
+    CHECK(fractus_font_library_load_archive(&state.fonts, FRACTUS_FONT_PATH) == FRACTUS_STATUS_OK);
+    CHECK(fractus_config_init_default(&state.config) == FRACTUS_STATUS_OK);
+    state.view = FRACTUS_APP_VIEW_MAIN_MENU;
+    state.running = 1;
+
+    click(&state, 100, 200);
+    CHECK(state.view == FRACTUS_APP_VIEW_CURVES_MENU);
+    click(&state, 260, 405);
+    CHECK(state.view == FRACTUS_APP_VIEW_CURVES_MENU);
+    fractus_curve_dialog *d = &state.curves;
+    for (int i = 0; i < FRACTUS_CURVE_COUNT; ++i) {
+        click(&state, 55, 109 + 24*i);
+        CHECK(state.view == FRACTUS_APP_VIEW_CURVES_CONFIG && (int)d->model == i);
+        CHECK(!d->panel.manual && d->draft.width == 1 && d->draft.level > 0);
+        CHECK((d->draft.projection == FRACTUS_FLOW_PROJECTION_CUSTOM) == (i == FRACTUS_CURVE_HILBERT_3D));
+        click(&state, 380, 405);
+        CHECK(state.view == FRACTUS_APP_VIEW_CURVES_MENU && !d->saved[i].level);
+    }
+
+    click(&state, 55, 109);
+    click(&state, 305, 113);
+    CHECK(d->fields[0].editing);
+    strcpy(d->fields[0].text, "99");
+    press_key(&state, FRACTUS_PLATFORM_KEY_RETURN);
+    CHECK(d->draft.level == 10 && !strcmp(d->fields[0].text, "10"));
+    click(&state, 305, 113);
+    strcpy(d->fields[0].text, "4");
+    press_key(&state, FRACTUS_PLATFORM_KEY_RETURN);
+    click(&state, 392, 113);
+    click(&state, 392, 139);
+    CHECK(d->draft.level == 5 && d->draft.width == 2);
+    click(&state, 450, 138);
+    CHECK(d->panel.manual);
+    strcpy(d->panel.limits[0].text, "2");
+    click(&state, 260, 405);
+    CHECK(d->panel.error && state.view == FRACTUS_APP_VIEW_CURVES_CONFIG);
+    strcpy(d->panel.limits[0].text, "-0.5");
+    click(&state, 260, 405);
+    CHECK(state.view == FRACTUS_APP_VIEW_CURVES_MENU);
+    CHECK(d->saved[0].window.enabled && d->saved[0].window.xmin == -0.5);
+    click(&state, 55, 109);
+    CHECK(d->panel.manual && d->draft.width == 2 && d->draft.level == 5);
+    click(&state, 357, 113);
+    press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
+    CHECK(state.view == FRACTUS_APP_VIEW_CURVES_MENU && d->saved[0].level == 5);
+
+    click(&state, 55, 253);
+    click(&state, 292, 243);
+    CHECK(d->draft.projection == FRACTUS_FLOW_PROJECTION_XY && d->draft.angles[0] == 90);
+    fractus_ui_begin_frame(&state.ui);
+    state.ui.buttons_down.right = state.ui.press_pending = state.ui.press_event.buttons.right = 1;
+    state.ui.press_event.position = (fractus_point_i32){180, 300};
+    state.ui.pointer_position = (fractus_point_i32){200, 300};
+    fractus_app_dispatch(&state);
+    CHECK(d->draft.projection == FRACTUS_FLOW_PROJECTION_CUSTOM && d->draft.angles[2] == 30);
+    fractus_ui_begin_frame(&state.ui);
+    state.ui.buttons_down.right = 0;
+    state.ui.release_pending = state.ui.release_event.buttons.right = 1;
+    fractus_app_dispatch(&state);
+    click(&state, 260, 405);
+    CHECK(d->saved[FRACTUS_CURVE_HILBERT_3D].angles[2] == 30);
+    click(&state, 55, 253);
+    click(&state, 55, 253);
+    CHECK(state.view == FRACTUS_APP_VIEW_CURVES_MENU);
+    press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
+    CHECK(state.view == FRACTUS_APP_VIEW_MAIN_MENU && state.running);
+    fractus_font_library_shutdown(&state.fonts);
+    fractus_ui_shutdown(&state.ui);
+    fractus_app_buffers_shutdown(&state.core);
+    return 0;
+}
