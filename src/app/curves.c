@@ -17,7 +17,7 @@ static const curve_spec models[FRACTUS_CURVE_COUNT] = {
     [FRACTUS_CURVE_HILBERT] = {"Hilbert 2D", "Parámetros de la curva de Hilbert 2D", "Segmentos", 5, FRACTUS_HILBERT_2D_MAX_LEVEL, 4, 1, 1},
     [FRACTUS_CURVE_HILBERT_3D] = {"Hilbert 3D", "Parámetros de la curva de Hilbert 3D", "Segmentos", 3, FRACTUS_HILBERT_3D_MAX_LEVEL, 8, 1, 1},
     [FRACTUS_CURVE_GOSPER] = {"Gosper", "Parámetros de la curva de Gosper", "Segmentos", 4, FRACTUS_GOSPER_MAX_LEVEL, 7, 1, 0},
-    [FRACTUS_CURVE_LEVY] = {"C de Lévy", "Parámetros de la curva C de Lévy", "Segmentos", 12, 21, 2, 1, 0}
+    [FRACTUS_CURVE_LEVY] = {"C de Lévy", "Parámetros de la curva C de Lévy", "Segmentos", 12, FRACTUS_LEVY_MAX_LEVEL, 2, 1, 0}
 };
 
 const fractus_curve_drawing fractus_curve_drawings[FRACTUS_CURVE_COUNT] = {
@@ -28,7 +28,8 @@ const fractus_curve_drawing fractus_curve_drawings[FRACTUS_CURVE_COUNT] = {
     [FRACTUS_CURVE_PEANO] = {fractus_render_peano, FRACTUS_GRAPHIC_KIND_PEANO},
     [FRACTUS_CURVE_HILBERT] = {fractus_render_hilbert_2d, FRACTUS_GRAPHIC_KIND_HILBERT_2D},
     [FRACTUS_CURVE_HILBERT_3D] = {fractus_render_hilbert_3d, FRACTUS_GRAPHIC_KIND_HILBERT_3D},
-    [FRACTUS_CURVE_GOSPER] = {fractus_render_gosper, FRACTUS_GRAPHIC_KIND_GOSPER}
+    [FRACTUS_CURVE_GOSPER] = {fractus_render_gosper, FRACTUS_GRAPHIC_KIND_GOSPER},
+    [FRACTUS_CURVE_LEVY] = {fractus_render_levy_c, FRACTUS_GRAPHIC_KIND_LEVY_C}
 };
 
 static const fractus_rect_i32 axes = {149, 263, 90, 86};
@@ -64,7 +65,6 @@ static void select_curve(fractus_curve_dialog *d, fractus_curve_kind model)
     fractus_attractor_panel_init(&d->panel, window, 0, d->draft.projection);
     d->panel.manual = d->draft.window.enabled;
     d->panel.curve = 1;
-    d->panel.show_zoom_help = fractus_curve_drawings[model].render != NULL;
 }
 
 static double wrap_angle(double a)
@@ -164,10 +164,9 @@ fractus_status fractus_app_curves(fractus_curve_dialog *d, fractus_framebuffer *
 {
     enum { APPLY, CANCEL, STEPS, PROJECTION = STEPS + 4 };
     int configuring = *view == FRACTUS_APP_VIEW_CURVES_CONFIG;
-    int drawable = configuring && fractus_curve_drawings[d->model].render != NULL;
     int spatial = configuring && d->model == FRACTUS_CURVE_HILBERT_3D;
     fractus_ui_button buttons[PROJECTION] = {
-        {FRACTUS_APP_RECT(210,395,310,415), 8, configuring ? 0 : 7, drawable || !configuring ? "Dibujar" : "Aplicar"},
+        {FRACTUS_APP_RECT(210,395,310,415), 8, configuring ? 0 : 7, "Dibujar"},
         {FRACTUS_APP_RECT(330,395,430,415), 0, 15, "Cancelar"}
     };
     fractus_ui_button choices[FRACTUS_CURVE_COUNT];
@@ -208,8 +207,7 @@ fractus_status fractus_app_curves(fractus_curve_dialog *d, fractus_framebuffer *
     const char *tip = !configuring ? "Selecciona la curva que quieres configurar." :
         d->error ? "Revisa los valores de los parámetros." :
         spatial ? "Arrastra los ejes para girar la vista. Usa el botón derecho para girar sobre Z." :
-        drawable ? "En el dibujo, usa la rueda para ampliar y arrastra con el botón derecho para desplazar." :
-        "Cada nivel añade detalle. Aplicar conserva los ajustes de esta curva durante la sesión.";
+        "En el dibujo, usa la rueda para ampliar y arrastra con el botón derecho para desplazar.";
     if (fractus_ui_draw_text_centered(fb, fonts, FRACTUS_FONT_SMALL, 320, 377,
             configuring && d->error ? 4 : 0, tip) != FRACTUS_STATUS_OK) return FRACTUS_STATUS_ERROR;
 
@@ -248,7 +246,7 @@ fractus_status fractus_app_curves(fractus_curve_dialog *d, fractus_framebuffer *
     } else if (selected == APPLY) {
         if (!d->error && fractus_attractor_panel_read(&d->panel, &d->draft.window)) {
             d->saved[d->model] = d->draft;
-            *view = drawable ? FRACTUS_APP_VIEW_CURVE : FRACTUS_APP_VIEW_CURVES_MENU;
+            *view = FRACTUS_APP_VIEW_CURVE;
         }
     } else if (selected >= panel) {
         fractus_attractor_panel_action(&d->panel, selected - panel);

@@ -171,8 +171,9 @@ fractus_status fractus_render_koch(fractus_framebuffer *fb, const fractus_curve_
     return FRACTUS_STATUS_OK;
 }
 
-/* Each fold turns the first half left and the second right on the next pass. */
-static int dragon_edge(curve_canvas *c, curve_point a, curve_point b, int turn, int level)
+/* The first child folds left. The second folds right for the Heighway
+   dragon and left for the Levy C curve. */
+static int folded_edge(curve_canvas *c, curve_point a, curve_point b, int turn, int second_turn, int level)
 {
     double dx = b.x - a.x, dy = b.y - a.y;
     uint64_t count = UINT64_C(1) << level;
@@ -194,7 +195,8 @@ static int dragon_edge(curve_canvas *c, curve_point a, curve_point b, int turn, 
         return 1;
     }
     curve_point fold = {(a.x + b.x - turn * dy) / 2, (a.y + b.y + turn * dx) / 2};
-    return dragon_edge(c, a, fold, 1, level - 1) && dragon_edge(c, fold, b, -1, level - 1);
+    return folded_edge(c, a, fold, 1, second_turn, level - 1) &&
+           folded_edge(c, fold, b, second_turn, second_turn, level - 1);
 }
 
 fractus_status fractus_render_heighway_dragon(fractus_framebuffer *fb, const fractus_curve_params *params,
@@ -205,7 +207,22 @@ fractus_status fractus_render_heighway_dragon(fractus_framebuffer *fb, const fra
     if (status != FRACTUS_STATUS_OK) return status;
     c.total = UINT64_C(1) << params->level;
     curve_point a = {-5.0/6, -1.0/3}, b = {7.0/6, -1.0/3};
-    if (!dragon_edge(&c, a, b, 1, params->level)) return FRACTUS_STATUS_CANCELLED;
+    if (!folded_edge(&c, a, b, 1, -1, params->level)) return FRACTUS_STATUS_CANCELLED;
+    if (visible) *visible = c.window;
+    fb->pixels_dirty = 1;
+    return FRACTUS_STATUS_OK;
+}
+
+fractus_status fractus_render_levy_c(fractus_framebuffer *fb, const fractus_curve_params *params,
+    const fractus_render_progress *progress, fractus_attractor_window *visible)
+{
+    curve_canvas c;
+    fractus_status status = init_canvas(&c, fb, params, progress, FRACTUS_LEVY_MAX_LEVEL, 2.5, 4);
+    if (status != FRACTUS_STATUS_OK) return status;
+    c.total = UINT64_C(1) << params->level;
+    /* Centre the limiting C with the opening to the right. */
+    curve_point a = {0.75, -1}, b = {0.75, 1};
+    if (!folded_edge(&c, a, b, 1, 1, params->level)) return FRACTUS_STATUS_CANCELLED;
     if (visible) *visible = c.window;
     fb->pixels_dirty = 1;
     return FRACTUS_STATUS_OK;

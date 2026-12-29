@@ -167,6 +167,19 @@ int main(void)
     click(&state, 100, 200);
     CHECK(state.view == FRACTUS_APP_VIEW_CURVES_MENU && d->saved[FRACTUS_CURVE_GOSPER].level == 4);
 
+    click(&state, 55, 301);
+    CHECK(d->model == FRACTUS_CURVE_LEVY && d->panel.show_zoom_help && d->draft.level == 12);
+    click(&state, 260, 405);
+    CHECK(state.view == FRACTUS_APP_VIEW_CURVE);
+    fractus_ui_begin_frame(&state.ui);
+    fractus_app_dispatch(&state);
+    CHECK(state.running && state.present_is_drawing && state.zoom_history.count == 1);
+    press_key(&state, 'm');
+    CHECK(state.graphic_metadata_panel_visible);
+    press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
+    click(&state, 100, 200);
+    CHECK(state.view == FRACTUS_APP_VIEW_CURVES_MENU && d->saved[FRACTUS_CURVE_LEVY].level == 12);
+
     click(&state, 55, 229);
     CHECK(d->model == FRACTUS_CURVE_HILBERT && d->panel.show_zoom_help && d->draft.level == 5);
     click(&state, 260, 405);

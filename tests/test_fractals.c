@@ -457,7 +457,8 @@ static int test_deep_curve_zoom(void)
         {fractus_render_heighway_dragon, 21, FRACTUS_DRAGON_MAX_LEVEL, -5.0/6, -1.0/3},
         {fractus_render_peano, 7, FRACTUS_PEANO_MAX_LEVEL, 0, 0},
         {fractus_render_hilbert_2d, 11, FRACTUS_HILBERT_2D_MAX_LEVEL, 0, 0},
-        {fractus_render_gosper, 8, FRACTUS_GOSPER_MAX_LEVEL, -1, 1 / sqrt(3.0)}
+        {fractus_render_gosper, 8, FRACTUS_GOSPER_MAX_LEVEL, -1, 1 / sqrt(3.0)},
+        {fractus_render_levy_c, 21, FRACTUS_LEVY_MAX_LEVEL, 0.75, -1}
     };
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
         double x = cases[i].x, y = cases[i].y, delta = 1e-7;
@@ -616,6 +617,28 @@ static int test_gosper(void)
         total == 343, "Cancel visible Gosper segments");
     p.level++;
     TEST_ASSERT(fractus_render_gosper(&fb, &p, NULL, NULL) == FRACTUS_STATUS_INVALID_ARGUMENT, "Gosper level limit");
+    return 1;
+}
+
+static int test_levy_c(void)
+{
+    uint8_t pixels[201 * 201], reference[sizeof pixels];
+    fractus_framebuffer fb = {.initialized = 1, .size = {201,201}, .pitch_pixels = 201, .index_pixels = pixels};
+    fractus_curve_params p = {.width = 1, .level = 2, .window = {1,-1.25,1.25,-1.25,1.25}};
+    TEST_ASSERT(fractus_render_levy_c(&fb, &p, NULL, NULL) == FRACTUS_STATUS_OK, "Levy second level");
+    TEST_ASSERT(pixels[180*201+160] == 31 && pixels[180*201+80] && pixels[100*201+80] &&
+        pixels[20*201+80] && pixels[20*201+160] == 255 && !pixels[100*201+160],
+        "Both folds turn left and the C opens to the right");
+    p.window.enabled = 0;
+    p.level = 9;
+    TEST_ASSERT(fractus_render_levy_c(&fb, &p, NULL, NULL) == FRACTUS_STATUS_OK, "Levy reference");
+    memcpy(reference, pixels, sizeof pixels);
+    p.level = FRACTUS_LEVY_MAX_LEVEL;
+    TEST_ASSERT(fractus_render_levy_c(&fb, &p, NULL, NULL) == FRACTUS_STATUS_OK, "Levy overview");
+    for (size_t i = 0; i < sizeof pixels; ++i)
+        TEST_ASSERT(!!reference[i] == !!pixels[i], "Levy preserves gaps at high levels");
+    p.level++;
+    TEST_ASSERT(fractus_render_levy_c(&fb, &p, NULL, NULL) == FRACTUS_STATUS_INVALID_ARGUMENT, "Levy level limit");
     return 1;
 }
 
@@ -1324,6 +1347,7 @@ int main(void)
     TEST_RUN(test_hilbert_2d);
     TEST_RUN(test_hilbert_3d);
     TEST_RUN(test_gosper);
+    TEST_RUN(test_levy_c);
     TEST_RUN(test_deep_curve_zoom);
     TEST_RUN(test_lorenz_rendering);
     TEST_RUN(test_dadras_rendering);

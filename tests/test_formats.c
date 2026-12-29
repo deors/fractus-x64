@@ -304,6 +304,13 @@ static int test_curve_metadata(void)
         loaded.kind == saved.kind && loaded.params.curve.level == FRACTUS_GOSPER_MAX_LEVEL &&
         loaded.params.curve.width == 3 && loaded.params.curve.window.xmin == -0.45, "Load Gosper");
 
+    saved.kind = FRACTUS_GRAPHIC_KIND_LEVY_C;
+    saved.params.curve.level = FRACTUS_LEVY_MAX_LEVEL;
+    TEST_ASSERT(fractus_graphic_metadata_save_json(path, &saved) == FRACTUS_STATUS_OK &&
+        fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK &&
+        loaded.kind == saved.kind && loaded.params.curve.level == FRACTUS_LEVY_MAX_LEVEL &&
+        loaded.params.curve.width == 3 && loaded.params.curve.window.xmin == -0.45, "Load Levy C");
+
     saved.kind = FRACTUS_GRAPHIC_KIND_HILBERT_2D;
     saved.params.curve.level = FRACTUS_HILBERT_2D_MAX_LEVEL;
     TEST_ASSERT(fractus_graphic_metadata_save_json(path, &saved) == FRACTUS_STATUS_OK &&

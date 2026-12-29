@@ -210,7 +210,8 @@ typedef enum fractus_graphic_kind {
     FRACTUS_GRAPHIC_KIND_PEANO,
     FRACTUS_GRAPHIC_KIND_HILBERT_2D,
     FRACTUS_GRAPHIC_KIND_HILBERT_3D,
-    FRACTUS_GRAPHIC_KIND_GOSPER
+    FRACTUS_GRAPHIC_KIND_GOSPER,
+    FRACTUS_GRAPHIC_KIND_LEVY_C
 } fractus_graphic_kind;
 
 typedef struct fractus_graphic_metadata {

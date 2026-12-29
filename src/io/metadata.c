@@ -438,6 +438,7 @@ static fractus_status save_json(const char *path, const fractus_graphic_metadata
         break;
 
     case FRACTUS_GRAPHIC_KIND_HILBERT_3D:
+    case FRACTUS_GRAPHIC_KIND_LEVY_C:
     case FRACTUS_GRAPHIC_KIND_GOSPER:
     case FRACTUS_GRAPHIC_KIND_HILBERT_2D:
     case FRACTUS_GRAPHIC_KIND_PEANO:
@@ -447,7 +448,8 @@ static fractus_status save_json(const char *path, const fractus_graphic_metadata
     case FRACTUS_GRAPHIC_KIND_KOCH:
         fprintf(file, "  \"fractal_type\": \"%s\",\n", metadata->kind == FRACTUS_GRAPHIC_KIND_KOCH ?
             "koch_snowflake" : metadata->kind == FRACTUS_GRAPHIC_KIND_HILBERT_3D ?
-            "hilbert_3d" : metadata->kind == FRACTUS_GRAPHIC_KIND_GOSPER ?
+            "hilbert_3d" : metadata->kind == FRACTUS_GRAPHIC_KIND_LEVY_C ?
+            "levy_c" : metadata->kind == FRACTUS_GRAPHIC_KIND_GOSPER ?
             "gosper" : metadata->kind == FRACTUS_GRAPHIC_KIND_HILBERT_2D ?
             "hilbert_2d" : metadata->kind == FRACTUS_GRAPHIC_KIND_PEANO ?
             "peano" : metadata->kind == FRACTUS_GRAPHIC_KIND_HEIGHWAY_DRAGON ?
@@ -915,6 +917,7 @@ fractus_status fractus_graphic_metadata_load_json(
         fractus_json_parse_uint16(buffer, "palette_span", &metadata->params.plasma_circular.palette_span);
     } else if (strcmp(type_str, "koch_snowflake") == 0 || strcmp(type_str, "sierpinski_triangle") == 0 ||
                strcmp(type_str, "hilbert_3d") == 0 ||
+               strcmp(type_str, "levy_c") == 0 ||
                strcmp(type_str, "gosper") == 0 ||
                strcmp(type_str, "hilbert_2d") == 0 ||
                strcmp(type_str, "peano") == 0 ||
@@ -923,6 +926,9 @@ fractus_status fractus_graphic_metadata_load_json(
         if (strcmp(type_str, "hilbert_3d") == 0) {
             metadata->kind = FRACTUS_GRAPHIC_KIND_HILBERT_3D;
             maximum = FRACTUS_HILBERT_3D_MAX_LEVEL;
+        } else if (strcmp(type_str, "levy_c") == 0) {
+            metadata->kind = FRACTUS_GRAPHIC_KIND_LEVY_C;
+            maximum = FRACTUS_LEVY_MAX_LEVEL;
         } else if (strcmp(type_str, "gosper") == 0) {
             metadata->kind = FRACTUS_GRAPHIC_KIND_GOSPER;
             maximum = FRACTUS_GOSPER_MAX_LEVEL;
