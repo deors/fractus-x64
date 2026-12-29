@@ -150,6 +150,46 @@ fractus_status fractus_render_koch(fractus_framebuffer *fb, const fractus_curve_
     return FRACTUS_STATUS_OK;
 }
 
+/* Each fold turns the first half left and the second right on the next pass. */
+static int dragon_edge(curve_canvas *c, curve_point a, curve_point b, int turn, int level)
+{
+    double dx = b.x - a.x, dy = b.y - a.y;
+    uint64_t count = UINT64_C(1) << level;
+    /* A fold halves the squared length. Keep each child at least three
+       pen widths long on the narrower scale to separate nearby strokes. */
+    double scale = fmin(c->sx, c->sy);
+    if (!level || (dx*dx + dy*dy) * scale * scale < 18.0 * c->width * c->width) {
+        if (!report_shape(c)) return 0;
+        double position = (double)(c->done + count / 2) / (double)(c->total - 1);
+        segment(c, a, b, (uint8_t)(31 + round(224 * position)));
+        c->done += count;
+        return 1;
+    }
+    /* Descendant offsets sum to at most (1/2)/(1-1/sqrt(2)) edge lengths. */
+    double margin = 1.71 * (fabs(dx) + fabs(dy));
+    if (fmax(a.x,b.x) + margin < c->clip.xmin || fmin(a.x,b.x) - margin > c->clip.xmax ||
+        fmax(a.y,b.y) + margin < c->clip.ymin || fmin(a.y,b.y) - margin > c->clip.ymax) {
+        c->done += count;
+        return 1;
+    }
+    curve_point fold = {(a.x + b.x - turn * dy) / 2, (a.y + b.y + turn * dx) / 2};
+    return dragon_edge(c, a, fold, 1, level - 1) && dragon_edge(c, fold, b, -1, level - 1);
+}
+
+fractus_status fractus_render_heighway_dragon(fractus_framebuffer *fb, const fractus_curve_params *params,
+    const fractus_render_progress *progress, fractus_attractor_window *visible)
+{
+    curve_canvas c;
+    fractus_status status = init_canvas(&c, fb, params, progress, FRACTUS_DRAGON_MAX_LEVEL, 3, 2);
+    if (status != FRACTUS_STATUS_OK) return status;
+    c.total = UINT64_C(1) << params->level;
+    curve_point a = {-5.0/6, -1.0/3}, b = {7.0/6, -1.0/3};
+    if (!dragon_edge(&c, a, b, 1, params->level)) return FRACTUS_STATUS_CANCELLED;
+    if (visible) *visible = c.window;
+    fb->pixels_dirty = 1;
+    return FRACTUS_STATUS_OK;
+}
+
 static int sierpinski_triangle(curve_canvas *c, double x, double y, double half_width,
     double height, uint64_t count)
 {

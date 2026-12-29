@@ -128,6 +128,19 @@ int main(void)
     click(&state, 100, 200);
     CHECK(state.view == FRACTUS_APP_VIEW_CURVES_MENU && d->saved[FRACTUS_CURVE_TRIANGLE].level == 6);
 
+    click(&state, 55, 181);
+    CHECK(d->model == FRACTUS_CURVE_DRAGON && d->panel.show_zoom_help && d->draft.level == 12);
+    click(&state, 260, 405);
+    CHECK(state.view == FRACTUS_APP_VIEW_CURVE);
+    fractus_ui_begin_frame(&state.ui);
+    fractus_app_dispatch(&state);
+    CHECK(state.running && state.present_is_drawing && state.zoom_history.count == 1);
+    press_key(&state, 'm');
+    CHECK(state.graphic_metadata_panel_visible);
+    press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
+    click(&state, 100, 200);
+    CHECK(state.view == FRACTUS_APP_VIEW_CURVES_MENU && d->saved[FRACTUS_CURVE_DRAGON].level == 12);
+
     click(&state, 55, 253);
     click(&state, 292, 243);
     CHECK(d->draft.projection == FRACTUS_FLOW_PROJECTION_XY && d->draft.angles[0] == 90);

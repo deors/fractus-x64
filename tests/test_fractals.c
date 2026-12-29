@@ -453,9 +453,10 @@ static int test_deep_curve_zoom(void)
     } cases[] = {
         {fractus_render_koch, 10, FRACTUS_KOCH_MAX_LEVEL, 0, 1},
         {fractus_render_sierpinski_triangle, 13, FRACTUS_TRIANGLE_MAX_LEVEL, 0, 0.75},
-        {fractus_render_sierpinski_carpet, 7, FRACTUS_CARPET_MAX_LEVEL, -1, 1}
+        {fractus_render_sierpinski_carpet, 7, FRACTUS_CARPET_MAX_LEVEL, -1, 1},
+        {fractus_render_heighway_dragon, 21, FRACTUS_DRAGON_MAX_LEVEL, -5.0/6, -1.0/3}
     };
-    for (int i = 0; i < 3; ++i) {
+    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
         double x = cases[i].x, y = cases[i].y, delta = 1e-7;
         fractus_curve_params p = {.width = 1, .level = cases[i].old_level,
             .window = {1, x - delta, x + delta, y - delta, y + delta}};
@@ -469,6 +470,34 @@ static int test_deep_curve_zoom(void)
         p.window.enabled = 0;
         TEST_ASSERT(cases[i].render(&fb, &p, NULL, NULL) == FRACTUS_STATUS_OK, "Maximum level overview");
     }
+    return 1;
+}
+
+static int test_dragon(void)
+{
+    uint8_t pixels[201 * 201];
+    fractus_framebuffer fb = {.initialized = 1, .size = {201,201}, .pitch_pixels = 201, .index_pixels = pixels};
+    fractus_curve_params p = {.width = 1, .level = 2, .window = {1, -5.0/6, 7.0/6, -1.0/3, 5.0/3}};
+    TEST_ASSERT(fractus_render_heighway_dragon(&fb, &p, NULL, NULL) == FRACTUS_STATUS_OK, "Second fold");
+    TEST_ASSERT(pixels[150*201] && pixels[100*201+50] && pixels[150*201+100] &&
+        pixels[200*201+150] && !pixels[150*201+200], "Second fold goes up, right, down, right");
+    /* Automatic framing gives a 120 px initial segment. The last visible
+       folds at widths 1 and 2 have lengths 3.75 and 7.5 px respectively. */
+    p.window.enabled = 0;
+    uint8_t reference[sizeof pixels];
+    for (int width = 1; width <= 2; ++width) {
+        p.width = width;
+        p.level = width == 1 ? 10 : 8;
+        TEST_ASSERT(fractus_render_heighway_dragon(&fb, &p, NULL, NULL) == FRACTUS_STATUS_OK, "Visible folds");
+        memcpy(reference, pixels, sizeof pixels);
+        p.level = FRACTUS_DRAGON_MAX_LEVEL;
+        TEST_ASSERT(fractus_render_heighway_dragon(&fb, &p, NULL, NULL) == FRACTUS_STATUS_OK, "Dragon overview");
+        for (size_t i = 0; i < sizeof pixels; ++i)
+            TEST_ASSERT(!!reference[i] == !!pixels[i], "High levels preserve visible gaps between strokes");
+    }
+    p.level = FRACTUS_DRAGON_MAX_LEVEL + 1;
+    TEST_ASSERT(fractus_render_heighway_dragon(&fb, &p, NULL, NULL) == FRACTUS_STATUS_INVALID_ARGUMENT,
+        "Dragon level limit");
     return 1;
 }
 
@@ -1172,6 +1201,7 @@ int main(void)
     TEST_RUN(test_koch_rendering);
     TEST_RUN(test_sierpinski_triangle);
     TEST_RUN(test_sierpinski_carpet);
+    TEST_RUN(test_dragon);
     TEST_RUN(test_deep_curve_zoom);
     TEST_RUN(test_lorenz_rendering);
     TEST_RUN(test_dadras_rendering);
