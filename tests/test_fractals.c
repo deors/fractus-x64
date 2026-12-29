@@ -357,7 +357,7 @@ static int test_koch_rendering(void)
     uint32_t total = 0;
     fractus_render_progress stop = {stop_map, &total};
     TEST_ASSERT(fractus_render_koch(&fb, &p, &stop, NULL) == FRACTUS_STATUS_CANCELLED &&
-        total == 3145728u, "Cancel largest Koch snowflake");
+        total > 2000000000u, "Cancel largest Koch snowflake");
     p.level = 0;
     TEST_ASSERT(fractus_render_koch(&fb, &p, NULL, NULL) == FRACTUS_STATUS_INVALID_ARGUMENT, "Invalid Koch level");
     return 1;
@@ -395,7 +395,7 @@ static int test_sierpinski_triangle(void)
     fractus_render_progress stop = {stop_map, &total};
     p.level = FRACTUS_TRIANGLE_MAX_LEVEL;
     TEST_ASSERT(fractus_render_sierpinski_triangle(&fb, &p, &stop, NULL) == FRACTUS_STATUS_CANCELLED &&
-        total == 1594323u, "Cancel triangle at level 13");
+        total > 2000000000u, "Cancel largest triangle");
     ++p.level;
     TEST_ASSERT(fractus_render_sierpinski_triangle(&fb, &p, NULL, NULL) == FRACTUS_STATUS_INVALID_ARGUMENT,
         "Triangle level limit");
@@ -431,13 +431,44 @@ static int test_sierpinski_carpet(void)
     uint32_t total = 0;
     fractus_render_progress stop = {stop_map, &total};
     TEST_ASSERT(fractus_render_sierpinski_carpet(&fb, &p, &stop, NULL) == FRACTUS_STATUS_CANCELLED &&
-        total == 2097152u, "Cancel carpet at level 7");
+        total > 2000000000u, "Cancel largest carpet");
     p.level = 4;
     TEST_ASSERT(fractus_render_sierpinski_carpet(&fb, &p, NULL, &visible) == FRACTUS_STATUS_OK &&
         visible.enabled && visible.xmax == visible.ymax && visible.xmax > 1, "Square automatic framing");
-    p.level = 8;
+    p.level = FRACTUS_CARPET_MAX_LEVEL + 1;
     TEST_ASSERT(fractus_render_sierpinski_carpet(&fb, &p, NULL, NULL) == FRACTUS_STATUS_INVALID_ARGUMENT,
         "Carpet level limit");
+    return 1;
+}
+
+static int test_deep_curve_zoom(void)
+{
+    uint8_t pixels[201 * 201], previous[sizeof pixels];
+    fractus_framebuffer fb = {.initialized = 1, .size = {201,201}, .pitch_pixels = 201, .index_pixels = pixels};
+    const struct {
+        fractus_status (*render)(fractus_framebuffer *, const fractus_curve_params *,
+            const fractus_render_progress *, fractus_attractor_window *);
+        int old_level, maximum;
+        double x, y;
+    } cases[] = {
+        {fractus_render_koch, 10, FRACTUS_KOCH_MAX_LEVEL, 0, 1},
+        {fractus_render_sierpinski_triangle, 13, FRACTUS_TRIANGLE_MAX_LEVEL, 0, 0.75},
+        {fractus_render_sierpinski_carpet, 7, FRACTUS_CARPET_MAX_LEVEL, -1, 1}
+    };
+    for (int i = 0; i < 3; ++i) {
+        double x = cases[i].x, y = cases[i].y, delta = 1e-7;
+        fractus_curve_params p = {.width = 1, .level = cases[i].old_level,
+            .window = {1, x - delta, x + delta, y - delta, y + delta}};
+        TEST_ASSERT(cases[i].render(&fb, &p, NULL, NULL) == FRACTUS_STATUS_OK, "Original curve detail");
+        memcpy(previous, pixels, sizeof previous);
+        p.level = cases[i].maximum;
+        TEST_ASSERT(cases[i].render(&fb, &p, NULL, NULL) == FRACTUS_STATUS_OK, "Deep curve zoom");
+        int added = 0;
+        for (size_t j = 0; j < sizeof pixels; ++j) added += pixels[j] && !previous[j];
+        TEST_ASSERT(added > 100, "Zoom reveals new geometry beyond the previous maximum");
+        p.window.enabled = 0;
+        TEST_ASSERT(cases[i].render(&fb, &p, NULL, NULL) == FRACTUS_STATUS_OK, "Maximum level overview");
+    }
     return 1;
 }
 
@@ -1141,6 +1172,7 @@ int main(void)
     TEST_RUN(test_koch_rendering);
     TEST_RUN(test_sierpinski_triangle);
     TEST_RUN(test_sierpinski_carpet);
+    TEST_RUN(test_deep_curve_zoom);
     TEST_RUN(test_lorenz_rendering);
     TEST_RUN(test_dadras_rendering);
     TEST_RUN(test_duffing_3d_rendering);

@@ -3,9 +3,9 @@
 
 #include "core/attractors.h"
 
-#define FRACTUS_KOCH_MAX_LEVEL 10
-#define FRACTUS_TRIANGLE_MAX_LEVEL 13
-#define FRACTUS_CARPET_MAX_LEVEL 7
+#define FRACTUS_KOCH_MAX_LEVEL 24
+#define FRACTUS_TRIANGLE_MAX_LEVEL 36
+#define FRACTUS_CARPET_MAX_LEVEL 20
 #define FRACTUS_CURVE_MAX_WIDTH 10
 
 typedef struct fractus_curve_params {

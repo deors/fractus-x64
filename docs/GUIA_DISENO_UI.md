@@ -180,7 +180,7 @@ Ambos diálogos usan la misma presentación en `src/app/attractors.c`. Las lista
 El botón del menú principal ocupa `(10, 190, 312, 210)`. El diálogo de `src/app/curves.c` utiliza la ventana y las tres columnas de los atractores.
 
 * **Selector izquierdo.** Los botones muestran el copo de Koch, el triángulo y la alfombra de Sierpinski, el dragón de Heighway, Peano, Hilbert 2D, Hilbert 3D, Gosper y C de Lévy. Pulsar el modelo activo vuelve al selector.
-* **Panel central.** Cada modelo tiene su propio límite de detalle. Se muestra el número de segmentos, triángulos o cuadrados y una muestra del grosor de trazo en píxeles. Hilbert 3D utiliza las proyecciones y los ejes interactivos de los atractores. El arrastre izquierdo modifica X e Y y el derecho modifica Z.
+* **Panel central.** El nivel máximo es 24 para Koch, 36 para el triángulo de Sierpinski y 20 para la alfombra. El contador muestra el total teórico de segmentos, triángulos o cuadrados con puntos para separar los miles. Debajo aparece una muestra del grosor de trazo en píxeles. Hilbert 3D utiliza las proyecciones y los ejes interactivos de los atractores. El arrastre izquierdo modifica X e Y y el derecho modifica Z.
 * **Panel derecho.** «Mostrar toda la curva» y «Definir los límites de la vista» comparten los controles del encuadre de atractores. Los nombres de los ejes siguen la proyección.
 * **Acciones.** «Dibujar» abre la vista del copo de Koch, del triángulo de Sierpinski o de la alfombra de Sierpinski. El panel derecho muestra los atajos de zoom. En los modelos pendientes de dibujo, «Aplicar» conserva los ajustes durante la sesión. «Cancelar» o `Esc` descarta la edición y vuelve al selector. Desde el selector se regresa al menú principal.
 

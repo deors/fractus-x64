@@ -59,7 +59,7 @@ int main(void)
     CHECK(d->fields[0].editing);
     strcpy(d->fields[0].text, "99");
     press_key(&state, FRACTUS_PLATFORM_KEY_RETURN);
-    CHECK(d->draft.level == 10 && !strcmp(d->fields[0].text, "10"));
+    CHECK(d->draft.level == 24 && !strcmp(d->fields[0].text, "24"));
     click(&state, 305, 113);
     strcpy(d->fields[0].text, "4");
     press_key(&state, FRACTUS_PLATFORM_KEY_RETURN);

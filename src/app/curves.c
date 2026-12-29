@@ -120,9 +120,16 @@ static fractus_status draw_settings(fractus_curve_dialog *d, fractus_framebuffer
     const curve_spec *model = &models[d->model];
     char level[48], detail[64];
     snprintf(level, sizeof(level), "Nivel de detalle (1-%d)", model->maximum);
-    int count = model->multiplier;
+    uint64_t count = model->multiplier;
     for (int i = 0; i < d->draft.level; ++i) count *= model->factor;
-    snprintf(detail, sizeof(detail), "%s: %d", model->unit, count - model->subtract);
+    char digits[32];
+    int length = snprintf(digits, sizeof(digits), "%llu", (unsigned long long)(count - model->subtract));
+    int pos = snprintf(detail, sizeof(detail), "%s: ", model->unit);
+    for (int i = 0; i < length; ++i) {
+        if (i && (length - i) % 3 == 0) detail[pos++] = '.';
+        detail[pos++] = digits[i];
+    }
+    detail[pos] = '\0';
     const char *labels[] = {level, "Grosor en píxeles (1-10)", "Ángulo X", "Ángulo Y", "Ángulo Z"};
     int spatial = d->model == FRACTUS_CURVE_HILBERT_3D;
     int top = 187 - d->draft.width / 2;

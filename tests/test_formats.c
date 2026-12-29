@@ -256,32 +256,32 @@ static int test_curve_metadata(void)
 {
     const char *path = "test_koch.json";
     fractus_graphic_metadata loaded, saved = {.kind = FRACTUS_GRAPHIC_KIND_KOCH, .width = 640, .height = 480,
-        .params.curve = {.level = 7, .width = 3, .window = {1, -0.45, 0.6, -0.55, 0.25}}};
+        .params.curve = {.level = FRACTUS_KOCH_MAX_LEVEL, .width = 3, .window = {1, -0.45, 0.6, -0.55, 0.25}}};
     TEST_ASSERT(fractus_graphic_metadata_save_json(path, &saved) == FRACTUS_STATUS_OK, "Save Koch");
     TEST_ASSERT(fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK &&
         loaded.kind == saved.kind && loaded.width == 640 && loaded.height == 480 &&
-        loaded.params.curve.level == 7 && loaded.params.curve.width == 3 &&
+        loaded.params.curve.level == FRACTUS_KOCH_MAX_LEVEL && loaded.params.curve.width == 3 &&
         loaded.params.curve.window.enabled && loaded.params.curve.window.xmin == -0.45 &&
         loaded.params.curve.window.ymax == 0.25, "Load Koch");
-    saved.params.curve.level = 11;
+    saved.params.curve.level = FRACTUS_KOCH_MAX_LEVEL + 1;
     TEST_ASSERT(fractus_graphic_metadata_save_json(path, &saved) == FRACTUS_STATUS_OK &&
         fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_INVALID_ARGUMENT, "Invalid Koch level");
     saved.kind = FRACTUS_GRAPHIC_KIND_SIERPINSKI_TRIANGLE;
-    saved.params.curve.level = 13;
+    saved.params.curve.level = FRACTUS_TRIANGLE_MAX_LEVEL;
     TEST_ASSERT(fractus_graphic_metadata_save_json(path, &saved) == FRACTUS_STATUS_OK &&
         fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK &&
-        loaded.kind == saved.kind && loaded.params.curve.level == 13 && loaded.params.curve.width == 3 &&
+        loaded.kind == saved.kind && loaded.params.curve.level == FRACTUS_TRIANGLE_MAX_LEVEL && loaded.params.curve.width == 3 &&
         loaded.params.curve.window.xmin == -0.45 && loaded.params.curve.window.ymax == 0.25, "Load triangle");
-    saved.params.curve.level = 14;
+    saved.params.curve.level = FRACTUS_TRIANGLE_MAX_LEVEL + 1;
     TEST_ASSERT(fractus_graphic_metadata_save_json(path, &saved) == FRACTUS_STATUS_OK &&
         fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_INVALID_ARGUMENT, "Invalid triangle level");
     saved.kind = FRACTUS_GRAPHIC_KIND_SIERPINSKI_CARPET;
-    saved.params.curve.level = 7;
+    saved.params.curve.level = FRACTUS_CARPET_MAX_LEVEL;
     TEST_ASSERT(fractus_graphic_metadata_save_json(path, &saved) == FRACTUS_STATUS_OK &&
         fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK &&
-        loaded.kind == saved.kind && loaded.params.curve.level == 7 && loaded.params.curve.width == 3 &&
+        loaded.kind == saved.kind && loaded.params.curve.level == FRACTUS_CARPET_MAX_LEVEL && loaded.params.curve.width == 3 &&
         loaded.params.curve.window.xmin == -0.45 && loaded.params.curve.window.ymax == 0.25, "Load carpet");
-    saved.params.curve.level = 8;
+    saved.params.curve.level = FRACTUS_CARPET_MAX_LEVEL + 1;
     TEST_ASSERT(fractus_graphic_metadata_save_json(path, &saved) == FRACTUS_STATUS_OK &&
         fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_INVALID_ARGUMENT, "Invalid carpet level");
     remove(path);
