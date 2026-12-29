@@ -298,6 +298,7 @@ void fractus_app_fill_drawing_hud(
             case FRACTUS_GRAPHIC_KIND_PLASMA_RECTANGULAR:
             case FRACTUS_GRAPHIC_KIND_PLASMA_FRACTINT:
             case FRACTUS_GRAPHIC_KIND_PLASMA_CIRCULAR:
+            case FRACTUS_GRAPHIC_KIND_SIERPINSKI_CARPET:
             case FRACTUS_GRAPHIC_KIND_SIERPINSKI_TRIANGLE:
             case FRACTUS_GRAPHIC_KIND_KOCH:
             case FRACTUS_GRAPHIC_KIND_TINKERBELL:
@@ -924,11 +925,13 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
             (int)metadata->params.plasma_circular.circle_count, (int)metadata->params.plasma_circular.max_radius);
         break;
 
+    case FRACTUS_GRAPHIC_KIND_SIERPINSKI_CARPET:
     case FRACTUS_GRAPHIC_KIND_SIERPINSKI_TRIANGLE:
     case FRACTUS_GRAPHIC_KIND_KOCH: {
         const fractus_curve_params *p = &metadata->params.curve;
         (void)snprintf(title, sizeof(title), "%s", metadata->kind == FRACTUS_GRAPHIC_KIND_KOCH ?
-            "Copo de nieve de Koch" : "Triángulo de Sierpinski");
+            "Copo de nieve de Koch" : metadata->kind == FRACTUS_GRAPHIC_KIND_SIERPINSKI_CARPET ?
+            "Alfombra de Sierpinski" : "Triángulo de Sierpinski");
         (void)snprintf(lines[line_count++], sizeof(lines[0]), "Resolución: %ux%u", (unsigned)metadata->width, (unsigned)metadata->height);
         (void)snprintf(lines[line_count++], sizeof(lines[0]), "Nivel: %d | Grosor: %d px", (int)p->level, (int)p->width);
         if (p->window.enabled) {

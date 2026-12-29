@@ -275,6 +275,15 @@ static int test_curve_metadata(void)
     saved.params.curve.level = 14;
     TEST_ASSERT(fractus_graphic_metadata_save_json(path, &saved) == FRACTUS_STATUS_OK &&
         fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_INVALID_ARGUMENT, "Invalid triangle level");
+    saved.kind = FRACTUS_GRAPHIC_KIND_SIERPINSKI_CARPET;
+    saved.params.curve.level = 7;
+    TEST_ASSERT(fractus_graphic_metadata_save_json(path, &saved) == FRACTUS_STATUS_OK &&
+        fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK &&
+        loaded.kind == saved.kind && loaded.params.curve.level == 7 && loaded.params.curve.width == 3 &&
+        loaded.params.curve.window.xmin == -0.45 && loaded.params.curve.window.ymax == 0.25, "Load carpet");
+    saved.params.curve.level = 8;
+    TEST_ASSERT(fractus_graphic_metadata_save_json(path, &saved) == FRACTUS_STATUS_OK &&
+        fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_INVALID_ARGUMENT, "Invalid carpet level");
     remove(path);
     return 1;
 }

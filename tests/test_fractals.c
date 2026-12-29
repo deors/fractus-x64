@@ -402,6 +402,45 @@ static int test_sierpinski_triangle(void)
     return 1;
 }
 
+static int test_sierpinski_carpet(void)
+{
+    uint8_t pixels[181 * 185];
+    memset(pixels, 42, sizeof pixels);
+    fractus_framebuffer fb = {.initialized = 1, .size = {181,181}, .pitch_pixels = 185, .index_pixels = pixels};
+    fractus_curve_params p = {.level = 1, .width = 1, .window = {1, -1, 1, -1, 1}};
+    fractus_attractor_window visible;
+    TEST_ASSERT(fractus_render_sierpinski_carpet(&fb, &p, NULL, NULL) == FRACTUS_STATUS_OK,
+        "Sierpinski carpet level one");
+    TEST_ASSERT(pixels[0] && pixels[180*185+180] && pixels[90*185+60] && pixels[60*185+90] &&
+        !pixels[90*185+90] && !pixels[30*185+20], "Outer square and central opening");
+    p.level = 2;
+    TEST_ASSERT(fractus_render_sierpinski_carpet(&fb, &p, NULL, NULL) == FRACTUS_STATUS_OK &&
+        pixels[30*185+20] && !pixels[30*185+30] && !pixels[90*185+80], "Only retained squares subdivide");
+    uint8_t color = pixels[30*185+20];
+    p.window = (fractus_attractor_window){1, -8.0/9, -6.0/9, 5.0/9, 7.0/9};
+    p.width = 4;
+    TEST_ASSERT(fractus_render_sierpinski_carpet(&fb, &p, NULL, NULL) == FRACTUS_STATUS_OK, "Carpet zoom");
+    int thickness = 0;
+    for (int i = 0; i < 181; ++i) {
+        thickness += pixels[90*185+i] == color;
+        TEST_ASSERT(pixels[i*185+181] == 42, "Carpet preserves padding");
+    }
+    TEST_ASSERT(thickness == 4, "Carpet colour and width after zoom");
+    p.window.enabled = 0;
+    p.level = FRACTUS_CARPET_MAX_LEVEL;
+    uint32_t total = 0;
+    fractus_render_progress stop = {stop_map, &total};
+    TEST_ASSERT(fractus_render_sierpinski_carpet(&fb, &p, &stop, NULL) == FRACTUS_STATUS_CANCELLED &&
+        total == 2097152u, "Cancel carpet at level 7");
+    p.level = 4;
+    TEST_ASSERT(fractus_render_sierpinski_carpet(&fb, &p, NULL, &visible) == FRACTUS_STATUS_OK &&
+        visible.enabled && visible.xmax == visible.ymax && visible.xmax > 1, "Square automatic framing");
+    p.level = 8;
+    TEST_ASSERT(fractus_render_sierpinski_carpet(&fb, &p, NULL, NULL) == FRACTUS_STATUS_INVALID_ARGUMENT,
+        "Carpet level limit");
+    return 1;
+}
+
 static int test_map_rendering(void)
 {
     uint8_t pixels[101 * 105];
@@ -1101,6 +1140,7 @@ int main(void)
     TEST_RUN(test_map_rendering);
     TEST_RUN(test_koch_rendering);
     TEST_RUN(test_sierpinski_triangle);
+    TEST_RUN(test_sierpinski_carpet);
     TEST_RUN(test_lorenz_rendering);
     TEST_RUN(test_dadras_rendering);
     TEST_RUN(test_duffing_3d_rendering);

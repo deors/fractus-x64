@@ -11,7 +11,7 @@ typedef struct curve_spec {
 static const curve_spec models[FRACTUS_CURVE_COUNT] = {
     [FRACTUS_CURVE_KOCH] = {"Copo de Koch", "Parámetros del copo de nieve de Koch", "Segmentos", 4, FRACTUS_KOCH_MAX_LEVEL, 4, 3, 0},
     [FRACTUS_CURVE_TRIANGLE] = {"Triángulo Sierpinski", "Parámetros del triángulo de Sierpinski", "Triángulos", 6, FRACTUS_TRIANGLE_MAX_LEVEL, 3, 1, 0},
-    [FRACTUS_CURVE_CARPET] = {"Alfombra Sierpinski", "Parámetros de la alfombra de Sierpinski", "Cuadrados", 4, 7, 8, 1, 0},
+    [FRACTUS_CURVE_CARPET] = {"Alfombra Sierpinski", "Parámetros de la alfombra de Sierpinski", "Cuadrados", 4, FRACTUS_CARPET_MAX_LEVEL, 8, 1, 0},
     [FRACTUS_CURVE_DRAGON] = {"Dragón de Heighway", "Parámetros del dragón de Heighway", "Segmentos", 12, 21, 2, 1, 0},
     [FRACTUS_CURVE_PEANO] = {"Peano", "Parámetros de la curva de Peano", "Segmentos", 3, 7, 9, 1, 1},
     [FRACTUS_CURVE_HILBERT] = {"Hilbert 2D", "Parámetros de la curva de Hilbert 2D", "Segmentos", 5, 11, 4, 1, 1},
@@ -22,7 +22,8 @@ static const curve_spec models[FRACTUS_CURVE_COUNT] = {
 
 const fractus_curve_drawing fractus_curve_drawings[FRACTUS_CURVE_COUNT] = {
     [FRACTUS_CURVE_KOCH] = {fractus_render_koch, FRACTUS_GRAPHIC_KIND_KOCH},
-    [FRACTUS_CURVE_TRIANGLE] = {fractus_render_sierpinski_triangle, FRACTUS_GRAPHIC_KIND_SIERPINSKI_TRIANGLE}
+    [FRACTUS_CURVE_TRIANGLE] = {fractus_render_sierpinski_triangle, FRACTUS_GRAPHIC_KIND_SIERPINSKI_TRIANGLE},
+    [FRACTUS_CURVE_CARPET] = {fractus_render_sierpinski_carpet, FRACTUS_GRAPHIC_KIND_SIERPINSKI_CARPET}
 };
 
 static const fractus_rect_i32 axes = {149, 263, 90, 86};

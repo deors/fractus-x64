@@ -85,7 +85,7 @@ static int koch_edge(curve_canvas *c, curve_point a, curve_point b, int level)
 static const double radius = 0.86602540378443865; /* sqrt(3)/2 */
 
 static fractus_status init_canvas(curve_canvas *canvas, fractus_framebuffer *fb,
-    const fractus_curve_params *params, const fractus_render_progress *progress, int max_level, double height)
+    const fractus_curve_params *params, const fractus_render_progress *progress, int max_level, double width, double height)
 {
     if (!fb || !fb->initialized || !fb->index_pixels || fb->size.width < 2 || fb->size.height < 2 ||
         fb->pitch_pixels < fb->size.width || !params || params->level < 1 ||
@@ -95,7 +95,7 @@ static fractus_status init_canvas(curve_canvas *canvas, fractus_framebuffer *fb,
     double w = fb->size.width - 1, h = fb->size.height - 1;
     fractus_attractor_window window = params->window;
     if (!window.enabled) {
-        double scale = 0.9 * fmin(w / (2 * radius), h / height);
+        double scale = 0.9 * fmin(w / width, h / height);
         double x = w / (2 * scale), y = h / (2 * scale);
         window = (fractus_attractor_window){1, -x, x, -y, y};
     }
@@ -121,7 +121,7 @@ fractus_status fractus_render_koch(fractus_framebuffer *fb, const fractus_curve_
     const fractus_render_progress *progress, fractus_attractor_window *visible)
 {
     curve_canvas c;
-    fractus_status status = init_canvas(&c, fb, params, progress, FRACTUS_KOCH_MAX_LEVEL, 2);
+    fractus_status status = init_canvas(&c, fb, params, progress, FRACTUS_KOCH_MAX_LEVEL, 2 * radius, 2);
     if (status != FRACTUS_STATUS_OK) return status;
     c.side = 1u << (2 * params->level);
     const curve_point vertices[] = {{0,1}, {-radius,-0.5}, {radius,-0.5}, {0,1}};
@@ -130,6 +130,13 @@ fractus_status fractus_render_koch(fractus_framebuffer *fb, const fractus_curve_
     if (visible) *visible = c.window;
     fb->pixels_dirty = 1;
     return FRACTUS_STATUS_OK;
+}
+
+static int report_shape(curve_canvas *c)
+{
+    if (c->done < c->next_report) return 1;
+    c->next_report = c->done + 2048;
+    return !fractus_render_progress_report(c->progress, c->done, c->total);
 }
 
 static int sierpinski_triangle(curve_canvas *c, double x, double y, double half_width,
@@ -142,10 +149,7 @@ static int sierpinski_triangle(curve_canvas *c, double x, double y, double half_
         return 1;
     }
     if (count == 1) {
-        if (c->done >= c->next_report) {
-            if (fractus_render_progress_report(c->progress, c->done, c->total)) return 0;
-            c->next_report = c->done + 2048;
-        }
+        if (!report_shape(c)) return 0;
         curve_point left = {x - half_width, y}, right = {x + half_width, y}, top = {x, y + height};
         uint8_t color = (uint8_t)(31 + round(224 * (y + 0.75) / (1.5 - height)));
         segment(c, left, right, color);
@@ -164,11 +168,56 @@ fractus_status fractus_render_sierpinski_triangle(fractus_framebuffer *fb, const
     const fractus_render_progress *progress, fractus_attractor_window *visible)
 {
     curve_canvas c;
-    fractus_status status = init_canvas(&c, fb, params, progress, FRACTUS_TRIANGLE_MAX_LEVEL, 1.5);
+    fractus_status status = init_canvas(&c, fb, params, progress, FRACTUS_TRIANGLE_MAX_LEVEL, 2 * radius, 1.5);
     if (status != FRACTUS_STATUS_OK) return status;
     c.total = 1;
     for (int i = 0; i < params->level; ++i) c.total *= 3;
     if (!sierpinski_triangle(&c, 0, -0.75, radius, 1.5, c.total)) return FRACTUS_STATUS_CANCELLED;
+    if (visible) *visible = c.window;
+    fb->pixels_dirty = 1;
+    return FRACTUS_STATUS_OK;
+}
+
+static int sierpinski_carpet(curve_canvas *c, double x, double y, double half, uint32_t count)
+{
+    if (x + half < c->clip.xmin || x - half > c->clip.xmax ||
+        y + half < c->clip.ymin || y - half > c->clip.ymax) {
+        c->done += count;
+        return 1;
+    }
+    if (count == 1) {
+        if (!report_shape(c)) return 0;
+        curve_point a = {x - half, y - half}, b = {x + half, y - half};
+        curve_point d = {x - half, y + half}, e = {x + half, y + half};
+        /* Square distance from the central opening to the outermost row. */
+        double distance = (fmax(fabs(x), fabs(y)) - 1.0 / 3) / (2.0 / 3);
+        uint8_t color = (uint8_t)(255 - round(224 * distance));
+        segment(c, a, b, color);
+        segment(c, b, e, color);
+        segment(c, e, d, color);
+        segment(c, d, a, color);
+        ++c->done;
+        return 1;
+    }
+    double child = half / 3;
+    for (int row = -1; row <= 1; ++row) {
+        for (int col = -1; col <= 1; ++col) {
+            if (!row && !col) continue;
+            if (!sierpinski_carpet(c, x + col * 2 * child, y + row * 2 * child, child, count / 8))
+                return 0;
+        }
+    }
+    return 1;
+}
+
+fractus_status fractus_render_sierpinski_carpet(fractus_framebuffer *fb, const fractus_curve_params *params,
+    const fractus_render_progress *progress, fractus_attractor_window *visible)
+{
+    curve_canvas c;
+    fractus_status status = init_canvas(&c, fb, params, progress, FRACTUS_CARPET_MAX_LEVEL, 2, 2);
+    if (status != FRACTUS_STATUS_OK) return status;
+    c.total = 1u << (3 * params->level);
+    if (!sierpinski_carpet(&c, 0, 0, 1, c.total)) return FRACTUS_STATUS_CANCELLED;
     if (visible) *visible = c.window;
     fb->pixels_dirty = 1;
     return FRACTUS_STATUS_OK;

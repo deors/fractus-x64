@@ -435,10 +435,12 @@ static fractus_status save_json(const char *path, const fractus_graphic_metadata
         fprintf(file, "  }\n");
         break;
 
+    case FRACTUS_GRAPHIC_KIND_SIERPINSKI_CARPET:
     case FRACTUS_GRAPHIC_KIND_SIERPINSKI_TRIANGLE:
     case FRACTUS_GRAPHIC_KIND_KOCH:
         fprintf(file, "  \"fractal_type\": \"%s\",\n", metadata->kind == FRACTUS_GRAPHIC_KIND_KOCH ?
-            "koch_snowflake" : "sierpinski_triangle");
+            "koch_snowflake" : metadata->kind == FRACTUS_GRAPHIC_KIND_SIERPINSKI_CARPET ?
+            "sierpinski_carpet" : "sierpinski_triangle");
         fprintf(file, "  \"resolution\": {\n");
         fprintf(file, "    \"width\": %u,\n", (unsigned)metadata->width);
         fprintf(file, "    \"height\": %u\n", (unsigned)metadata->height);
@@ -892,9 +894,19 @@ fractus_status fractus_graphic_metadata_load_json(
         fractus_json_parse_int32(buffer, "max_radius", &metadata->params.plasma_circular.max_radius);
         fractus_json_parse_uint16(buffer, "palette_offset", &metadata->params.plasma_circular.palette_offset);
         fractus_json_parse_uint16(buffer, "palette_span", &metadata->params.plasma_circular.palette_span);
-    } else if (strcmp(type_str, "koch_snowflake") == 0 || strcmp(type_str, "sierpinski_triangle") == 0) {
-        int triangle = strcmp(type_str, "sierpinski_triangle") == 0;
-        int maximum = triangle ? FRACTUS_TRIANGLE_MAX_LEVEL : FRACTUS_KOCH_MAX_LEVEL;
+    } else if (strcmp(type_str, "koch_snowflake") == 0 || strcmp(type_str, "sierpinski_triangle") == 0 ||
+               strcmp(type_str, "sierpinski_carpet") == 0) {
+        int maximum;
+        if (strcmp(type_str, "sierpinski_carpet") == 0) {
+            metadata->kind = FRACTUS_GRAPHIC_KIND_SIERPINSKI_CARPET;
+            maximum = FRACTUS_CARPET_MAX_LEVEL;
+        } else if (strcmp(type_str, "sierpinski_triangle") == 0) {
+            metadata->kind = FRACTUS_GRAPHIC_KIND_SIERPINSKI_TRIANGLE;
+            maximum = FRACTUS_TRIANGLE_MAX_LEVEL;
+        } else {
+            metadata->kind = FRACTUS_GRAPHIC_KIND_KOCH;
+            maximum = FRACTUS_KOCH_MAX_LEVEL;
+        }
         double level, width;
         fractus_curve_params *p = &metadata->params.curve;
         if (!fractus_json_parse_double(buffer, "level", &level) ||
@@ -905,7 +917,6 @@ fractus_status fractus_graphic_metadata_load_json(
         p->level = (int32_t)level;
         p->width = (int32_t)width;
         p->projection = FRACTUS_FLOW_PROJECTION_XY;
-        metadata->kind = triangle ? FRACTUS_GRAPHIC_KIND_SIERPINSKI_TRIANGLE : FRACTUS_GRAPHIC_KIND_KOCH;
     } else if (strcmp(type_str, "henon") == 0 || strcmp(type_str, "ikeda") == 0 || strcmp(type_str, "gumowski_mira") == 0 ||
                strcmp(type_str, "peter_de_jong") == 0 || strcmp(type_str, "duffing") == 0 ||
                strcmp(type_str, "field_golubitsky") == 0 || strcmp(type_str, "svensson") == 0 || strcmp(type_str, "lozi") == 0 ||
