@@ -14,7 +14,7 @@ static const curve_spec models[FRACTUS_CURVE_COUNT] = {
     [FRACTUS_CURVE_CARPET] = {"Alfombra Sierpinski", "Parámetros de la alfombra de Sierpinski", "Cuadrados", 4, FRACTUS_CARPET_MAX_LEVEL, 8, 1, 0},
     [FRACTUS_CURVE_DRAGON] = {"Dragón de Heighway", "Parámetros del dragón de Heighway", "Segmentos", 12, FRACTUS_DRAGON_MAX_LEVEL, 2, 1, 0},
     [FRACTUS_CURVE_PEANO] = {"Peano", "Parámetros de la curva de Peano", "Segmentos", 3, FRACTUS_PEANO_MAX_LEVEL, 9, 1, 1},
-    [FRACTUS_CURVE_HILBERT] = {"Hilbert 2D", "Parámetros de la curva de Hilbert 2D", "Segmentos", 5, 11, 4, 1, 1},
+    [FRACTUS_CURVE_HILBERT] = {"Hilbert 2D", "Parámetros de la curva de Hilbert 2D", "Segmentos", 5, FRACTUS_HILBERT_2D_MAX_LEVEL, 4, 1, 1},
     [FRACTUS_CURVE_HILBERT_3D] = {"Hilbert 3D", "Parámetros de la curva de Hilbert 3D", "Segmentos", 3, 7, 8, 1, 1},
     [FRACTUS_CURVE_GOSPER] = {"Gosper", "Parámetros de la curva de Gosper", "Segmentos", 4, 8, 7, 1, 0},
     [FRACTUS_CURVE_LEVY] = {"C de Lévy", "Parámetros de la curva C de Lévy", "Segmentos", 12, 21, 2, 1, 0}
@@ -25,7 +25,8 @@ const fractus_curve_drawing fractus_curve_drawings[FRACTUS_CURVE_COUNT] = {
     [FRACTUS_CURVE_TRIANGLE] = {fractus_render_sierpinski_triangle, FRACTUS_GRAPHIC_KIND_SIERPINSKI_TRIANGLE},
     [FRACTUS_CURVE_CARPET] = {fractus_render_sierpinski_carpet, FRACTUS_GRAPHIC_KIND_SIERPINSKI_CARPET},
     [FRACTUS_CURVE_DRAGON] = {fractus_render_heighway_dragon, FRACTUS_GRAPHIC_KIND_HEIGHWAY_DRAGON},
-    [FRACTUS_CURVE_PEANO] = {fractus_render_peano, FRACTUS_GRAPHIC_KIND_PEANO}
+    [FRACTUS_CURVE_PEANO] = {fractus_render_peano, FRACTUS_GRAPHIC_KIND_PEANO},
+    [FRACTUS_CURVE_HILBERT] = {fractus_render_hilbert_2d, FRACTUS_GRAPHIC_KIND_HILBERT_2D}
 };
 
 static const fractus_rect_i32 axes = {149, 263, 90, 86};

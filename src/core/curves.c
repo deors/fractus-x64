@@ -190,32 +190,8 @@ fractus_status fractus_render_heighway_dragon(fractus_framebuffer *fb, const fra
     return FRACTUS_STATUS_OK;
 }
 
-/* Visit cell centres in a serpentine pattern. The signed half-sides
-   reflect alternate rows and columns so successive blocks join at neighbours. */
-static int peano_block(curve_canvas *c, curve_point *previous, double x, double y,
-    double hx, double hy, uint64_t cells)
+static int grid_point(curve_canvas *c, curve_point *previous, double x, double y)
 {
-    if (cells > 1) {
-        /* Include the incoming connector, which spans one cell spacing. */
-        double margin = fabs(hx) + 1.0 / c->side;
-        if (x + margin < c->clip.xmin || x - margin > c->clip.xmax ||
-            y + margin < c->clip.ymin || y - margin > c->clip.ymax) {
-            previous->x = x + hx - copysign(1.0 / c->side, hx);
-            previous->y = y + hy - copysign(1.0 / c->side, hy);
-            c->done += cells;
-            return 1;
-        }
-        hx /= 3;
-        hy /= 3;
-        for (int row = -1; row <= 1; ++row) {
-            double dx = row == 0 ? -hx : hx;
-            for (int col = -1; col <= 1; ++col) {
-                if (!peano_block(c, previous, x + 2 * col * dx, y + 2 * row * hy,
-                        dx, col == 0 ? -hy : hy, cells / 9)) return 0;
-            }
-        }
-        return 1;
-    }
     curve_point point = {x, y};
     if (c->done) {
         if (!report_shape(c)) return 0;
@@ -227,23 +203,90 @@ static int peano_block(curve_canvas *c, curve_point *previous, double x, double 
     return 1;
 }
 
-fractus_status fractus_render_peano(fractus_framebuffer *fb, const fractus_curve_params *params,
-    const fractus_render_progress *progress, fractus_attractor_window *visible)
+/* Signed offsets hx and hy identify the exit corner of a skipped block. */
+static int skip_grid_block(curve_canvas *c, curve_point *previous, double x, double y,
+    double hx, double hy, uint64_t cells)
+{
+    /* Include the incoming connector, which spans one cell spacing. */
+    double margin = fabs(hx) + 1.0 / c->side;
+    if (x + margin < c->clip.xmin || x - margin > c->clip.xmax ||
+        y + margin < c->clip.ymin || y - margin > c->clip.ymax) {
+        previous->x = x + hx - copysign(1.0 / c->side, hx);
+        previous->y = y + hy - copysign(1.0 / c->side, hy);
+        c->done += cells;
+        return 1;
+    }
+    return 0;
+}
+
+/* Visit cell centres in a serpentine pattern. The signed half-sides
+   reflect alternate rows and columns so successive blocks join at neighbours. */
+static int peano_block(curve_canvas *c, curve_point *previous, double x, double y,
+    double hx, double hy, uint64_t cells)
+{
+    if (cells > 1) {
+        if (skip_grid_block(c, previous, x, y, hx, hy, cells)) return 1;
+        hx /= 3;
+        hy /= 3;
+        for (int row = -1; row <= 1; ++row) {
+            double dx = row == 0 ? -hx : hx;
+            for (int col = -1; col <= 1; ++col) {
+                if (!peano_block(c, previous, x + 2 * col * dx, y + 2 * row * hy,
+                        dx, col == 0 ? -hy : hy, cells / 9)) return 0;
+            }
+        }
+        return 1;
+    }
+    return grid_point(c, previous, x, y);
+}
+
+/* Follow a U through the quadrants. Swap axes in the first and last
+   quadrants and reverse both directions in the last one. */
+static int hilbert_block(curve_canvas *c, curve_point *previous, double x, double y,
+    double half, int swapped, uint64_t cells)
+{
+    if (cells == 1) return grid_point(c, previous, x, y);
+    double exit_x = swapped ? -half : half;
+    if (skip_grid_block(c, previous, x, y, exit_x, -exit_x, cells)) return 1;
+    double h = half / 2, d = exit_x / 2;
+    cells /= 4;
+    return hilbert_block(c, previous, x-h, y-h, h, !swapped, cells) &&
+           hilbert_block(c, previous, x-d, y+d, h, swapped, cells) &&
+           hilbert_block(c, previous, x+h, y+h, h, swapped, cells) &&
+           hilbert_block(c, previous, x+d, y-d, -h, !swapped, cells);
+}
+
+static fractus_status render_grid(fractus_framebuffer *fb, const fractus_curve_params *params,
+    const fractus_render_progress *progress, fractus_attractor_window *visible, int factor, int maximum)
 {
     curve_canvas c;
-    fractus_status status = init_canvas(&c, fb, params, progress, FRACTUS_PEANO_MAX_LEVEL, 2, 2);
+    fractus_status status = init_canvas(&c, fb, params, progress, maximum, 2, 2);
     if (status != FRACTUS_STATUS_OK) return status;
     /* Keep adjacent passes at least three pen widths apart. */
-    c.side = 3;
+    c.side = factor;
     double pixels = 2 * fmin(c.sx, c.sy);
-    for (int i = 1; i < params->level && pixels >= 9.0 * c.width * c.side; ++i)
-        c.side *= 3;
+    for (int i = 1; i < params->level && pixels >= 3.0 * factor * c.width * c.side; ++i)
+        c.side *= factor;
     c.total = c.side * c.side - 1;
     curve_point previous = {0, 0};
-    if (!peano_block(&c, &previous, 0, 0, 1, 1, c.total + 1)) return FRACTUS_STATUS_CANCELLED;
+    int complete = factor == 2 ? hilbert_block(&c, &previous, 0, 0, 1, 0, c.total + 1) :
+        peano_block(&c, &previous, 0, 0, 1, 1, c.total + 1);
+    if (!complete) return FRACTUS_STATUS_CANCELLED;
     if (visible) *visible = c.window;
     fb->pixels_dirty = 1;
     return FRACTUS_STATUS_OK;
+}
+
+fractus_status fractus_render_peano(fractus_framebuffer *fb, const fractus_curve_params *params,
+    const fractus_render_progress *progress, fractus_attractor_window *visible)
+{
+    return render_grid(fb, params, progress, visible, 3, FRACTUS_PEANO_MAX_LEVEL);
+}
+
+fractus_status fractus_render_hilbert_2d(fractus_framebuffer *fb, const fractus_curve_params *params,
+    const fractus_render_progress *progress, fractus_attractor_window *visible)
+{
+    return render_grid(fb, params, progress, visible, 2, FRACTUS_HILBERT_2D_MAX_LEVEL);
 }
 
 static int sierpinski_triangle(curve_canvas *c, double x, double y, double half_width,

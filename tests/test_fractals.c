@@ -455,7 +455,8 @@ static int test_deep_curve_zoom(void)
         {fractus_render_sierpinski_triangle, 13, FRACTUS_TRIANGLE_MAX_LEVEL, 0, 0.75},
         {fractus_render_sierpinski_carpet, 7, FRACTUS_CARPET_MAX_LEVEL, -1, 1},
         {fractus_render_heighway_dragon, 21, FRACTUS_DRAGON_MAX_LEVEL, -5.0/6, -1.0/3},
-        {fractus_render_peano, 7, FRACTUS_PEANO_MAX_LEVEL, 0, 0}
+        {fractus_render_peano, 7, FRACTUS_PEANO_MAX_LEVEL, 0, 0},
+        {fractus_render_hilbert_2d, 11, FRACTUS_HILBERT_2D_MAX_LEVEL, 0, 0}
     };
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
         double x = cases[i].x, y = cases[i].y, delta = 1e-7;
@@ -528,6 +529,35 @@ static int test_peano(void)
         TEST_ASSERT(!memcmp(pixels + y*181, reference + (70+y)*181 + 70, 41), "Clipped connectors and colours");
     p.level++;
     TEST_ASSERT(fractus_render_peano(&fb, &p, NULL, NULL) == FRACTUS_STATUS_INVALID_ARGUMENT, "Peano level limit");
+    return 1;
+}
+
+static int test_hilbert_2d(void)
+{
+    uint8_t pixels[257 * 257], reference[sizeof pixels];
+    fractus_framebuffer fb = {.initialized = 1, .size = {257,257}, .pitch_pixels = 257, .index_pixels = pixels};
+    fractus_curve_params p = {.width = 1, .level = 2, .window = {1,-1,1,-1,1}};
+    TEST_ASSERT(fractus_render_hilbert_2d(&fb, &p, NULL, NULL) == FRACTUS_STATUS_OK, "Hilbert second level");
+    for (int y = 32; y < 257; y += 64)
+        for (int x = 32; x < 257; x += 64)
+            TEST_ASSERT(pixels[y*257+x], "Hilbert visits every cell centre");
+    int ink = 0;
+    for (size_t i = 0; i < sizeof pixels; ++i) ink += !!pixels[i];
+    TEST_ASSERT(ink == 15*64 + 1 && pixels[224*257+32] == 31 && pixels[224*257+224] == 255 &&
+        pixels[96*257+128] && !pixels[224*257+128], "Rotated quadrants and open base");
+    p.level = 6;
+    TEST_ASSERT(fractus_render_hilbert_2d(&fb, &p, NULL, NULL) == FRACTUS_STATUS_OK, "Hilbert reference");
+    memcpy(reference, pixels, sizeof pixels);
+    p.level = FRACTUS_HILBERT_2D_MAX_LEVEL;
+    TEST_ASSERT(fractus_render_hilbert_2d(&fb, &p, NULL, NULL) == FRACTUS_STATUS_OK &&
+        !memcmp(reference, pixels, sizeof pixels), "Preserve gaps at high levels");
+    fb.size = (fractus_size_u32){65,65};
+    p.window = (fractus_attractor_window){1,-0.125,0.375,-0.5,0};
+    TEST_ASSERT(fractus_render_hilbert_2d(&fb, &p, NULL, NULL) == FRACTUS_STATUS_OK, "Hilbert crop");
+    for (int y = 0; y < 65; ++y)
+        TEST_ASSERT(!memcmp(pixels + y*257, reference + (128+y)*257 + 112, 65), "Hilbert clipped connectors and colours");
+    p.level++;
+    TEST_ASSERT(fractus_render_hilbert_2d(&fb, &p, NULL, NULL) == FRACTUS_STATUS_INVALID_ARGUMENT, "Hilbert level limit");
     return 1;
 }
 
@@ -1233,6 +1263,7 @@ int main(void)
     TEST_RUN(test_sierpinski_carpet);
     TEST_RUN(test_dragon);
     TEST_RUN(test_peano);
+    TEST_RUN(test_hilbert_2d);
     TEST_RUN(test_deep_curve_zoom);
     TEST_RUN(test_lorenz_rendering);
     TEST_RUN(test_dadras_rendering);

@@ -435,13 +435,15 @@ static fractus_status save_json(const char *path, const fractus_graphic_metadata
         fprintf(file, "  }\n");
         break;
 
+    case FRACTUS_GRAPHIC_KIND_HILBERT_2D:
     case FRACTUS_GRAPHIC_KIND_PEANO:
     case FRACTUS_GRAPHIC_KIND_HEIGHWAY_DRAGON:
     case FRACTUS_GRAPHIC_KIND_SIERPINSKI_CARPET:
     case FRACTUS_GRAPHIC_KIND_SIERPINSKI_TRIANGLE:
     case FRACTUS_GRAPHIC_KIND_KOCH:
         fprintf(file, "  \"fractal_type\": \"%s\",\n", metadata->kind == FRACTUS_GRAPHIC_KIND_KOCH ?
-            "koch_snowflake" : metadata->kind == FRACTUS_GRAPHIC_KIND_PEANO ?
+            "koch_snowflake" : metadata->kind == FRACTUS_GRAPHIC_KIND_HILBERT_2D ?
+            "hilbert_2d" : metadata->kind == FRACTUS_GRAPHIC_KIND_PEANO ?
             "peano" : metadata->kind == FRACTUS_GRAPHIC_KIND_HEIGHWAY_DRAGON ?
             "heighway_dragon" : metadata->kind == FRACTUS_GRAPHIC_KIND_SIERPINSKI_CARPET ?
             "sierpinski_carpet" : "sierpinski_triangle");
@@ -899,10 +901,14 @@ fractus_status fractus_graphic_metadata_load_json(
         fractus_json_parse_uint16(buffer, "palette_offset", &metadata->params.plasma_circular.palette_offset);
         fractus_json_parse_uint16(buffer, "palette_span", &metadata->params.plasma_circular.palette_span);
     } else if (strcmp(type_str, "koch_snowflake") == 0 || strcmp(type_str, "sierpinski_triangle") == 0 ||
+               strcmp(type_str, "hilbert_2d") == 0 ||
                strcmp(type_str, "peano") == 0 ||
                strcmp(type_str, "heighway_dragon") == 0 || strcmp(type_str, "sierpinski_carpet") == 0) {
         int maximum;
-        if (strcmp(type_str, "peano") == 0) {
+        if (strcmp(type_str, "hilbert_2d") == 0) {
+            metadata->kind = FRACTUS_GRAPHIC_KIND_HILBERT_2D;
+            maximum = FRACTUS_HILBERT_2D_MAX_LEVEL;
+        } else if (strcmp(type_str, "peano") == 0) {
             metadata->kind = FRACTUS_GRAPHIC_KIND_PEANO;
             maximum = FRACTUS_PEANO_MAX_LEVEL;
         } else if (strcmp(type_str, "heighway_dragon") == 0) {
