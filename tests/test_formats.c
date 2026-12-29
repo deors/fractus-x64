@@ -290,6 +290,12 @@ static int test_curve_metadata(void)
         fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK &&
         loaded.kind == saved.kind && loaded.params.curve.level == FRACTUS_DRAGON_MAX_LEVEL &&
         loaded.params.curve.width == 3 && loaded.params.curve.window.xmin == -0.45, "Load dragon");
+    saved.kind = FRACTUS_GRAPHIC_KIND_PEANO;
+    saved.params.curve.level = FRACTUS_PEANO_MAX_LEVEL;
+    TEST_ASSERT(fractus_graphic_metadata_save_json(path, &saved) == FRACTUS_STATUS_OK &&
+        fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK &&
+        loaded.kind == saved.kind && loaded.params.curve.level == FRACTUS_PEANO_MAX_LEVEL &&
+        loaded.params.curve.width == 3 && loaded.params.curve.window.xmin == -0.45, "Load Peano");
     remove(path);
     return 1;
 }

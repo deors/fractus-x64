@@ -454,7 +454,8 @@ static int test_deep_curve_zoom(void)
         {fractus_render_koch, 10, FRACTUS_KOCH_MAX_LEVEL, 0, 1},
         {fractus_render_sierpinski_triangle, 13, FRACTUS_TRIANGLE_MAX_LEVEL, 0, 0.75},
         {fractus_render_sierpinski_carpet, 7, FRACTUS_CARPET_MAX_LEVEL, -1, 1},
-        {fractus_render_heighway_dragon, 21, FRACTUS_DRAGON_MAX_LEVEL, -5.0/6, -1.0/3}
+        {fractus_render_heighway_dragon, 21, FRACTUS_DRAGON_MAX_LEVEL, -5.0/6, -1.0/3},
+        {fractus_render_peano, 7, FRACTUS_PEANO_MAX_LEVEL, 0, 0}
     };
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
         double x = cases[i].x, y = cases[i].y, delta = 1e-7;
@@ -498,6 +499,35 @@ static int test_dragon(void)
     p.level = FRACTUS_DRAGON_MAX_LEVEL + 1;
     TEST_ASSERT(fractus_render_heighway_dragon(&fb, &p, NULL, NULL) == FRACTUS_STATUS_INVALID_ARGUMENT,
         "Dragon level limit");
+    return 1;
+}
+
+static int test_peano(void)
+{
+    uint8_t pixels[181 * 181], reference[sizeof pixels];
+    fractus_framebuffer fb = {.initialized = 1, .size = {181,181}, .pitch_pixels = 181, .index_pixels = pixels};
+    fractus_curve_params p = {.width = 1, .level = 2, .window = {1,-1,1,-1,1}};
+    TEST_ASSERT(fractus_render_peano(&fb, &p, NULL, NULL) == FRACTUS_STATUS_OK, "Peano second level");
+    for (int y = 10; y < 181; y += 20)
+        for (int x = 10; x < 181; x += 20)
+            TEST_ASSERT(pixels[y*181+x], "Visits every cell centre");
+    int ink = 0;
+    for (size_t i = 0; i < sizeof pixels; ++i) ink += !!pixels[i];
+    TEST_ASSERT(ink == 80*20 + 1 && pixels[170*181+10] == 31 && pixels[10*181+170] == 255,
+        "80 adjoining segments between opposite corners");
+    p.level = 3;
+    TEST_ASSERT(fractus_render_peano(&fb, &p, NULL, NULL) == FRACTUS_STATUS_OK, "Peano reference");
+    memcpy(reference, pixels, sizeof pixels);
+    p.level = FRACTUS_PEANO_MAX_LEVEL;
+    TEST_ASSERT(fractus_render_peano(&fb, &p, NULL, NULL) == FRACTUS_STATUS_OK &&
+        !memcmp(reference, pixels, sizeof pixels), "Preserve gaps at high levels");
+    fb.size = (fractus_size_u32){41,41};
+    p.window = (fractus_attractor_window){1,-2.0/9,2.0/9,-2.0/9,2.0/9};
+    TEST_ASSERT(fractus_render_peano(&fb, &p, NULL, NULL) == FRACTUS_STATUS_OK, "Peano crop");
+    for (int y = 0; y < 41; ++y)
+        TEST_ASSERT(!memcmp(pixels + y*181, reference + (70+y)*181 + 70, 41), "Clipped connectors and colours");
+    p.level++;
+    TEST_ASSERT(fractus_render_peano(&fb, &p, NULL, NULL) == FRACTUS_STATUS_INVALID_ARGUMENT, "Peano level limit");
     return 1;
 }
 
@@ -1202,6 +1232,7 @@ int main(void)
     TEST_RUN(test_sierpinski_triangle);
     TEST_RUN(test_sierpinski_carpet);
     TEST_RUN(test_dragon);
+    TEST_RUN(test_peano);
     TEST_RUN(test_deep_curve_zoom);
     TEST_RUN(test_lorenz_rendering);
     TEST_RUN(test_dadras_rendering);

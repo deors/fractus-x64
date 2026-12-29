@@ -190,6 +190,62 @@ fractus_status fractus_render_heighway_dragon(fractus_framebuffer *fb, const fra
     return FRACTUS_STATUS_OK;
 }
 
+/* Visit cell centres in a serpentine pattern. The signed half-sides
+   reflect alternate rows and columns so successive blocks join at neighbours. */
+static int peano_block(curve_canvas *c, curve_point *previous, double x, double y,
+    double hx, double hy, uint64_t cells)
+{
+    if (cells > 1) {
+        /* Include the incoming connector, which spans one cell spacing. */
+        double margin = fabs(hx) + 1.0 / c->side;
+        if (x + margin < c->clip.xmin || x - margin > c->clip.xmax ||
+            y + margin < c->clip.ymin || y - margin > c->clip.ymax) {
+            previous->x = x + hx - copysign(1.0 / c->side, hx);
+            previous->y = y + hy - copysign(1.0 / c->side, hy);
+            c->done += cells;
+            return 1;
+        }
+        hx /= 3;
+        hy /= 3;
+        for (int row = -1; row <= 1; ++row) {
+            double dx = row == 0 ? -hx : hx;
+            for (int col = -1; col <= 1; ++col) {
+                if (!peano_block(c, previous, x + 2 * col * dx, y + 2 * row * hy,
+                        dx, col == 0 ? -hy : hy, cells / 9)) return 0;
+            }
+        }
+        return 1;
+    }
+    curve_point point = {x, y};
+    if (c->done) {
+        if (!report_shape(c)) return 0;
+        double position = (double)(c->done - 1) / (double)(c->total - 1);
+        segment(c, *previous, point, (uint8_t)(31 + round(224 * position)));
+    }
+    *previous = point;
+    ++c->done;
+    return 1;
+}
+
+fractus_status fractus_render_peano(fractus_framebuffer *fb, const fractus_curve_params *params,
+    const fractus_render_progress *progress, fractus_attractor_window *visible)
+{
+    curve_canvas c;
+    fractus_status status = init_canvas(&c, fb, params, progress, FRACTUS_PEANO_MAX_LEVEL, 2, 2);
+    if (status != FRACTUS_STATUS_OK) return status;
+    /* Keep adjacent passes at least three pen widths apart. */
+    c.side = 3;
+    double pixels = 2 * fmin(c.sx, c.sy);
+    for (int i = 1; i < params->level && pixels >= 9.0 * c.width * c.side; ++i)
+        c.side *= 3;
+    c.total = c.side * c.side - 1;
+    curve_point previous = {0, 0};
+    if (!peano_block(&c, &previous, 0, 0, 1, 1, c.total + 1)) return FRACTUS_STATUS_CANCELLED;
+    if (visible) *visible = c.window;
+    fb->pixels_dirty = 1;
+    return FRACTUS_STATUS_OK;
+}
+
 static int sierpinski_triangle(curve_canvas *c, double x, double y, double half_width,
     double height, uint64_t count)
 {
