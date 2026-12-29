@@ -10,6 +10,7 @@ typedef struct fractus_attractor_panel {
     fractus_ui_numeric_field limits[4];
     int manual;
     int curve;
+    int show_zoom_help;
     int error;
     double step;
     double range;

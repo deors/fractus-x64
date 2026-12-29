@@ -252,6 +252,24 @@ static int test_graphic_metadata_json_save(void)
     return 1;
 }
 
+static int test_koch_metadata(void)
+{
+    const char *path = "test_koch.json";
+    fractus_graphic_metadata loaded, saved = {.kind = FRACTUS_GRAPHIC_KIND_KOCH, .width = 640, .height = 480,
+        .params.curve = {.level = 7, .width = 3, .window = {1, -0.45, 0.6, -0.55, 0.25}}};
+    TEST_ASSERT(fractus_graphic_metadata_save_json(path, &saved) == FRACTUS_STATUS_OK, "Save Koch");
+    TEST_ASSERT(fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_OK &&
+        loaded.kind == saved.kind && loaded.width == 640 && loaded.height == 480 &&
+        loaded.params.curve.level == 7 && loaded.params.curve.width == 3 &&
+        loaded.params.curve.window.enabled && loaded.params.curve.window.xmin == -0.45 &&
+        loaded.params.curve.window.ymax == 0.25, "Load Koch");
+    saved.params.curve.level = 11;
+    TEST_ASSERT(fractus_graphic_metadata_save_json(path, &saved) == FRACTUS_STATUS_OK &&
+        fractus_graphic_metadata_load_json(path, &loaded) == FRACTUS_STATUS_INVALID_ARGUMENT, "Invalid Koch level");
+    remove(path);
+    return 1;
+}
+
 static int test_attractor_metadata(void)
 {
     const char *path = "test_attractors.json";
@@ -820,6 +838,7 @@ int main(void)
     TEST_RUN(test_bmp_save_and_formats_roundtrip);
     TEST_RUN(test_graphic_metadata_json_save);
     TEST_RUN(test_attractor_metadata);
+    TEST_RUN(test_koch_metadata);
     TEST_RUN(test_graphic_metadata_json_load);
     TEST_RUN(test_graphic_video_mode_roundtrip);
     TEST_REPORT();

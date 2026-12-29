@@ -13,7 +13,7 @@
 #include "core/plane.h"
 
 /* Defer the menu action until release so a drag can use the same button. */
-int fractus_app_attractor_right_click(fractus_app_state *state)
+int fractus_app_projection_right_click(fractus_app_state *state)
 {
     const fractus_ui_context *ui = &state->ui;
     const fractus_framebuffer *fb = &state->core.drawing_framebuffer;
@@ -151,7 +151,7 @@ static int handle_attractor_zoom(fractus_app_state *state, const fractus_framebu
     return 1;
 }
 
-void fractus_app_draw_attractor(fractus_app_state *state, fractus_drawing_frame *frame)
+void fractus_app_draw_projection(fractus_app_state *state, fractus_drawing_frame *frame)
 {
     fractus_size_u32 previous_drawing_size = state->core.drawing_framebuffer.size;
     state->present_framebuffer = &state->core.drawing_framebuffer;
@@ -170,8 +170,10 @@ void fractus_app_draw_attractor(fractus_app_state *state, fractus_drawing_frame 
     }
 
     fractus_framebuffer *fb = &state->core.drawing_framebuffer;
+    int is_curve = state->view == FRACTUS_APP_VIEW_CURVE;
+    int is_flow = state->view == FRACTUS_APP_VIEW_ATTRACTOR_3D;
     int is_map = state->view == FRACTUS_APP_VIEW_ATTRACTOR_2D;
-    if (!state->attractor_panning && ((!is_map && rotate_flow(state, fb)) || handle_attractor_zoom(state, fb))) {
+    if (!state->attractor_panning && ((is_flow && rotate_flow(state, fb)) || handle_attractor_zoom(state, fb))) {
         state->attractor_needs_render = 1;
         state->drawing_presented_once = 0;
         state->save_next_graphic = 0;
@@ -180,7 +182,8 @@ void fractus_app_draw_attractor(fractus_app_state *state, fractus_drawing_frame 
         state->drawing_footer_visible = 0;
         state->graphic_metadata_panel_visible = 0;
     }
-    fractus_attractor_2d_params current = *fractus_active_map(state);
+    fractus_attractor_2d_params current = is_map ? *fractus_active_map(state) : (fractus_attractor_2d_params){0};
+    fractus_curve_params curve = state->curves.draft;
     int duffing = is_map && current.kind == FRACTUS_MAP_DUFFING;
     if (duffing) {
         uint64_t now = fractus_platform_get_ticks_ms(&state->platform);
@@ -193,9 +196,9 @@ void fractus_app_draw_attractor(fractus_app_state *state, fractus_drawing_frame 
         current.phase_deg = state->duffing_phase;
     }
     fractus_attractor_3d_params flow = state->flow_camera;
-    current.window = flow.window = state->attractor_visible;
+    curve.window = current.window = flow.window = state->attractor_visible;
 
-    if (!is_map && state->flow_animating && state->flow_cache.samples) {
+    if (is_flow && state->flow_animating && state->flow_cache.samples) {
         state->trail_palette = fb->palette;
         if (fractus_flow_draw_trail(fb, &flow, &state->flow_cache,
                 fractus_platform_get_ticks_ms(&state->platform))) {
@@ -215,18 +218,22 @@ void fractus_app_draw_attractor(fractus_app_state *state, fractus_drawing_frame 
         fractus_app_begin_render_feedback(&feedback, &progress, &state->platform, &state->config,
             fb, &state->zone_overlay_framebuffer, &state->fonts, state->render_started_ms);
         feedback.blank_background = 1;
-        fractus_status status = duffing
+        fractus_status status = is_curve
+            ? fractus_render_koch(fb, &curve, &progress, &state->attractor_visible)
+            : duffing
             ? fractus_duffing_render(fb, &current, &progress, &state->attractor_visible, &state->duffing_cache)
             : is_map
             ? fractus_fractal_render_map_progress(fb, &current, &progress, &state->attractor_visible)
             : fractus_flow_render_cached(fb, &flow, &state->attractor_visible, &state->flow_cache);
         if (status == FRACTUS_STATUS_INVALID_ARGUMENT) {
             /* The orbit may diverge after the initial validation sample. */
-            if (is_map) state->attractor_fields.map_error = 1;
+            if (is_curve) state->curves.panel.error = 1;
+            else if (is_map) state->attractor_fields.map_error = 1;
             else state->attractor_fields.panel.error = 2;
             status = FRACTUS_STATUS_CANCELLED;
         }
-        if (!fractus_app_finish_render(status, &feedback, FRACTUS_APP_VIEW_ATTRACTORS_CONFIG,
+        if (!fractus_app_finish_render(status, &feedback,
+                is_curve ? FRACTUS_APP_VIEW_CURVES_CONFIG : FRACTUS_APP_VIEW_ATTRACTORS_CONFIG,
                 &state->attractor_needs_render, &state->view, &state->save_next_graphic,
                 &frame->render_save_next_graphic, &frame->save_requested_this_frame,
                 &state->present_is_drawing, &state->present_framebuffer, &state->core.ui_framebuffer,
@@ -238,7 +245,7 @@ void fractus_app_draw_attractor(fractus_app_state *state, fractus_drawing_frame 
         }
         if (frame->render_aborted) return;
     }
-    current.window = flow.window = state->attractor_visible;
+    curve.window = current.window = flow.window = state->attractor_visible;
     if (is_map && state->map_animating) {
         state->trail_palette = fb->palette;
         if (fractus_map_draw_trail(fb, &current, &state->map_trail,
@@ -254,7 +261,10 @@ void fractus_app_draw_attractor(fractus_app_state *state, fractus_drawing_frame 
         fractus_app_zoom_history_reset(&state->zoom_history, current.window.xmin, current.window.xmax,
             current.window.ymin, current.window.ymax, NULL);
     }
-    fractus_graphic_metadata metadata = is_map
+    fractus_graphic_metadata metadata = is_curve
+        ? (fractus_graphic_metadata){.kind = FRACTUS_GRAPHIC_KIND_KOCH, .width = fb->size.width,
+            .height = fb->size.height, .params.curve = curve}
+        : is_map
         ? fractus_graphic_metadata_from_map(&current, fb->size.width, fb->size.height)
         : fractus_graphic_metadata_from_flow(&flow, fb->size.width, fb->size.height);
     if (frame->render_save_next_graphic &&
@@ -279,7 +289,8 @@ void fractus_app_draw_attractor(fractus_app_state *state, fractus_drawing_frame 
                 (void)fractus_app_draw_drawing_footer_ex(
                     &state->zone_overlay_framebuffer,
                     &state->fonts,
-                    duffing && !current.continuous ?
+                    is_curve ? "ESC: menú - Arrastre derecho: desplazar - S: zona - rueda: zoom - X/Z: historial\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información"
+                    : duffing && !current.continuous ?
                     "ESC: menú - A: estela - P: animar/pausar fase - Der: desplazar - S: zona - rueda: zoom - X/Z: historial\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información"
                     : is_map ? "ESC: menú - A: estela - Arrastre derecho: desplazar - S: zona - rueda: zoom - X/Z: historial\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información"
                     : "ESC: menú - A: estela - Izq: girar - Der: desplazar - S: zona - rueda: zoom - X/Z: historial\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información",

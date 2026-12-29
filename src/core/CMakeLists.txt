@@ -7,6 +7,7 @@ add_library(fractus_core
     biomorphs.c
     plasma.c
     attractors.c
+    curves.c
 )
 fractus_enable_warnings(fractus_core)
 target_link_libraries(fractus_core PUBLIC fractus_base)

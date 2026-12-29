@@ -9,7 +9,7 @@ typedef struct curve_spec {
 
 /* Count = multiplier * factor^level - subtract. */
 static const curve_spec models[FRACTUS_CURVE_COUNT] = {
-    [FRACTUS_CURVE_KOCH] = {"Copo de Koch", "Parámetros del copo de nieve de Koch", "Segmentos", 4, 10, 4, 3, 0},
+    [FRACTUS_CURVE_KOCH] = {"Copo de Koch", "Parámetros del copo de nieve de Koch", "Segmentos", 4, FRACTUS_KOCH_MAX_LEVEL, 4, 3, 0},
     [FRACTUS_CURVE_TRIANGLE] = {"Triángulo Sierpinski", "Parámetros del triángulo de Sierpinski", "Triángulos", 6, 13, 3, 1, 0},
     [FRACTUS_CURVE_CARPET] = {"Alfombra Sierpinski", "Parámetros de la alfombra de Sierpinski", "Cuadrados", 4, 7, 8, 1, 0},
     [FRACTUS_CURVE_DRAGON] = {"Dragón de Heighway", "Parámetros del dragón de Heighway", "Segmentos", 12, 21, 2, 1, 0},
@@ -53,6 +53,7 @@ static void select_curve(fractus_curve_dialog *d, fractus_curve_kind model)
     fractus_attractor_panel_init(&d->panel, window, 0, d->draft.projection);
     d->panel.manual = d->draft.window.enabled;
     d->panel.curve = 1;
+    d->panel.show_zoom_help = model == FRACTUS_CURVE_KOCH;
 }
 
 static double wrap_angle(double a)
@@ -145,9 +146,10 @@ fractus_status fractus_app_curves(fractus_curve_dialog *d, fractus_framebuffer *
 {
     enum { APPLY, CANCEL, STEPS, PROJECTION = STEPS + 4 };
     int configuring = *view == FRACTUS_APP_VIEW_CURVES_CONFIG;
+    int drawable = configuring && d->model == FRACTUS_CURVE_KOCH;
     int spatial = configuring && d->model == FRACTUS_CURVE_HILBERT_3D;
     fractus_ui_button buttons[PROJECTION] = {
-        {FRACTUS_APP_RECT(210,395,310,415), 8, configuring ? 0 : 7, "Aplicar"},
+        {FRACTUS_APP_RECT(210,395,310,415), 8, configuring ? 0 : 7, drawable || !configuring ? "Dibujar" : "Aplicar"},
         {FRACTUS_APP_RECT(330,395,430,415), 0, 15, "Cancelar"}
     };
     fractus_ui_button choices[FRACTUS_CURVE_COUNT];
@@ -187,6 +189,7 @@ fractus_status fractus_app_curves(fractus_curve_dialog *d, fractus_framebuffer *
         return FRACTUS_STATUS_ERROR;
     const char *tip = !configuring ? "Selecciona la curva que quieres configurar." :
         d->error ? "Revisa los valores de los parámetros." :
+        drawable ? "En el dibujo, usa la rueda para ampliar y arrastra con el botón derecho para desplazar." :
         spatial ? "Arrastra los ejes para girar la vista. Usa el botón derecho para girar sobre Z." :
         "Cada nivel añade detalle. Aplicar conserva los ajustes de esta curva durante la sesión.";
     if (fractus_ui_draw_text_centered(fb, fonts, FRACTUS_FONT_SMALL, 320, 377,
@@ -227,7 +230,7 @@ fractus_status fractus_app_curves(fractus_curve_dialog *d, fractus_framebuffer *
     } else if (selected == APPLY) {
         if (!d->error && fractus_attractor_panel_read(&d->panel, &d->draft.window)) {
             d->saved[d->model] = d->draft;
-            *view = FRACTUS_APP_VIEW_CURVES_MENU;
+            *view = drawable ? FRACTUS_APP_VIEW_CURVE : FRACTUS_APP_VIEW_CURVES_MENU;
         }
     } else if (selected >= panel) {
         fractus_attractor_panel_action(&d->panel, selected - panel);

@@ -37,7 +37,7 @@ static void fractus_app_dispatch_drawing(fractus_app_state *state)
             state->zone_selection.has_first_corner = 0;
             selection_cancelled = 1;
         } else if (escape_pressed ||
-            (fractus_app_view_is_attractor(state->view) && fractus_app_attractor_right_click(state)) ||
+            (fractus_app_view_uses_projection(state->view) && fractus_app_projection_right_click(state)) ||
             (right_click && !fractus_app_view_supports_zone_selection(state->view))) {
             state->zone_selection.active = 0;
             state->zone_selection.has_first_corner = 0;
@@ -49,7 +49,7 @@ static void fractus_app_dispatch_drawing(fractus_app_state *state)
             state->view = FRACTUS_APP_VIEW_MAIN_MENU;
         }
 
-        if (fractus_app_view_supports_zone_selection(state->view) && !fractus_app_view_is_attractor(state->view)) {
+        if (fractus_app_view_supports_zone_selection(state->view) && !fractus_app_view_uses_projection(state->view)) {
             if (fractus_app_ensure_drawing_framebuffer_size(
                     &state->config,
                     &state->core.drawing_framebuffer,
@@ -232,7 +232,7 @@ static void fractus_app_dispatch_drawing(fractus_app_state *state)
         (state->ui.key_pressed == 'x' || state->ui.key_pressed == 'X' ||
          state->ui.key_pressed == 'z' || state->ui.key_pressed == 'Z') &&
         fractus_app_view_supports_zone_selection(state->view) &&
-        !fractus_app_view_is_attractor(state->view) &&
+        !fractus_app_view_uses_projection(state->view) &&
         fractus_app_recall_zoom_history(
             &state->zoom_history,
             state->ui.key_pressed == 'z' || state->ui.key_pressed == 'Z',
@@ -276,8 +276,8 @@ static void fractus_app_dispatch_drawing(fractus_app_state *state)
         fractus_app_draw_fractint(state, frame);
     } else if (state->view == FRACTUS_APP_VIEW_PLASMA_CIRCULAR) {
         fractus_app_draw_circular(state, frame);
-    } else if (fractus_app_view_is_attractor(state->view)) {
-        fractus_app_draw_attractor(state, frame);
+    } else if (fractus_app_view_uses_projection(state->view)) {
+        fractus_app_draw_projection(state, frame);
     } else if (state->view == FRACTUS_APP_VIEW_GRAPHIC) {
         fractus_app_draw_graphic(state, frame);
     } else if (state->view == FRACTUS_APP_VIEW_PALETTE) {
@@ -389,13 +389,14 @@ static void fractus_app_transition(fractus_app_state *state, fractus_app_view pr
             state->plasma_fractint_needs_render = 1;
         } else if (state->view == FRACTUS_APP_VIEW_PLASMA_CIRCULAR) {
             state->plasma_circular_needs_render = 1;
-        } else if (fractus_app_view_is_attractor(state->view)) {
+        } else if (fractus_app_view_uses_projection(state->view)) {
             state->attractor_needs_render = 1;
             state->duffing_phase = state->duffing_params.phase_deg;
             state->flow_camera = *fractus_active_flow(state);
             state->flow_dragging = 0;
             state->attractor_panning = 0;
-            state->attractor_visible = state->view == FRACTUS_APP_VIEW_ATTRACTOR_2D
+            state->attractor_visible = state->view == FRACTUS_APP_VIEW_CURVE ? state->curves.draft.window :
+                state->view == FRACTUS_APP_VIEW_ATTRACTOR_2D
                 ? fractus_active_map(state)->window
                 : state->flow_camera.window;
             fractus_app_zoom_history_clear(&state->zoom_history);

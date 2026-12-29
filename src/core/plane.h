@@ -11,6 +11,9 @@
 #define FRACTUS_PLANE_MIN_SPAN 1e-12
 #define FRACTUS_PLANE_MAX_SPAN 1e4
 
+/* Restrict the segment parameter interval to the visible part of one axis. */
+int fractus_plane_clip_axis(double a, double delta, double lo, double hi, double *start, double *end);
+
 int fractus_plane_point_from_pixel(
     double xmin,
     double xmax,

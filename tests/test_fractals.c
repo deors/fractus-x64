@@ -1,5 +1,6 @@
 #include "test_common.h"
 #include "core/plane.h"
+#include "core/curves.h"
 #include "core/julia_animation.h"
 #include <math.h>
 #include "core/fractal.h"
@@ -326,6 +327,40 @@ static int stop_map(void *user, uint32_t done, uint32_t total)
 {
     *(uint32_t *)user = total;
     return done >= 1;
+}
+
+static int test_koch_rendering(void)
+{
+    uint8_t pixels[101 * 105];
+    memset(pixels, 42, sizeof pixels);
+    fractus_framebuffer fb = {.initialized = 1, .size = {101,101}, .pitch_pixels = 105, .index_pixels = pixels};
+    fractus_curve_params p = {.level = 1, .width = 1};
+    fractus_attractor_window visible;
+    TEST_ASSERT(fractus_render_koch(&fb, &p, NULL, &visible) == FRACTUS_STATUS_OK && visible.enabled,
+        "Koch automatic framing");
+    TEST_ASSERT(pixels[5*105+50] && pixels[95*105+50] && !pixels[50*105+50], "Koch vertical tips and centre");
+    for (int i = 0; i < 4; ++i) {
+        int x = i % 2 ? 89 : 11, y = i < 2 ? 27 : 72;
+        TEST_ASSERT(pixels[y*105+x] || pixels[(y+1)*105+x], "Koch lateral tips");
+    }
+    p.window = (fractus_attractor_window){1, -0.8, -0.7, -0.55, -0.45};
+    p.width = 6;
+    TEST_ASSERT(fractus_render_koch(&fb, &p, NULL, NULL) == FRACTUS_STATUS_OK, "Clipped Koch edge");
+    int thickness = 0;
+    for (int y = 0; y < 101; ++y) {
+        thickness += pixels[y*105+50] != 0;
+        TEST_ASSERT(pixels[y*105+101] == 42, "Koch preserves row padding");
+    }
+    TEST_ASSERT(thickness == 6, "Koch pen width");
+    p.window.enabled = 0;
+    p.level = FRACTUS_KOCH_MAX_LEVEL;
+    uint32_t total = 0;
+    fractus_render_progress stop = {stop_map, &total};
+    TEST_ASSERT(fractus_render_koch(&fb, &p, &stop, NULL) == FRACTUS_STATUS_CANCELLED &&
+        total == 3145728u, "Cancel largest Koch snowflake");
+    p.level = 0;
+    TEST_ASSERT(fractus_render_koch(&fb, &p, NULL, NULL) == FRACTUS_STATUS_INVALID_ARGUMENT, "Invalid Koch level");
+    return 1;
 }
 
 static int test_map_rendering(void)
@@ -1025,6 +1060,7 @@ int main(void)
     TEST_RUN(test_plasma_fractint);
     TEST_RUN(test_palette_cycling);
     TEST_RUN(test_map_rendering);
+    TEST_RUN(test_koch_rendering);
     TEST_RUN(test_lorenz_rendering);
     TEST_RUN(test_dadras_rendering);
     TEST_RUN(test_duffing_3d_rendering);

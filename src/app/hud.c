@@ -233,6 +233,7 @@ void fractus_app_fill_drawing_hud(
     case FRACTUS_APP_VIEW_PLASMA_RECTANGULAR:
     case FRACTUS_APP_VIEW_PLASMA_FRACTINT:
     case FRACTUS_APP_VIEW_PLASMA_CIRCULAR:
+    case FRACTUS_APP_VIEW_CURVE:
     case FRACTUS_APP_VIEW_ATTRACTOR_2D:
     case FRACTUS_APP_VIEW_ATTRACTOR_3D:
         break;
@@ -297,6 +298,7 @@ void fractus_app_fill_drawing_hud(
             case FRACTUS_GRAPHIC_KIND_PLASMA_RECTANGULAR:
             case FRACTUS_GRAPHIC_KIND_PLASMA_FRACTINT:
             case FRACTUS_GRAPHIC_KIND_PLASMA_CIRCULAR:
+            case FRACTUS_GRAPHIC_KIND_KOCH:
             case FRACTUS_GRAPHIC_KIND_TINKERBELL:
             case FRACTUS_GRAPHIC_KIND_LOZI:
             case FRACTUS_GRAPHIC_KIND_DUFFING:
@@ -921,6 +923,17 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
             (int)metadata->params.plasma_circular.circle_count, (int)metadata->params.plasma_circular.max_radius);
         break;
 
+    case FRACTUS_GRAPHIC_KIND_KOCH: {
+        const fractus_curve_params *p = &metadata->params.curve;
+        (void)snprintf(title, sizeof(title), "Copo de nieve de Koch");
+        (void)snprintf(lines[line_count++], sizeof(lines[0]), "Resolución: %ux%u", (unsigned)metadata->width, (unsigned)metadata->height);
+        (void)snprintf(lines[line_count++], sizeof(lines[0]), "Nivel: %d | Grosor: %d px", (int)p->level, (int)p->width);
+        if (p->window.enabled) {
+            (void)snprintf(lines[line_count++], sizeof(lines[0]), "X: %.15g ... %.15g", p->window.xmin, p->window.xmax);
+            (void)snprintf(lines[line_count++], sizeof(lines[0]), "Y: %.15g ... %.15g", p->window.ymin, p->window.ymax);
+        }
+        break;
+    }
     case FRACTUS_GRAPHIC_KIND_TINKERBELL:
     case FRACTUS_GRAPHIC_KIND_LOZI:
     case FRACTUS_GRAPHIC_KIND_DUFFING:

@@ -60,6 +60,7 @@ typedef enum fractus_app_view {
     FRACTUS_APP_VIEW_ATTRACTORS_CONFIG,
     FRACTUS_APP_VIEW_CURVES_MENU,
     FRACTUS_APP_VIEW_CURVES_CONFIG,
+    FRACTUS_APP_VIEW_CURVE,
     FRACTUS_APP_VIEW_ATTRACTOR_2D,
     FRACTUS_APP_VIEW_ATTRACTOR_3D,
     FRACTUS_APP_VIEW_VIDEO_CONFIG,
@@ -149,7 +150,7 @@ fractus_status fractus_app_set_message(
     const char *message);
 
 int fractus_app_view_is_generated_drawing(fractus_app_view view);
-int fractus_app_view_is_attractor(fractus_app_view view);
+int fractus_app_view_uses_projection(fractus_app_view view);
 int fractus_app_view_supports_zone_selection(fractus_app_view view);
 
 fractus_status fractus_app_resolve_numbered_write_path(

@@ -151,6 +151,7 @@ void fractus_attractor_panel_init(fractus_attractor_panel *panel, fractus_attrac
 {
     panel->manual = window.enabled;
     panel->curve = 0;
+    panel->show_zoom_help = 1;
     panel->error = 0;
     panel->step = wide_range ? 1.0 : 0.1;
     panel->range = wide_range ? 999.0 : 5.0;
@@ -204,13 +205,13 @@ fractus_status fractus_attractor_panel_draw(fractus_attractor_panel *panel, frac
     snprintf(title, sizeof(title), "Encuadre inicial (%c-%c)", axes[0], axes[1]);
     *editing = 0;
     if (fractus_ui_draw_group_box(fb, fonts, LEFT, TOP, RIGHT, TOP + 214 - 8, 8u, 0u, title) != FRACTUS_STATUS_OK ||
-        fractus_ui_draw_group_box(fb, fonts, LEFT, TOP + 214, RIGHT, BOTTOM, 8u, 0u, panel->curve ? "Punto de vista" : "Zoom en el dibujo") != FRACTUS_STATUS_OK ||
+        fractus_ui_draw_group_box(fb, fonts, LEFT, TOP + 214, RIGHT, BOTTOM, 8u, 0u, !panel->show_zoom_help ? "Punto de vista" : "Zoom en el dibujo") != FRACTUS_STATUS_OK ||
         fractus_ui_draw_text_left(fb, fonts, FRACTUS_FONT_SMALL, LEFT + 10, TOP + 229, 0u,
-            panel->curve ? "El encuadre automático ajusta" : "Rueda para acercar o alejar") != FRACTUS_STATUS_OK ||
+            !panel->show_zoom_help ? "El encuadre automático ajusta" : "Rueda para acercar o alejar") != FRACTUS_STATUS_OK ||
         fractus_ui_draw_text_left(fb, fonts, FRACTUS_FONT_SMALL, LEFT + 10, TOP + 247, 0u,
-            panel->curve ? "la curva completa. Define los límites" : "S y dos clics para ampliar una zona") != FRACTUS_STATUS_OK ||
+            !panel->show_zoom_help ? "la curva completa. Define los límites" : "S y dos clics para ampliar una zona") != FRACTUS_STATUS_OK ||
         fractus_ui_draw_text_left(fb, fonts, FRACTUS_FONT_SMALL, LEFT + 10, TOP + 265, 0u,
-            panel->curve ? "para ver solo una parte." : "X y Z para recorrer la historia del zoom") != FRACTUS_STATUS_OK ||
+            !panel->show_zoom_help ? "para ver solo una parte." : "X y Z para recorrer la historia del zoom") != FRACTUS_STATUS_OK ||
         fractus_ui_draw_radio_list(fb, fonts, choices, 2, panel->manual, active) != FRACTUS_STATUS_OK) {
         return FRACTUS_STATUS_ERROR;
     }

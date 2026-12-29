@@ -2,6 +2,7 @@
 #define FRACTUS_APP_CURVES_H
 
 #include "app/attractor_view.h"
+#include "core/curves.h"
 
 typedef enum fractus_curve_kind {
     FRACTUS_CURVE_KOCH,
@@ -16,12 +17,6 @@ typedef enum fractus_curve_kind {
     FRACTUS_CURVE_COUNT
 } fractus_curve_kind;
 
-typedef struct fractus_curve_params {
-    int32_t level, width;
-    fractus_flow_projection projection;
-    double angles[3];
-    fractus_attractor_window window;
-} fractus_curve_params;
 
 typedef struct fractus_curve_dialog {
     fractus_curve_kind model;

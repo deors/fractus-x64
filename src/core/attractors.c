@@ -1,4 +1,5 @@
 #include "core/attractors.h"
+#include "core/plane.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -219,16 +220,6 @@ static projected_point flow_project(const fractus_attractor_3d_params *params,
     }
 }
 
-/* Clip the segment in projected coordinates before converting to integer pixels. */
-static int clip_axis(double a, double delta, double lo, double hi, double *start, double *end)
-{
-    if (!isfinite(a) || !isfinite(delta)) return 0;
-    if (delta == 0) return a >= lo && a <= hi;
-    double t0 = (lo - a) / delta, t1 = (hi - a) / delta;
-    *start = fmax(*start, fmin(t0, t1));
-    *end = fmin(*end, fmax(t0, t1));
-    return *start <= *end;
-}
 
 static double window_pixel(double value, double minimum, double maximum, double extent)
 {
@@ -239,8 +230,8 @@ static void flow_segment(fractus_framebuffer *fb, const fractus_attractor_window
     projected_point a, projected_point b, uint8_t color)
 {
     double start = 0, end = 1, dx = b.x - a.x, dy = b.y - a.y;
-    if (!clip_axis(a.x, dx, v->xmin, v->xmax, &start, &end) ||
-        !clip_axis(a.y, dy, v->ymin, v->ymax, &start, &end)) return;
+    if (!fractus_plane_clip_axis(a.x, dx, v->xmin, v->xmax, &start, &end) ||
+        !fractus_plane_clip_axis(a.y, dy, v->ymin, v->ymax, &start, &end)) return;
     double w = fb->size.width - 1u, h = fb->size.height - 1u;
     double x0 = fmax(v->xmin, fmin(v->xmax, a.x + start * dx));
     double x1 = fmax(v->xmin, fmin(v->xmax, a.x + end * dx));

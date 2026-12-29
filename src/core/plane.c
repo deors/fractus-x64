@@ -1,5 +1,16 @@
 #include "core/precision.h"
 #include "core/plane.h"
+#include <math.h>
+
+int fractus_plane_clip_axis(double a, double delta, double lo, double hi, double *start, double *end)
+{
+    if (!isfinite(a) || !isfinite(delta)) return 0;
+    if (delta == 0) return a >= lo && a <= hi;
+    double t0 = (lo - a) / delta, t1 = (hi - a) / delta;
+    *start = fmax(*start, fmin(t0, t1));
+    *end = fmin(*end, fmax(t0, t1));
+    return *start <= *end;
+}
 
 int fractus_plane_point_from_pixel(
     double xmin,

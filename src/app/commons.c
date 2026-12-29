@@ -139,12 +139,12 @@ int fractus_app_view_is_generated_drawing(fractus_app_view view)
            view == FRACTUS_APP_VIEW_PLASMA_RECTANGULAR ||
            view == FRACTUS_APP_VIEW_PLASMA_FRACTINT ||
            view == FRACTUS_APP_VIEW_PLASMA_CIRCULAR ||
-           fractus_app_view_is_attractor(view);
+           fractus_app_view_uses_projection(view);
 }
 
-int fractus_app_view_is_attractor(fractus_app_view view)
+int fractus_app_view_uses_projection(fractus_app_view view)
 {
-    return view == FRACTUS_APP_VIEW_ATTRACTOR_2D || view == FRACTUS_APP_VIEW_ATTRACTOR_3D;
+    return view == FRACTUS_APP_VIEW_CURVE || view == FRACTUS_APP_VIEW_ATTRACTOR_2D || view == FRACTUS_APP_VIEW_ATTRACTOR_3D;
 }
 
 int fractus_app_view_supports_zone_selection(fractus_app_view view)
@@ -154,7 +154,7 @@ int fractus_app_view_supports_zone_selection(fractus_app_view view)
            view == FRACTUS_APP_VIEW_JULIA ||
            view == FRACTUS_APP_VIEW_JULIA_DEM ||
            view == FRACTUS_APP_VIEW_BIOMORPH ||
-           fractus_app_view_is_attractor(view);
+           fractus_app_view_uses_projection(view);
 }
 
 void fractus_app_build_options_from_entries(
