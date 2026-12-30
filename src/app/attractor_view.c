@@ -129,7 +129,7 @@ void fractus_app_draw_3d_axes(
     (void)fractus_ui_draw_text_left(framebuffer, fonts, FRACTUS_FONT_SMALL, lbl_x, lbl_y, 11u, "Z");
 
     /* 7. Texto en la esquina inferior */
-    (void)fractus_ui_draw_text_centered(framebuffer, fonts, FRACTUS_FONT_SMALL, cx, box.y + box.height - 13, is_active ? 0u : 7u, "Proyeccion 3D");
+    (void)fractus_ui_draw_text_centered(framebuffer, fonts, FRACTUS_FONT_SMALL, cx, box.y + box.height - 13, is_active ? 0u : 7u, "Proyección 3D");
 }
 
 enum { LEFT = 428, TOP = 87, RIGHT = 618, BOTTOM = 369 };
@@ -151,6 +151,7 @@ void fractus_attractor_panel_init(fractus_attractor_panel *panel, fractus_attrac
 {
     panel->manual = window.enabled;
     panel->curve = 0;
+    panel->terrain = 0;
     panel->show_zoom_help = 1;
     panel->error = 0;
     panel->step = wide_range ? 1.0 : 0.1;
@@ -199,6 +200,7 @@ fractus_status fractus_attractor_panel_draw(fractus_attractor_panel *panel, frac
     fractus_flow_projection projection, int *editing)
 {
     fractus_ui_radio_option choices[] = {framing[0], framing[1]};
+    if (panel->terrain) choices[0].label = "Mostrar todo el terreno";
     if (panel->curve) choices[0].label = "Mostrar toda la curva";
     const char *axes = fractus_projection_axes(projection);
     char title[40];

@@ -170,11 +170,14 @@ void fractus_app_draw_projection(fractus_app_state *state, fractus_drawing_frame
     }
 
     fractus_framebuffer *fb = &state->core.drawing_framebuffer;
+    int mountains = state->view == FRACTUS_APP_VIEW_MOUNTAINS;
+    int spatial_terrain = mountains && state->mountains.saved.mode != FRACTUS_TERRAIN_MAP;
+    int was_dragging = state->flow_dragging;
     int is_curve = state->view == FRACTUS_APP_VIEW_CURVE;
     int is_flow = state->view == FRACTUS_APP_VIEW_ATTRACTOR_3D;
     int is_map = state->view == FRACTUS_APP_VIEW_ATTRACTOR_2D;
     int spatial_curve = is_curve && state->curves.model == FRACTUS_CURVE_HILBERT_3D;
-    if (!state->attractor_panning && (((is_flow || spatial_curve) && rotate_view(state, fb)) || handle_attractor_zoom(state, fb))) {
+    if (!state->attractor_panning && (((is_flow || spatial_curve || spatial_terrain) && rotate_view(state, fb)) || handle_attractor_zoom(state, fb))) {
         state->attractor_needs_render = 1;
         state->drawing_presented_once = 0;
         state->save_next_graphic = 0;
@@ -182,6 +185,14 @@ void fractus_app_draw_projection(fractus_app_state *state, fractus_drawing_frame
         frame->save_requested_this_frame = 0;
         state->drawing_footer_visible = 0;
         state->graphic_metadata_panel_visible = 0;
+    }
+    if (spatial_terrain && was_dragging && (!state->flow_dragging || frame->render_save_next_graphic))
+        state->attractor_needs_render = 1;
+    fractus_mountain_params terrain = state->mountains.saved;
+    if (mountains) {
+        terrain.angles[0] = state->flow_camera.rot_x;
+        terrain.angles[1] = state->flow_camera.rot_y;
+        terrain.angles[2] = state->flow_camera.rot_z;
     }
     fractus_attractor_2d_params current = is_map ? *fractus_active_map(state) : (fractus_attractor_2d_params){0};
     fractus_curve_params curve = state->curves.draft;
@@ -204,7 +215,7 @@ void fractus_app_draw_projection(fractus_app_state *state, fractus_drawing_frame
         current.phase_deg = state->duffing_phase;
     }
     fractus_attractor_3d_params flow = state->flow_camera;
-    curve.window = current.window = flow.window = state->attractor_visible;
+    terrain.window = curve.window = current.window = flow.window = state->attractor_visible;
 
     if (is_flow && state->flow_animating && state->flow_cache.samples) {
         state->trail_palette = fb->palette;
@@ -226,7 +237,10 @@ void fractus_app_draw_projection(fractus_app_state *state, fractus_drawing_frame
         fractus_app_begin_render_feedback(&feedback, &progress, &state->platform, &state->config,
             fb, &state->zone_overlay_framebuffer, &state->fonts, state->render_started_ms);
         feedback.blank_background = 1;
-        fractus_status status = is_curve
+        fractus_status status = mountains
+            ? fractus_render_mountains(fb, &terrain, &state->mountains.terrain,
+                state->flow_dragging && !frame->render_save_next_graphic, &progress, &state->attractor_visible)
+            : is_curve
             ? drawing->render(fb, &curve, &progress, &state->attractor_visible)
             : duffing
             ? fractus_duffing_render(fb, &current, &progress, &state->attractor_visible, &state->duffing_cache)
@@ -235,12 +249,14 @@ void fractus_app_draw_projection(fractus_app_state *state, fractus_drawing_frame
             : fractus_flow_render_cached(fb, &flow, &state->attractor_visible, &state->flow_cache);
         if (status == FRACTUS_STATUS_INVALID_ARGUMENT) {
             /* The orbit may diverge after the initial validation sample. */
-            if (is_curve) state->curves.panel.error = 1;
+            if (mountains) state->mountains.error = 1;
+            else if (is_curve) state->curves.panel.error = 1;
             else if (is_map) state->attractor_fields.map_error = 1;
             else state->attractor_fields.panel.error = 2;
             status = FRACTUS_STATUS_CANCELLED;
         }
         if (!fractus_app_finish_render(status, &feedback,
+                mountains ? FRACTUS_APP_VIEW_MOUNTAIN_CONFIG :
                 is_curve ? FRACTUS_APP_VIEW_CURVES_CONFIG : FRACTUS_APP_VIEW_ATTRACTORS_CONFIG,
                 &state->attractor_needs_render, &state->view, &state->save_next_graphic,
                 &frame->render_save_next_graphic, &frame->save_requested_this_frame,
@@ -253,7 +269,7 @@ void fractus_app_draw_projection(fractus_app_state *state, fractus_drawing_frame
         }
         if (frame->render_aborted) return;
     }
-    curve.window = current.window = flow.window = state->attractor_visible;
+    terrain.window = curve.window = current.window = flow.window = state->attractor_visible;
     if (is_map && state->map_animating) {
         state->trail_palette = fb->palette;
         if (fractus_map_draw_trail(fb, &current, &state->map_trail,
@@ -269,7 +285,10 @@ void fractus_app_draw_projection(fractus_app_state *state, fractus_drawing_frame
         fractus_app_zoom_history_reset(&state->zoom_history, current.window.xmin, current.window.xmax,
             current.window.ymin, current.window.ymax, NULL);
     }
-    fractus_graphic_metadata metadata = is_curve
+    fractus_graphic_metadata metadata = mountains
+        ? (fractus_graphic_metadata){.kind = FRACTUS_GRAPHIC_KIND_MOUNTAINS, .width = fb->size.width,
+            .height = fb->size.height, .params.mountains = terrain}
+        : is_curve
         ? (fractus_graphic_metadata){.kind = drawing->kind, .width = fb->size.width,
             .height = fb->size.height, .params.curve = curve}
         : is_map
@@ -297,8 +316,8 @@ void fractus_app_draw_projection(fractus_app_state *state, fractus_drawing_frame
                 (void)fractus_app_draw_drawing_footer_ex(
                     &state->zone_overlay_framebuffer,
                     &state->fonts,
-                    spatial_curve ? "ESC: menú - Izq: girar - Der: desplazar - S: zona - rueda: zoom - X/Z: historial\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información"
-                    : is_curve ? "ESC: menú - Arrastre derecho: desplazar - S: zona - rueda: zoom - X/Z: historial\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información"
+                    spatial_curve || spatial_terrain ? "ESC: menú - Izq: girar - Der: desplazar - S: zona - rueda: zoom - X/Z: historial\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información"
+                    : is_curve || mountains ? "ESC: menú - Arrastre derecho: desplazar - S: zona - rueda: zoom - X/Z: historial\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información"
                     : duffing && !current.continuous ?
                     "ESC: menú - A: estela - P: animar/pausar fase - Der: desplazar - S: zona - rueda: zoom - X/Z: historial\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información"
                     : is_map ? "ESC: menú - A: estela - Arrastre derecho: desplazar - S: zona - rueda: zoom - X/Z: historial\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información"

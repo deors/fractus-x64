@@ -233,6 +233,7 @@ void fractus_app_fill_drawing_hud(
     case FRACTUS_APP_VIEW_PLASMA_RECTANGULAR:
     case FRACTUS_APP_VIEW_PLASMA_FRACTINT:
     case FRACTUS_APP_VIEW_PLASMA_CIRCULAR:
+    case FRACTUS_APP_VIEW_MOUNTAINS:
     case FRACTUS_APP_VIEW_CURVE:
     case FRACTUS_APP_VIEW_ATTRACTOR_2D:
     case FRACTUS_APP_VIEW_ATTRACTOR_3D:
@@ -298,6 +299,7 @@ void fractus_app_fill_drawing_hud(
             case FRACTUS_GRAPHIC_KIND_PLASMA_RECTANGULAR:
             case FRACTUS_GRAPHIC_KIND_PLASMA_FRACTINT:
             case FRACTUS_GRAPHIC_KIND_PLASMA_CIRCULAR:
+            case FRACTUS_GRAPHIC_KIND_MOUNTAINS:
             case FRACTUS_GRAPHIC_KIND_HILBERT_3D:
             case FRACTUS_GRAPHIC_KIND_LEVY_C:
             case FRACTUS_GRAPHIC_KIND_GOSPER:
@@ -931,6 +933,24 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
             (int)metadata->params.plasma_circular.circle_count, (int)metadata->params.plasma_circular.max_radius);
         break;
 
+    case FRACTUS_GRAPHIC_KIND_MOUNTAINS: {
+        const fractus_mountain_params *p = &metadata->params.mountains;
+        const char *modes[] = {"Mapa de alturas","Malla","Superficie","Superficie iluminada"};
+        snprintf(title,sizeof title,"Montañas fractales de Fournier, Fussell y Carpenter");
+        snprintf(lines[line_count++],sizeof lines[0],"Resolución: %ux%u | %s",metadata->width,metadata->height,
+            (unsigned)p->mode < 4 ? modes[p->mode] : "");
+        snprintf(lines[line_count++],sizeof lines[0],"Semilla: %d | Nivel: %d | Rugosidad: %.1f",p->seed,p->level,p->roughness);
+        snprintf(lines[line_count++],sizeof lines[0],"Altura: %.1f | Mar: %d%% | Nieve: %d%%",p->height,p->sea,p->snow);
+        snprintf(lines[line_count++],sizeof lines[0],"Paleta: %s",p->natural ? "Natural" : "Fractus");
+        if (p->mode != FRACTUS_TERRAIN_MAP)
+            snprintf(lines[line_count++],sizeof lines[0],"Rotación: X=%.1f Y=%.1f Z=%.1f",p->angles[0],p->angles[1],p->angles[2]);
+        if (p->window.enabled) {
+            const char *axes = p->mode == FRACTUS_TERRAIN_MAP ? "XY" : "UV";
+            snprintf(lines[line_count++],sizeof lines[0],"%c: %.15g ... %.15g",axes[0],p->window.xmin,p->window.xmax);
+            snprintf(lines[line_count++],sizeof lines[0],"%c: %.15g ... %.15g",axes[1],p->window.ymin,p->window.ymax);
+        }
+        break;
+    }
     case FRACTUS_GRAPHIC_KIND_HILBERT_3D:
     case FRACTUS_GRAPHIC_KIND_LEVY_C:
     case FRACTUS_GRAPHIC_KIND_GOSPER:

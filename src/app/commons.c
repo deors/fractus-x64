@@ -144,7 +144,7 @@ int fractus_app_view_is_generated_drawing(fractus_app_view view)
 
 int fractus_app_view_uses_projection(fractus_app_view view)
 {
-    return view == FRACTUS_APP_VIEW_CURVE || view == FRACTUS_APP_VIEW_ATTRACTOR_2D || view == FRACTUS_APP_VIEW_ATTRACTOR_3D;
+    return view == FRACTUS_APP_VIEW_MOUNTAINS || view == FRACTUS_APP_VIEW_CURVE || view == FRACTUS_APP_VIEW_ATTRACTOR_2D || view == FRACTUS_APP_VIEW_ATTRACTOR_3D;
 }
 
 int fractus_app_view_supports_zone_selection(fractus_app_view view)

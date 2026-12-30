@@ -8,6 +8,7 @@ add_library(fractus_core
     plasma.c
     attractors.c
     curves.c
+    mountains.c
 )
 fractus_enable_warnings(fractus_core)
 target_link_libraries(fractus_core PUBLIC fractus_base)

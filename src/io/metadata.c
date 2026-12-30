@@ -437,6 +437,19 @@ static fractus_status save_json(const char *path, const fractus_graphic_metadata
         fprintf(file, "  }\n");
         break;
 
+    case FRACTUS_GRAPHIC_KIND_MOUNTAINS: {
+        const fractus_mountain_params *p = &metadata->params.mountains;
+        fprintf(file, "  \"fractal_type\": \"mountains\",\n");
+        fprintf(file, "  \"resolution\": {\"width\": %u, \"height\": %u},\n", metadata->width, metadata->height);
+        fprintf(file, "  \"parameters\": {\n");
+        save_attractor_window(file, &p->window);
+        fprintf(file, "    \"seed\": %d, \"level\": %d, \"roughness\": %.17g,\n", p->seed, p->level, p->roughness);
+        fprintf(file, "    \"height_scale\": %.17g, \"sea\": %d, \"snow\": %d,\n", p->height, p->sea, p->snow);
+        fprintf(file, "    \"terrain_mode\": %d, \"natural_palette\": %d,\n", p->mode, p->natural);
+        fprintf(file, "    \"rot_x\": %.17g, \"rot_y\": %.17g, \"rot_z\": %.17g\n  }\n",
+            p->angles[0], p->angles[1], p->angles[2]);
+        break;
+    }
     case FRACTUS_GRAPHIC_KIND_HILBERT_3D:
     case FRACTUS_GRAPHIC_KIND_LEVY_C:
     case FRACTUS_GRAPHIC_KIND_GOSPER:
@@ -915,6 +928,24 @@ fractus_status fractus_graphic_metadata_load_json(
         fractus_json_parse_int32(buffer, "max_radius", &metadata->params.plasma_circular.max_radius);
         fractus_json_parse_uint16(buffer, "palette_offset", &metadata->params.plasma_circular.palette_offset);
         fractus_json_parse_uint16(buffer, "palette_span", &metadata->params.plasma_circular.palette_span);
+    } else if (strcmp(type_str, "mountains") == 0) {
+        metadata->kind = FRACTUS_GRAPHIC_KIND_MOUNTAINS;
+        fractus_mountain_params *p = &metadata->params.mountains;
+        const char *keys[] = {"seed","level","sea","snow","terrain_mode","natural_palette"};
+        int32_t *values[] = {&p->seed,&p->level,&p->sea,&p->snow,&p->mode,&p->natural};
+        for (int i = 0; i < 6; ++i) {
+            double v;
+            if (!fractus_json_parse_double(buffer, keys[i], &v) || !(v >= 0 && v <= 999999) || floor(v) != v)
+                return FRACTUS_STATUS_INVALID_ARGUMENT;
+            *values[i] = (int32_t)v;
+        }
+        if (!fractus_json_parse_double(buffer,"roughness",&p->roughness) ||
+            !fractus_json_parse_double(buffer,"height_scale",&p->height) ||
+            !fractus_json_parse_double(buffer,"rot_x",&p->angles[0]) ||
+            !fractus_json_parse_double(buffer,"rot_y",&p->angles[1]) ||
+            !fractus_json_parse_double(buffer,"rot_z",&p->angles[2]) ||
+            !load_attractor_window(buffer,&p->window) || !fractus_mountain_valid(p))
+            return FRACTUS_STATUS_INVALID_ARGUMENT;
     } else if (strcmp(type_str, "koch_snowflake") == 0 || strcmp(type_str, "sierpinski_triangle") == 0 ||
                strcmp(type_str, "hilbert_3d") == 0 ||
                strcmp(type_str, "levy_c") == 0 ||

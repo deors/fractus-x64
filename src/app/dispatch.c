@@ -298,6 +298,8 @@ static void fractus_app_dispatch_drawing(fractus_app_state *state)
 
 static void fractus_app_transition(fractus_app_state *state, fractus_app_view previous_view)
 {
+    if (state->view == FRACTUS_APP_VIEW_MOUNTAIN_CONFIG && previous_view != state->view)
+        fractus_mountains_open(&state->mountains);
     if (previous_view == FRACTUS_APP_VIEW_ATTRACTOR_2D && state->view != previous_view) {
         state->phase_animating = 0;
         fractus_duffing_cache_clear(&state->duffing_cache);
@@ -400,9 +402,17 @@ static void fractus_app_transition(fractus_app_state *state, fractus_app_view pr
                 state->flow_camera.rot_y = p->angles[1];
                 state->flow_camera.rot_z = p->angles[2];
             }
+            if (state->view == FRACTUS_APP_VIEW_MOUNTAINS) {
+                const double *a = state->mountains.saved.angles;
+                state->flow_camera.projection = FRACTUS_FLOW_PROJECTION_CUSTOM;
+                state->flow_camera.rot_x = a[0];
+                state->flow_camera.rot_y = a[1];
+                state->flow_camera.rot_z = a[2];
+            }
             state->flow_dragging = 0;
             state->attractor_panning = 0;
-            state->attractor_visible = state->view == FRACTUS_APP_VIEW_CURVE ? state->curves.draft.window :
+            state->attractor_visible = state->view == FRACTUS_APP_VIEW_MOUNTAINS ? state->mountains.saved.window :
+                state->view == FRACTUS_APP_VIEW_CURVE ? state->curves.draft.window :
                 state->view == FRACTUS_APP_VIEW_ATTRACTOR_2D
                 ? fractus_active_map(state)->window
                 : state->flow_camera.window;
@@ -633,6 +643,12 @@ void fractus_app_dispatch(fractus_app_state *state)
                 &state->plasma_fields,
                 &state->view) != FRACTUS_STATUS_OK) {
             fractus_app_log("runtime: plasma circular config failed");
+            state->running = 0;
+        }
+    } else if (state->view == FRACTUS_APP_VIEW_MOUNTAIN_CONFIG) {
+        if (fractus_app_mountains(&state->mountains, &state->core.ui_framebuffer, &state->fonts,
+                &state->ui, &state->view) != FRACTUS_STATUS_OK) {
+            fractus_app_log("runtime: mountain dialog failed");
             state->running = 0;
         }
     } else if (state->view == FRACTUS_APP_VIEW_CURVES_MENU || state->view == FRACTUS_APP_VIEW_CURVES_CONFIG) {

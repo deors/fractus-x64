@@ -184,6 +184,15 @@ El botón del menú principal ocupa `(10, 190, 312, 210)`. El diálogo de `src/a
 * **Panel derecho.** «Mostrar toda la curva» y «Definir los límites de la vista» comparten los controles del encuadre de atractores. Los nombres de los ejes siguen la proyección.
 * **Acciones.** «Dibujar» abre la vista de la curva seleccionada y conserva sus ajustes durante la sesión. En el dibujo de Hilbert 3D se arrastra con el botón izquierdo para girar el cubo y con el derecho para desplazar el encuadre. El panel derecho muestra los atajos de zoom. «Cancelar» o `Esc` descarta la edición y vuelve al selector. Desde el selector se regresa al menú principal.
 
+### Montañas fractales
+
+Los campos propios del terreno y los ángulos miden 48 × 20 px. Los botones de paso del panel central miden 30 × 20 px, como en atractores. Los laterales miden 24 × 20 px. Entre campo y botón y entre botones se dejan 5 px. Las filas numéricas se separan 26 px y los márgenes laterales interiores miden 10 px.
+
+* **Panel izquierdo.** Dos grupos de opciones excluyentes seleccionan la representación y la paleta. Debajo se ajustan el nivel del mar y el de nieve en porcentaje.
+* **Panel central.** Semilla, nivel, rugosidad y altura incluyen controles de paso. La resolución de la malla se indica en gris. La orientación y los ejes interactivos solo aparecen en los modos espaciales. La etiqueta «Proyección 3D» se muestra en gris y el consejo sobre los botones en negro.
+* **Panel derecho.** El encuadre usa X-Y en el mapa de alturas y U-V en las vistas espaciales. La opción automática se denomina «Mostrar todo el terreno».
+* **Dibujo.** El arrastre izquierdo gira la vista espacial. El derecho desplaza el encuadre en los cuatro modos. La rueda, la selección de zona y el historial siguen las convenciones del visor común.
+
 ### Encuadre común de atractores
 
 El panel derecho de `src/app/attractor_view.c` ocupa `x = 428..618`. «Encuadre inicial» ocupa `y = 87..293` y «Zoom en el dibujo» ocupa `y = 301..369`, con 8 px de separación. Los botones de radio permiten mostrar todo el atractor o definir los límites de los ejes visibles.
