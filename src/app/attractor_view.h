@@ -8,10 +8,12 @@
 
 typedef struct fractus_attractor_panel {
     fractus_ui_numeric_field limits[4];
+    int top, bottom;
     int manual;
     int curve;
     int terrain;
     int show_zoom_help;
+    int error_in_footer;
     int error;
     double step;
     double range;
@@ -24,7 +26,7 @@ void fractus_app_draw_3d_axes(fractus_framebuffer *framebuffer, const fractus_fo
 const char *fractus_projection_axes(fractus_flow_projection projection);
 
 void fractus_attractor_panel_init(fractus_attractor_panel *panel, fractus_attractor_window window,
-    int wide_range, fractus_flow_projection projection);
+    int wide_range, fractus_flow_projection projection, int top, int bottom);
 
 size_t fractus_attractor_panel_options(const fractus_attractor_panel *panel, fractus_ui_menu_option *options);
 

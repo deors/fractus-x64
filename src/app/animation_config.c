@@ -151,7 +151,7 @@ fractus_status fractus_app_animation_config(fractus_app_state *state)
 
     for (int i = 0; selected && i <= count; ++i) {
         int y = i == count ? duration : first + 26 * i;
-        fractus_rect_i32 bounds = {X + 189, Y + y, 73, 20};
+        fractus_rect_i32 bounds = fractus_ui_stepper_layout(X + 364, Y + y, 73, &entries[STEPPERS + 2 * i]);
         const char *label = "Duración (1-600 s)";
         if (i == count) {
             if (!fields[i].editing) {
@@ -167,8 +167,6 @@ fractus_status fractus_app_animation_config(fractus_app_state *state)
                     (double)a->values[index] / FRACTUS_ANIMATION_SCALE, min, limit, 4);
             }
         }
-        entries[STEPPERS + 2 * i] = button(269, Y + y, 41, "-");
-        entries[STEPPERS + 2 * i + 1] = button(314, Y + y, 41, "+");
         if (fractus_ui_draw_text_left(fb, fonts, FRACTUS_FONT_SMALL, X + 15, Y + y + 5, 0u, label) != FRACTUS_STATUS_OK ||
             fractus_ui_draw_numeric_field(fb, fonts, &fields[i]) != FRACTUS_STATUS_OK) {
             return FRACTUS_STATUS_ERROR;
@@ -215,7 +213,7 @@ fractus_status fractus_app_animation_config(fractus_app_state *state)
         }
         for (int column = 0; column < 2; ++column) {
             int index = 2 * row + column;
-            radios[index].bounds = (fractus_rect_i32){X + 189 + 80 * column, y, column ? 86 : 80, 20};
+            radios[index].bounds = fractus_app_parameter_radio_bounds(X + 364, y, column);
             radios[index].label = choices[row].alternatives[column];
             options[buttons + index].bounds = radios[index].bounds;
         }

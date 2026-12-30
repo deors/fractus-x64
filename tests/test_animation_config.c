@@ -56,10 +56,27 @@ int main(void)
     click(&state, 350, 126);
     CHECK(state.animation_fields[0].editing);
     strcpy(state.animation_fields[0].text, "-0.1234");
-    click(&state, 430, 336); /* one way */
+    click(&state, 419, 336); /* last pixel of the first option */
+    CHECK(line->ping_pong);
+    click(&state, 420, 336); /* first pixel of the second option */
+    CHECK(!line->ping_pong);
+    click(&state, 346, 336); /* outside the aligned group */
     CHECK(!line->ping_pong);
     click(&state, 360, 392);
     CHECK(state.animation_page == FRACTUS_JULIA_CIRCULAR);
+    /* The field ends at 419. Both five-pixel gaps must be inactive. */
+    CHECK(state.animation_fields[0].bounds.x == 347);
+    CHECK(state.animation_fields[0].bounds.width == 73);
+    for (int x = 420; x < 425; ++x) {
+        click(&state, x, 152);
+        click(&state, x + 35, 152);
+        CHECK(circle->values[FRACTUS_CENTER_REAL] == 0);
+        CHECK(!state.animation_fields[0].editing);
+    }
+    click(&state, 454, 152);
+    CHECK(circle->values[FRACTUS_CENTER_REAL] == -100);
+    click(&state, 489, 152);
+    CHECK(circle->values[FRACTUS_CENTER_REAL] == 0);
     click(&state, 460, 152); /* center real +0.01 */
     click(&state, 460, 204); /* radius +0.01 */
     CHECK(circle->values[FRACTUS_CIRCLE_RADIUS] == 7985);

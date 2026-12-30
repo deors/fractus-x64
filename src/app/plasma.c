@@ -38,13 +38,13 @@ void fractus_app_init_plasma_fields(
     if (fields == NULL) {
         return;
     }
-    (void)fractus_ui_numeric_field_init_int(&fields->rectangular_seed, (fractus_rect_i32){x0 + 189, y0 + 96, 73, 20}, (int32_t)rectangular_seed, 1, 999999);
-    (void)fractus_ui_numeric_field_init_int(&fields->rectangular_dispersion, (fractus_rect_i32){x0 + 189, y0 + 122, 73, 20}, dispersion, 1, 500);
-    (void)fractus_ui_numeric_field_init_int(&fields->fractint_seed, (fractus_rect_i32){x0 + 189, y0 + 96, 73, 20}, (int32_t)fractint_seed, 1, 999999);
-    (void)fractus_ui_numeric_field_init_int(&fields->fractint_grain, (fractus_rect_i32){x0 + 189, y0 + 122, 73, 20}, grain, 1, 50);
-    (void)fractus_ui_numeric_field_init_int(&fields->circular_seed, (fractus_rect_i32){x0 + 189, y0 + 96, 73, 20}, (int32_t)circular_seed, 1, 999999);
-    (void)fractus_ui_numeric_field_init_int(&fields->circular_circles, (fractus_rect_i32){x0 + 189, y0 + 122, 73, 20}, circle_count, 5, 5000);
-    (void)fractus_ui_numeric_field_init_int(&fields->circular_radius, (fractus_rect_i32){x0 + 189, y0 + 148, 73, 20}, max_radius, 1, 500);
+    (void)fractus_ui_numeric_field_init_int(&fields->rectangular_seed, fractus_ui_stepper_layout(x0 + 364, y0 + 96, 73, NULL), (int32_t)rectangular_seed, 1, 999999);
+    (void)fractus_ui_numeric_field_init_int(&fields->rectangular_dispersion, fractus_ui_stepper_layout(x0 + 364, y0 + 122, 73, NULL), dispersion, 1, 500);
+    (void)fractus_ui_numeric_field_init_int(&fields->fractint_seed, fractus_ui_stepper_layout(x0 + 364, y0 + 96, 73, NULL), (int32_t)fractint_seed, 1, 999999);
+    (void)fractus_ui_numeric_field_init_int(&fields->fractint_grain, fractus_ui_stepper_layout(x0 + 364, y0 + 122, 73, NULL), grain, 1, 50);
+    (void)fractus_ui_numeric_field_init_int(&fields->circular_seed, fractus_ui_stepper_layout(x0 + 364, y0 + 96, 73, NULL), (int32_t)circular_seed, 1, 999999);
+    (void)fractus_ui_numeric_field_init_int(&fields->circular_circles, fractus_ui_stepper_layout(x0 + 364, y0 + 122, 73, NULL), circle_count, 5, 5000);
+    (void)fractus_ui_numeric_field_init_int(&fields->circular_radius, fractus_ui_stepper_layout(x0 + 364, y0 + 148, 73, NULL), max_radius, 1, 500);
 }
 
 static fractus_status fractus_app_render_plasma_menu(
@@ -210,14 +210,14 @@ static size_t fractus_app_build_plasma_rectangular_config_entries(
 {
     const int32_t x0 = plasma_x0;
     const int32_t y0 = plasma_y0;
-    const fractus_app_menu_entry controls[] = {
-        {FRACTUS_APP_RECT(x0 + 269, y0 + 96, x0 + 309, y0 + 116), 8u, 0u, "-"},
-        {FRACTUS_APP_RECT(x0 + 314, y0 + 96, x0 + 354, y0 + 116), 8u, 0u, "+"},
-        {FRACTUS_APP_RECT(x0 + 269, y0 + 122, x0 + 309, y0 + 142), 8u, 0u, "-"},
-        {FRACTUS_APP_RECT(x0 + 314, y0 + 122, x0 + 354, y0 + 142), 8u, 0u, "+"},
-        {FRACTUS_APP_RECT(x0 + 75, y0 + 218, x0 + 175, y0 + 238), 8u, 0u, "Dibujar"},
+    const int offsets[] = {96, 122};
+    fractus_app_menu_entry controls[] = {
+        [2 * FRACTUS_APP_ARRAY_COUNT(offsets)] = {FRACTUS_APP_RECT(x0 + 75, y0 + 218, x0 + 175, y0 + 238), 8u, 0u, "Dibujar"},
         {FRACTUS_APP_RECT(x0 + 195, y0 + 218, x0 + 295, y0 + 238), 0u, 15u, "Cancelar"}
     };
+    for (size_t i = 0; i < FRACTUS_APP_ARRAY_COUNT(offsets); ++i) {
+        fractus_ui_stepper_layout(x0 + 364, y0 + offsets[i], 73, &controls[2 * i]);
+    }
 
     return fractus_app_copy_control_entries(
         entries,
@@ -610,16 +610,14 @@ static size_t fractus_app_build_plasma_circular_config_entries(
 {
     const int32_t x0 = plasma_x0;
     const int32_t y0 = plasma_y0;
-    const fractus_app_menu_entry controls[] = {
-        {FRACTUS_APP_RECT(x0 + 269, y0 + 96, x0 + 309, y0 + 116), 8u, 0u, "-"},
-        {FRACTUS_APP_RECT(x0 + 314, y0 + 96, x0 + 354, y0 + 116), 8u, 0u, "+"},
-        {FRACTUS_APP_RECT(x0 + 269, y0 + 122, x0 + 309, y0 + 142), 8u, 0u, "-"},
-        {FRACTUS_APP_RECT(x0 + 314, y0 + 122, x0 + 354, y0 + 142), 8u, 0u, "+"},
-        {FRACTUS_APP_RECT(x0 + 269, y0 + 148, x0 + 309, y0 + 168), 8u, 0u, "-"},
-        {FRACTUS_APP_RECT(x0 + 314, y0 + 148, x0 + 354, y0 + 168), 8u, 0u, "+"},
-        {FRACTUS_APP_RECT(x0 + 75, y0 + 218, x0 + 175, y0 + 238), 8u, 0u, "Dibujar"},
+    const int offsets[] = {96, 122, 148};
+    fractus_app_menu_entry controls[] = {
+        [2 * FRACTUS_APP_ARRAY_COUNT(offsets)] = {FRACTUS_APP_RECT(x0 + 75, y0 + 218, x0 + 175, y0 + 238), 8u, 0u, "Dibujar"},
         {FRACTUS_APP_RECT(x0 + 195, y0 + 218, x0 + 295, y0 + 238), 0u, 15u, "Cancelar"}
     };
+    for (size_t i = 0; i < FRACTUS_APP_ARRAY_COUNT(offsets); ++i) {
+        fractus_ui_stepper_layout(x0 + 364, y0 + offsets[i], 73, &controls[2 * i]);
+    }
 
     return fractus_app_copy_control_entries(
         entries,

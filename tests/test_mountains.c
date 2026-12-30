@@ -61,13 +61,17 @@ int main(void)
     click(&state,460,112);
     CHECK(!d->panel.manual);
     for (int i = 0; i < 9; ++i) {
-        CHECK(d->fields[i].bounds.width == 48 && d->fields[i].bounds.height == 20);
+        CHECK(d->fields[i].bounds.width == (i == 4 || i == 5 ? 36 : 48));
+        CHECK(d->fields[i].bounds.height == 20);
         if (i != 0 && i != 4 && i != 6)
             CHECK(d->fields[i].bounds.y == d->fields[i-1].bounds.y + 26);
     }
-    click(&state,163,323);
+    click(&state,141,323);
+    click(&state,145,323);
+    CHECK(d->draft.sea == 25);
+    click(&state,146,323);
     CHECK(d->draft.sea == 26);
-    click(&state,134,323);
+    click(&state,111,323);
     CHECK(d->draft.sea == 25);
     click(&state,134,349);
     CHECK(d->draft.snow == 79);

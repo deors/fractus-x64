@@ -448,16 +448,14 @@ static size_t fractus_app_build_palette_color_entries(
 {
     const int32_t x0 = color_x0;
     const int32_t y0 = color_y0;
-    const fractus_app_menu_entry controls[] = {
-        {FRACTUS_APP_RECT(x0 + 124, y0 + 48, x0 + 164, y0 + 68), 8u, 0u, "-"},
-        {FRACTUS_APP_RECT(x0 + 169, y0 + 48, x0 + 209, y0 + 68), 8u, 0u, "+"},
-        {FRACTUS_APP_RECT(x0 + 124, y0 + 74, x0 + 164, y0 + 94), 8u, 0u, "-"},
-        {FRACTUS_APP_RECT(x0 + 169, y0 + 74, x0 + 209, y0 + 94), 8u, 0u, "+"},
-        {FRACTUS_APP_RECT(x0 + 124, y0 + 100, x0 + 164, y0 + 120), 8u, 0u, "-"},
-        {FRACTUS_APP_RECT(x0 + 169, y0 + 100, x0 + 209, y0 + 120), 8u, 0u, "+"},
-        {FRACTUS_APP_RECT(x0 + 75, y0 + 156, x0 + 175, y0 + 176), 8u, 0u, "Guardar"},
+    const int offsets[] = {48, 74, 100};
+    fractus_app_menu_entry controls[] = {
+        [2 * FRACTUS_APP_ARRAY_COUNT(offsets)] = {FRACTUS_APP_RECT(x0 + 75, y0 + 156, x0 + 175, y0 + 176), 8u, 0u, "Guardar"},
         {FRACTUS_APP_RECT(x0 + 195, y0 + 156, x0 + 295, y0 + 176), 0u, 15u, "Cancelar"}
     };
+    for (size_t i = 0; i < FRACTUS_APP_ARRAY_COUNT(offsets); ++i) {
+        fractus_ui_stepper_layout(x0 + 219, y0 + offsets[i], 58, &controls[2 * i]);
+    }
 
     return fractus_app_copy_control_entries(
         entries,

@@ -9,6 +9,16 @@
 #include <math.h>
 #include <stdlib.h>
 
+fractus_rect_i32 fractus_app_parameter_radio_bounds(int32_t right, int32_t y, int column)
+{
+    fractus_rect_i32 bounds = fractus_ui_stepper_layout(right, y, 73, NULL);
+    if (column == 1) {
+        bounds.x += bounds.width;
+        bounds.width = right - FRACTUS_UI_STEP_INSET + 1 - bounds.x;
+    }
+    return bounds;
+}
+
 void fractus_app_set_button(
     fractus_app_menu_entry *entry,
     int32_t x1,
@@ -76,13 +86,13 @@ void fractus_app_init_palette_color_fields(
     const int32_t x0 = color_x0;
     const int32_t y0 = color_y0;
     if (red_field != NULL) {
-        (void)fractus_ui_numeric_field_init_int(red_field, (fractus_rect_i32){x0 + 60, y0 + 48, 58, 20}, (int32_t)color.r, 0, 255);
+        (void)fractus_ui_numeric_field_init_int(red_field, fractus_ui_stepper_layout(x0 + 219, y0 + 48, 58, NULL), (int32_t)color.r, 0, 255);
     }
     if (green_field != NULL) {
-        (void)fractus_ui_numeric_field_init_int(green_field, (fractus_rect_i32){x0 + 60, y0 + 74, 58, 20}, (int32_t)color.g, 0, 255);
+        (void)fractus_ui_numeric_field_init_int(green_field, fractus_ui_stepper_layout(x0 + 219, y0 + 74, 58, NULL), (int32_t)color.g, 0, 255);
     }
     if (blue_field != NULL) {
-        (void)fractus_ui_numeric_field_init_int(blue_field, (fractus_rect_i32){x0 + 60, y0 + 100, 58, 20}, (int32_t)color.b, 0, 255);
+        (void)fractus_ui_numeric_field_init_int(blue_field, fractus_ui_stepper_layout(x0 + 219, y0 + 100, 58, NULL), (int32_t)color.b, 0, 255);
     }
 }
 

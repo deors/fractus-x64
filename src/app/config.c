@@ -440,10 +440,6 @@ static const int32_t vcfg_y0 = 86;
 static const int32_t gfmt_x0 = 160;
 static const int32_t gfmt_y0 = 157;
 
-#define FRACTUS_APP_STEPPER_PAIR(x0, y) \
-    {FRACTUS_APP_RECT((x0) + 269, (y), (x0) + 309, (y) + 20), 8u, 0u, "-"}, \
-    {FRACTUS_APP_RECT((x0) + 314, (y), (x0) + 354, (y) + 20), 8u, 0u, "+"}
-
 void fractus_app_fill_fractals_page_buttons(
     fractus_app_menu_entry *entries,
     int32_t x0,
@@ -520,13 +516,13 @@ static size_t fractus_app_build_fractals_config_entries(
 {
     const int32_t x0 = fcfg_x0;
     const int32_t y0 = fcfg_y0;
+    const int offsets[] = {48, 74, 128, 154, 180};
     fractus_app_menu_entry controls[14] = {
-        FRACTUS_APP_STEPPER_PAIR(x0, y0 + 48),
-        FRACTUS_APP_STEPPER_PAIR(x0, y0 + 74),
-        FRACTUS_APP_STEPPER_PAIR(x0, y0 + 128),
-        FRACTUS_APP_STEPPER_PAIR(x0, y0 + 154),
-        FRACTUS_APP_STEPPER_PAIR(x0, y0 + 180)
+        0
     };
+    for (size_t i = 0; i < FRACTUS_APP_ARRAY_COUNT(offsets); ++i) {
+        fractus_ui_stepper_layout(x0 + 364, y0 + offsets[i], 73, &controls[2 * i]);
+    }
 
     fractus_app_fill_fractals_page_buttons(&controls[10], x0, y0 + 236, 0, 1);
     return fractus_app_copy_control_entries(
@@ -542,15 +538,13 @@ static size_t fractus_app_build_fractals_plasma_config_entries(
 {
     const int32_t x0 = fcfg_x0;
     const int32_t y0 = fcfg_plasma_y0;
+    const int offsets[] = {48, 74, 128, 154, 208, 234, 260};
     fractus_app_menu_entry controls[18] = {
-        FRACTUS_APP_STEPPER_PAIR(x0, y0 + 48),
-        FRACTUS_APP_STEPPER_PAIR(x0, y0 + 74),
-        FRACTUS_APP_STEPPER_PAIR(x0, y0 + 128),
-        FRACTUS_APP_STEPPER_PAIR(x0, y0 + 154),
-        FRACTUS_APP_STEPPER_PAIR(x0, y0 + 208),
-        FRACTUS_APP_STEPPER_PAIR(x0, y0 + 234),
-        FRACTUS_APP_STEPPER_PAIR(x0, y0 + 260)
+        0
     };
+    for (size_t i = 0; i < FRACTUS_APP_ARRAY_COUNT(offsets); ++i) {
+        fractus_ui_stepper_layout(x0 + 364, y0 + offsets[i], 73, &controls[2 * i]);
+    }
 
     fractus_app_fill_fractals_page_buttons(&controls[14], x0, y0 + 316, 1, 1);
     return fractus_app_copy_control_entries(
@@ -575,19 +569,19 @@ void fractus_app_init_fractals_default_config_fields(
         return;
     }
     if (iterations_field != NULL) {
-        (void)fractus_ui_numeric_field_init_int(iterations_field, (fractus_rect_i32){x0 + 189, y0 + 48, 73, 20}, (int32_t)config->iterations, 1, 25000);
+        (void)fractus_ui_numeric_field_init_int(iterations_field, fractus_ui_stepper_layout(x0 + 364, y0 + 48, 73, NULL), (int32_t)config->iterations, 1, 25000);
     }
     if (escape_radius_field != NULL) {
-        (void)fractus_ui_numeric_field_init_int(escape_radius_field, (fractus_rect_i32){x0 + 189, y0 + 74, 73, 20}, (int32_t)config->escape_radius_squared, 4, 1000);
+        (void)fractus_ui_numeric_field_init_int(escape_radius_field, fractus_ui_stepper_layout(x0 + 364, y0 + 74, 73, NULL), (int32_t)config->escape_radius_squared, 4, 1000);
     }
     if (biomorph_iterations_field != NULL) {
-        (void)fractus_ui_numeric_field_init_int(biomorph_iterations_field, (fractus_rect_i32){x0 + 189, y0 + 128, 73, 20}, (int32_t)config->biomorph_iterations, 1, 25000);
+        (void)fractus_ui_numeric_field_init_int(biomorph_iterations_field, fractus_ui_stepper_layout(x0 + 364, y0 + 128, 73, NULL), (int32_t)config->biomorph_iterations, 1, 25000);
     }
     if (biomorph_radius_field != NULL) {
-        (void)fractus_ui_numeric_field_init_int(biomorph_radius_field, (fractus_rect_i32){x0 + 189, y0 + 154, 73, 20}, (int32_t)config->biomorph_escape_radius_squared, 4, 1000);
+        (void)fractus_ui_numeric_field_init_int(biomorph_radius_field, fractus_ui_stepper_layout(x0 + 364, y0 + 154, 73, NULL), (int32_t)config->biomorph_escape_radius_squared, 4, 1000);
     }
     if (biomorph_cutoff_field != NULL) {
-        (void)fractus_ui_numeric_field_init_int(biomorph_cutoff_field, (fractus_rect_i32){x0 + 189, y0 + 180, 73, 20}, (int32_t)config->biomorph_cutoff, 1, 100);
+        (void)fractus_ui_numeric_field_init_int(biomorph_cutoff_field, fractus_ui_stepper_layout(x0 + 364, y0 + 180, 73, NULL), (int32_t)config->biomorph_cutoff, 1, 100);
     }
 }
 
@@ -608,25 +602,25 @@ void fractus_app_init_fractals_plasma_config_fields(
         return;
     }
     if (plasma_rect_seed_field != NULL) {
-        (void)fractus_ui_numeric_field_init_int(plasma_rect_seed_field, (fractus_rect_i32){x0 + 189, y0 + 48, 73, 20}, (int32_t)config->plasma_rectangular_seed, 1, 999999);
+        (void)fractus_ui_numeric_field_init_int(plasma_rect_seed_field, fractus_ui_stepper_layout(x0 + 364, y0 + 48, 73, NULL), (int32_t)config->plasma_rectangular_seed, 1, 999999);
     }
     if (plasma_rect_dispersion_field != NULL) {
-        (void)fractus_ui_numeric_field_init_int(plasma_rect_dispersion_field, (fractus_rect_i32){x0 + 189, y0 + 74, 73, 20}, (int32_t)config->plasma_rectangular_dispersion, 1, 500);
+        (void)fractus_ui_numeric_field_init_int(plasma_rect_dispersion_field, fractus_ui_stepper_layout(x0 + 364, y0 + 74, 73, NULL), (int32_t)config->plasma_rectangular_dispersion, 1, 500);
     }
     if (plasma_fractint_seed_field != NULL) {
-        (void)fractus_ui_numeric_field_init_int(plasma_fractint_seed_field, (fractus_rect_i32){x0 + 189, y0 + 128, 73, 20}, (int32_t)config->plasma_fractint_seed, 1, 999999);
+        (void)fractus_ui_numeric_field_init_int(plasma_fractint_seed_field, fractus_ui_stepper_layout(x0 + 364, y0 + 128, 73, NULL), (int32_t)config->plasma_fractint_seed, 1, 999999);
     }
     if (plasma_fractint_grain_field != NULL) {
-        (void)fractus_ui_numeric_field_init_int(plasma_fractint_grain_field, (fractus_rect_i32){x0 + 189, y0 + 154, 73, 20}, (int32_t)config->plasma_fractint_grain, 1, 50);
+        (void)fractus_ui_numeric_field_init_int(plasma_fractint_grain_field, fractus_ui_stepper_layout(x0 + 364, y0 + 154, 73, NULL), (int32_t)config->plasma_fractint_grain, 1, 50);
     }
     if (plasma_circ_seed_field != NULL) {
-        (void)fractus_ui_numeric_field_init_int(plasma_circ_seed_field, (fractus_rect_i32){x0 + 189, y0 + 208, 73, 20}, (int32_t)config->plasma_circular_seed, 1, 999999);
+        (void)fractus_ui_numeric_field_init_int(plasma_circ_seed_field, fractus_ui_stepper_layout(x0 + 364, y0 + 208, 73, NULL), (int32_t)config->plasma_circular_seed, 1, 999999);
     }
     if (plasma_circ_count_field != NULL) {
-        (void)fractus_ui_numeric_field_init_int(plasma_circ_count_field, (fractus_rect_i32){x0 + 189, y0 + 234, 73, 20}, (int32_t)config->plasma_circular_count, 5, 5000);
+        (void)fractus_ui_numeric_field_init_int(plasma_circ_count_field, fractus_ui_stepper_layout(x0 + 364, y0 + 234, 73, NULL), (int32_t)config->plasma_circular_count, 5, 5000);
     }
     if (plasma_circ_radius_field != NULL) {
-        (void)fractus_ui_numeric_field_init_int(plasma_circ_radius_field, (fractus_rect_i32){x0 + 189, y0 + 260, 73, 20}, (int32_t)config->plasma_circular_radius, 1, 500);
+        (void)fractus_ui_numeric_field_init_int(plasma_circ_radius_field, fractus_ui_stepper_layout(x0 + 364, y0 + 260, 73, NULL), (int32_t)config->plasma_circular_radius, 1, 500);
     }
 }
 

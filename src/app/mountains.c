@@ -6,12 +6,8 @@
 #include <time.h>
 
 enum {
-    FIELD_WIDTH = 48, FIELD_HEIGHT = 20, ROW = 26, INSET = 10,
-    SIDE_STEP = 24, CENTRE_STEP = 30, GAP = 5,
+    FIELD_WIDTH = 48, ROW = 26, INSET = FRACTUS_UI_STEP_INSET,
     LEFT = 21, LEFT_END = 185, CENTRE = LEFT_END + 8, CENTRE_END = 420,
-    LEVEL_X = LEFT_END - INSET - FIELD_WIDTH - 2 * (GAP + SIDE_STEP),
-    PARAM_X = CENTRE_END - INSET - FIELD_WIDTH - 2 * (GAP + CENTRE_STEP),
-    ANGLE_X = CENTRE_END - INSET - FIELD_WIDTH,
     FIRST_Y = 87 + 16, LEVEL_Y = 297 + 16, ANGLE_Y = 271
 };
 
@@ -29,26 +25,34 @@ static const fractus_ui_radio_option palettes[] = {
 
 typedef struct field_spec {
     const char *label;
-    int x,y,lo,hi;
+    int y,lo,hi;
     double step;
 } field_spec;
 
 static const field_spec specs[] = {
-    {"Semilla",PARAM_X,FIRST_Y,0,999999,1},
-    {"Nivel (4-12)",PARAM_X,FIRST_Y + ROW,4,12,1},
-    {"Rugosidad (0.1-1)",PARAM_X,FIRST_Y + 2*ROW,0,1,0.1},
-    {"Altura (0.1-3)",PARAM_X,FIRST_Y + 3*ROW,0,3,0.1},
-    {"Mar",LEVEL_X,LEVEL_Y,0,100,1},
-    {"Nieve",LEVEL_X,LEVEL_Y + ROW,0,100,1},
-    {"Ángulo X",ANGLE_X,ANGLE_Y,-180,180,1},
-    {"Ángulo Y",ANGLE_X,ANGLE_Y + ROW,-180,180,1},
-    {"Ángulo Z",ANGLE_X,ANGLE_Y + 2*ROW,-180,180,1}
+    {"Semilla",FIRST_Y,0,999999,1},
+    {"Nivel (4-12)",FIRST_Y + ROW,4,12,1},
+    {"Rugosidad (0.1-1)",FIRST_Y + 2*ROW,0,1,0.1},
+    {"Altura (0.1-3)",FIRST_Y + 3*ROW,0,3,0.1},
+    {"Mar",LEVEL_Y,0,100,1},
+    {"Nieve",LEVEL_Y + ROW,0,100,1},
+    {"Ángulo X",ANGLE_Y,-180,180,1},
+    {"Ángulo Y",ANGLE_Y + ROW,-180,180,1},
+    {"Ángulo Z",ANGLE_Y + 2*ROW,-180,180,1}
 };
+
+static fractus_rect_i32 field_layout(int i, fractus_ui_button buttons[2])
+{
+    int y = specs[i].y;
+    if (i < 4) return fractus_ui_stepper_layout(CENTRE_END, y, FIELD_WIDTH, buttons);
+    if (i < 6) return fractus_ui_stepper_layout(LEFT_END, y, 36, buttons);
+    return (fractus_rect_i32){CENTRE_END - INSET + 1 - FIELD_WIDTH, y, FIELD_WIDTH, FRACTUS_UI_STEP_HEIGHT};
+}
 
 static void set_field(fractus_mountain_dialog *d, int i, double value)
 {
     const field_spec *f = &specs[i];
-    fractus_rect_i32 box = {f->x,f->y,FIELD_WIDTH,FIELD_HEIGHT};
+    fractus_rect_i32 box = field_layout(i, NULL);
     if (i == 2 || i == 3 || i >= 6)
         fractus_ui_numeric_field_init_float(&d->fields[i],box,value,i >= 6 ? -180 : 0.1,f->hi,1);
     else fractus_ui_numeric_field_init_int(&d->fields[i],box,(int)value,f->lo,f->hi);
@@ -66,7 +70,7 @@ void fractus_mountains_open(fractus_mountain_dialog *d)
     for (int i = 0; i < 9; ++i) set_field(d,i,values[i]);
     fractus_attractor_window w = p->window;
     if (!w.enabled) w = (fractus_attractor_window){1,-1.5,1.5,-1.5,1.5};
-    fractus_attractor_panel_init(&d->panel,w,0,FRACTUS_FLOW_PROJECTION_CUSTOM);
+    fractus_attractor_panel_init(&d->panel,w,0,FRACTUS_FLOW_PROJECTION_CUSTOM,87,369);
     d->panel.manual = p->window.enabled;
     d->panel.terrain = 1;
     d->dragging = d->error = 0;
@@ -120,12 +124,7 @@ fractus_status fractus_app_mountains(fractus_mountain_dialog *d, fractus_framebu
         {FRACTUS_APP_RECT(330,395,430,415),0,15,"Cancelar"}
     };
     fractus_ui_menu_option options[PANEL+FRACTUS_VIEW_CONTROLS];
-    for (int i = 0; i < 12; ++i) {
-        int width = specs[i/2].x == PARAM_X ? CENTRE_STEP : SIDE_STEP;
-        int x = specs[i/2].x + FIELD_WIDTH + GAP + (width + GAP)*(i%2);
-        int y = specs[i/2].y;
-        buttons[STEPS+i] = (fractus_ui_button){FRACTUS_APP_RECT(x,y,x+width,y+FIELD_HEIGHT),8,0,i%2 ? "+" : "-"};
-    }
+    for (int i = 0; i < 6; ++i) field_layout(i, &buttons[STEPS + 2*i]);
     fractus_app_build_options_from_entries(options,buttons,MODES);
     for (int i = 0; i < 4; ++i) options[MODES+i].bounds = modes[i].bounds;
     for (int i = 0; i < 2; ++i) options[PALETTES+i].bounds = palettes[i].bounds;

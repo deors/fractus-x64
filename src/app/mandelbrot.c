@@ -22,12 +22,12 @@ void fractus_app_init_mandelbrot_fields(
     if (fields == NULL) {
         return;
     }
-    (void)fractus_ui_numeric_field_init_float(&fields->xmin, (fractus_rect_i32){x0 + 189, y0 + 96, 73, 20}, xmin, -5.0, 5.0, 3);
-    (void)fractus_ui_numeric_field_init_float(&fields->xmax, (fractus_rect_i32){x0 + 189, y0 + 122, 73, 20}, xmax, -5.0, 5.0, 3);
-    (void)fractus_ui_numeric_field_init_float(&fields->ymin, (fractus_rect_i32){x0 + 189, y0 + 148, 73, 20}, ymin, -5.0, 5.0, 3);
-    (void)fractus_ui_numeric_field_init_float(&fields->ymax, (fractus_rect_i32){x0 + 189, y0 + 174, 73, 20}, ymax, -5.0, 5.0, 3);
-    (void)fractus_ui_numeric_field_init_int(&fields->max_iterations, (fractus_rect_i32){x0 + 189, y0 + 200, 73, 20}, (int32_t)max_iterations, 1, 25000);
-    (void)fractus_ui_numeric_field_init_int(&fields->escape_radius_squared, (fractus_rect_i32){x0 + 189, y0 + 226, 73, 20}, (int32_t)escape_radius_squared, 4, 1000);
+    (void)fractus_ui_numeric_field_init_float(&fields->xmin, fractus_ui_stepper_layout(x0 + 364, y0 + 96, 73, NULL), xmin, -5.0, 5.0, 3);
+    (void)fractus_ui_numeric_field_init_float(&fields->xmax, fractus_ui_stepper_layout(x0 + 364, y0 + 122, 73, NULL), xmax, -5.0, 5.0, 3);
+    (void)fractus_ui_numeric_field_init_float(&fields->ymin, fractus_ui_stepper_layout(x0 + 364, y0 + 148, 73, NULL), ymin, -5.0, 5.0, 3);
+    (void)fractus_ui_numeric_field_init_float(&fields->ymax, fractus_ui_stepper_layout(x0 + 364, y0 + 174, 73, NULL), ymax, -5.0, 5.0, 3);
+    (void)fractus_ui_numeric_field_init_int(&fields->max_iterations, fractus_ui_stepper_layout(x0 + 364, y0 + 200, 73, NULL), (int32_t)max_iterations, 1, 25000);
+    (void)fractus_ui_numeric_field_init_int(&fields->escape_radius_squared, fractus_ui_stepper_layout(x0 + 364, y0 + 226, 73, NULL), (int32_t)escape_radius_squared, 4, 1000);
 }
 
 static fractus_status fractus_app_render_mandelbrot_menu(
@@ -185,24 +185,16 @@ static size_t fractus_app_build_mandel_config_entries_generic(
 {
     const int32_t x0 = mandel_x0;
     const int32_t y0 = mandel_y0;
-    const fractus_app_menu_entry controls[] = {
-        {FRACTUS_APP_RECT(x0 + 269, y0 + 96, x0 + 309, y0 + 116), 8u, 0u, "-"},
-        {FRACTUS_APP_RECT(x0 + 314, y0 + 96, x0 + 354, y0 + 116), 8u, 0u, "+"},
-        {FRACTUS_APP_RECT(x0 + 269, y0 + 122, x0 + 309, y0 + 142), 8u, 0u, "-"},
-        {FRACTUS_APP_RECT(x0 + 314, y0 + 122, x0 + 354, y0 + 142), 8u, 0u, "+"},
-        {FRACTUS_APP_RECT(x0 + 269, y0 + 148, x0 + 309, y0 + 168), 8u, 0u, "-"},
-        {FRACTUS_APP_RECT(x0 + 314, y0 + 148, x0 + 354, y0 + 168), 8u, 0u, "+"},
-        {FRACTUS_APP_RECT(x0 + 269, y0 + 174, x0 + 309, y0 + 194), 8u, 0u, "-"},
-        {FRACTUS_APP_RECT(x0 + 314, y0 + 174, x0 + 354, y0 + 194), 8u, 0u, "+"},
-        {FRACTUS_APP_RECT(x0 + 269, y0 + 200, x0 + 309, y0 + 220), 8u, 0u, "-"},
-        {FRACTUS_APP_RECT(x0 + 314, y0 + 200, x0 + 354, y0 + 220), 8u, 0u, "+"},
-        {FRACTUS_APP_RECT(x0 + 269, y0 + 226, x0 + 309, y0 + 246), 8u, 0u, "-"},
-        {FRACTUS_APP_RECT(x0 + 314, y0 + 226, x0 + 354, y0 + 246), 8u, 0u, "+"},
-        {FRACTUS_APP_RECT(x0 + 189, y0 + 252, x0 + 261, y0 + 272), 8u, 0u, color_opt0_label},
-        {FRACTUS_APP_RECT(x0 + 269, y0 + 252, x0 + 354, y0 + 272), 8u, 0u, color_opt1_label},
+    const int offsets[] = {96, 122, 148, 174, 200, 226};
+    fractus_app_menu_entry controls[] = {
+        [FRACTUS_APP_MANDEL_COLOR_MODE_0] = {fractus_app_parameter_radio_bounds(x0 + 364, y0 + 252, 0), 8u, 0u, color_opt0_label},
+        [FRACTUS_APP_MANDEL_COLOR_MODE_1] = {fractus_app_parameter_radio_bounds(x0 + 364, y0 + 252, 1), 8u, 0u, color_opt1_label},
         {FRACTUS_APP_RECT(x0 + 75, y0 + 308, x0 + 175, y0 + 328), 8u, 0u, "Dibujar"},
         {FRACTUS_APP_RECT(x0 + 195, y0 + 308, x0 + 295, y0 + 328), 0u, 15u, "Cancelar"}
     };
+    for (size_t i = 0; i < FRACTUS_APP_ARRAY_COUNT(offsets); ++i) {
+        fractus_ui_stepper_layout(x0 + 364, y0 + offsets[i], 73, &controls[2 * i]);
+    }
 
     return fractus_app_copy_control_entries(
         entries,
@@ -239,10 +231,6 @@ static fractus_status fractus_app_run_mandelbrot_generic_config_view(
         {FRACTUS_APP_RECT(x0 + 75, y0 + 308, x0 + 175, y0 + 328), 6u, 8u, "Dibujar"},
         {FRACTUS_APP_RECT(x0 + 195, y0 + 308, x0 + 295, y0 + 328), 0u, 15u, "Cancelar"}
     };
-    const fractus_ui_radio_option color_options[] = {
-        {FRACTUS_APP_RECT(x0 + 189, y0 + 252, x0 + 261, y0 + 272), color_opt0_label},
-        {FRACTUS_APP_RECT(x0 + 269, y0 + 252, x0 + 354, y0 + 272), color_opt1_label}
-    };
     fractus_app_menu_entry dialog_entries[FRACTUS_APP_DIALOG_BUTTON_CAPACITY];
     fractus_ui_menu_option dialog_options[FRACTUS_APP_DIALOG_BUTTON_CAPACITY];
     size_t dialog_entry_count;
@@ -265,6 +253,10 @@ static fractus_status fractus_app_run_mandelbrot_generic_config_view(
         FRACTUS_APP_ARRAY_COUNT(dialog_entries),
         color_opt0_label,
         color_opt1_label);
+    const fractus_ui_radio_option color_options[] = {
+        {dialog_entries[FRACTUS_APP_MANDEL_COLOR_MODE_0].bounds, color_opt0_label},
+        {dialog_entries[FRACTUS_APP_MANDEL_COLOR_MODE_1].bounds, color_opt1_label}
+    };
     fractus_app_build_options_from_entries(dialog_options, dialog_entries, dialog_entry_count);
     active_index = fractus_ui_active_menu_index(ui, dialog_options, dialog_entry_count);
 

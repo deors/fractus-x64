@@ -123,6 +123,8 @@ typedef struct fractus_app_zoom_history {
     fractus_app_view view;
 } fractus_app_zoom_history;
 
+fractus_rect_i32 fractus_app_parameter_radio_bounds(int32_t right, int32_t y, int column);
+
 void fractus_app_set_button(
     fractus_app_menu_entry *entry,
     int32_t x1,
