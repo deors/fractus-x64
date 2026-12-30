@@ -48,6 +48,37 @@ typedef struct fractus_ui_numeric_field {
     int editing;
 } fractus_ui_numeric_field;
 
+enum {
+    FRACTUS_UI_STEP_MINUS = 0,
+    FRACTUS_UI_STEP_PLUS = 1,
+    FRACTUS_UI_STEP_BUTTON_WIDTH = 30,
+    FRACTUS_UI_STEP_HEIGHT = 20,
+    FRACTUS_UI_STEP_GAP = 5,
+    FRACTUS_UI_STEP_INSET = 10
+};
+
+typedef struct fractus_ui_stepper {
+    const char *label;
+    fractus_point_i32 label_position;
+    fractus_ui_numeric_field *field;
+    fractus_ui_button buttons[2];
+    double step;
+} fractus_ui_stepper;
+
+/* Inclusive panel edges, absolute row top. The label and field are borrowed.
+   Only field->bounds is set, so layout can be repeated without losing edits.
+   On first use initialise the numeric field with the resulting bounds. */
+/* Inclusive panel edge. Pass NULL for buttons when refreshing just the field. */
+fractus_rect_i32 fractus_ui_stepper_layout(int32_t right, int32_t y, int32_t field_width,
+    fractus_ui_button buttons[2]);
+fractus_status fractus_ui_stepper_init(fractus_ui_stepper *row, fractus_ui_numeric_field *field,
+    const char *label, int32_t left, int32_t right, int32_t y, int32_t field_width, double step);
+void fractus_ui_stepper_options(const fractus_ui_stepper *row, fractus_ui_menu_option options[2]);
+/* Pass a button index relative to the pair, or -1 when neither is active. */
+fractus_status fractus_ui_draw_stepper(fractus_framebuffer *fb, const fractus_font_library *fonts,
+    const fractus_ui_stepper *row, int active);
+fractus_status fractus_ui_stepper_apply(fractus_ui_stepper *row, int button);
+
 typedef struct fractus_ui_context {
     fractus_size_u32 logical_size;
     fractus_point_i32 pointer_position;

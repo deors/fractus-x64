@@ -3,7 +3,7 @@ set(TEST_TARGETS
     test_fractals
 )
 if(NOT FRACTUS_CORE_ONLY)
-    list(APPEND TEST_TARGETS test_formats test_font test_graphic_palette test_animation_config test_julia_playback test_attractors_config test_curves_config test_mountains)
+    list(APPEND TEST_TARGETS test_formats test_font test_graphic_palette test_animation_config test_julia_playback test_attractors_config test_curves_config test_mountains test_stepper)
 endif()
 
 foreach(test_name ${TEST_TARGETS})
@@ -27,6 +27,9 @@ foreach(test_name ${TEST_TARGETS})
         target_link_libraries(test_graphic_palette PRIVATE fractus_app)
     elseif(test_name STREQUAL "test_formats")
         target_link_libraries(test_formats PRIVATE fractus_io)
+    elseif(test_name STREQUAL "test_stepper")
+        target_link_libraries(test_stepper PRIVATE fractus_ui)
+        target_compile_definitions(test_stepper PRIVATE FRACTUS_FONT_PATH="${PROJECT_SOURCE_DIR}/fractus.fon")
     elseif(test_name STREQUAL "test_font")
         target_link_libraries(test_font PRIVATE fractus_ui)
     endif()
