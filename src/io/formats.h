@@ -5,6 +5,7 @@
 #include "core/julia_animation.h"
 #include "core/curves.h"
 #include "core/mountains.h"
+#include "core/honda.h"
 #include "platform/graphics.h"
 #include "platform/platform.h"
 #include "base/types.h"
@@ -213,7 +214,8 @@ typedef enum fractus_graphic_kind {
     FRACTUS_GRAPHIC_KIND_HILBERT_3D,
     FRACTUS_GRAPHIC_KIND_GOSPER,
     FRACTUS_GRAPHIC_KIND_LEVY_C,
-    FRACTUS_GRAPHIC_KIND_MOUNTAINS
+    FRACTUS_GRAPHIC_KIND_MOUNTAINS,
+    FRACTUS_GRAPHIC_KIND_HONDA
 } fractus_graphic_kind;
 
 typedef struct fractus_graphic_metadata {
@@ -230,6 +232,7 @@ typedef struct fractus_graphic_metadata {
         fractus_plasma_circular_params plasma_circular;
         fractus_curve_params curve;
         fractus_mountain_params mountains;
+        fractus_honda_params honda;
         fractus_attractor_2d_params map;
         fractus_attractor_3d_params flow;
         fractus_plasma_params plasma_fractint;

@@ -12,6 +12,7 @@ typedef struct fractus_attractor_panel {
     int manual;
     int curve;
     int terrain;
+    int tree;
     int show_zoom_help;
     int error_in_footer;
     int error;

@@ -162,6 +162,7 @@ void fractus_attractor_panel_init(fractus_attractor_panel *panel, fractus_attrac
     panel->manual = window.enabled;
     panel->curve = 0;
     panel->terrain = 0;
+    panel->tree = 0;
     panel->show_zoom_help = 1;
     /* Short panels have no spare line below the four limits. */
     panel->error_in_footer = bottom - top < 282;
@@ -214,6 +215,7 @@ fractus_status fractus_attractor_panel_draw(fractus_attractor_panel *panel, frac
         {framing_bounds(panel, 1), "Definir los límites de la vista"}
     };
     if (panel->terrain) choices[0].label = "Mostrar todo el terreno";
+    if (panel->tree) choices[0].label = "Mostrar todo el modelo";
     if (panel->curve) choices[0].label = "Mostrar toda la curva";
     const char *axes = fractus_projection_axes(projection);
     char title[40];

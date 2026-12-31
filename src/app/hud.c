@@ -1,4 +1,5 @@
 #include "app/zoom.h"
+#include "app/honda.h"
 #include "app/attractor_view.h"
 #include "app/app.h"
 #include "app/commons.h"
@@ -233,6 +234,7 @@ void fractus_app_fill_drawing_hud(
     case FRACTUS_APP_VIEW_PLASMA_RECTANGULAR:
     case FRACTUS_APP_VIEW_PLASMA_FRACTINT:
     case FRACTUS_APP_VIEW_PLASMA_CIRCULAR:
+    case FRACTUS_APP_VIEW_HONDA:
     case FRACTUS_APP_VIEW_MOUNTAINS:
     case FRACTUS_APP_VIEW_CURVE:
     case FRACTUS_APP_VIEW_ATTRACTOR_2D:
@@ -299,6 +301,7 @@ void fractus_app_fill_drawing_hud(
             case FRACTUS_GRAPHIC_KIND_PLASMA_RECTANGULAR:
             case FRACTUS_GRAPHIC_KIND_PLASMA_FRACTINT:
             case FRACTUS_GRAPHIC_KIND_PLASMA_CIRCULAR:
+            case FRACTUS_GRAPHIC_KIND_HONDA:
             case FRACTUS_GRAPHIC_KIND_MOUNTAINS:
             case FRACTUS_GRAPHIC_KIND_HILBERT_3D:
             case FRACTUS_GRAPHIC_KIND_LEVY_C:
@@ -809,6 +812,7 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
     int above_footer)
 {
     char title[128];
+    static const char rotation_format[] = "Rotación: X=%.1f Y=%.1f Z=%.1f";
     char lines[10][128];
     size_t line_count = 0u;
     int32_t max_text_width = 0;
@@ -933,6 +937,26 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
             (int)metadata->params.plasma_circular.circle_count, (int)metadata->params.plasma_circular.max_radius);
         break;
 
+    case FRACTUS_GRAPHIC_KIND_HONDA: {
+        const fractus_honda_params *p = &metadata->params.honda;
+        int spatial = p->model >= HONDA_MONOPODIAL;
+        snprintf(title,sizeof title,"Árboles y arbustos de Hisao Honda");
+        snprintf(lines[line_count++],sizeof lines[0],"%ux%u | %s",metadata->width,metadata->height,
+            (unsigned)p->model < HONDA_COUNT ? fractus_honda_names[p->model] : "");
+        snprintf(lines[line_count++],sizeof lines[0],"Nivel: %d | Grosor: %d | Paleta: %s",p->level,p->width,p->natural ? "Natural" : "Fractus");
+        snprintf(lines[line_count++],sizeof lines[0],"Longitudes relativas: %.2f y %.2f",p->ratio[0],p->ratio[1]);
+        snprintf(lines[line_count++],sizeof lines[0],"Ángulos: %.1f y %.1f",p->angle[0],p->angle[1]);
+        snprintf(lines[line_count++],sizeof lines[0],"Variación: %d %% | Semilla: %d",p->variation,p->seed);
+        if (spatial) {
+            snprintf(lines[line_count++],sizeof lines[0],"Divergencia: %.1f",p->divergence);
+            snprintf(lines[line_count++],sizeof lines[0],rotation_format,p->rotation[0],p->rotation[1],p->rotation[2]);
+        }
+        if (p->window.enabled) {
+            snprintf(lines[line_count++],sizeof lines[0],"%c: %.15g ... %.15g",spatial?'U':'X',p->window.xmin,p->window.xmax);
+            snprintf(lines[line_count++],sizeof lines[0],"%c: %.15g ... %.15g",spatial?'V':'Y',p->window.ymin,p->window.ymax);
+        }
+        break;
+    }
     case FRACTUS_GRAPHIC_KIND_MOUNTAINS: {
         const fractus_mountain_params *p = &metadata->params.mountains;
         const char *modes[] = {"Mapa de alturas","Malla","Superficie","Superficie iluminada"};
@@ -943,7 +967,7 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
         snprintf(lines[line_count++],sizeof lines[0],"Altura: %.1f | Mar: %d%% | Nieve: %d%%",p->height,p->sea,p->snow);
         snprintf(lines[line_count++],sizeof lines[0],"Paleta: %s",p->natural ? "Natural" : "Fractus");
         if (p->mode != FRACTUS_TERRAIN_MAP)
-            snprintf(lines[line_count++],sizeof lines[0],"Rotación: X=%.1f Y=%.1f Z=%.1f",p->angles[0],p->angles[1],p->angles[2]);
+            snprintf(lines[line_count++],sizeof lines[0],rotation_format,p->angles[0],p->angles[1],p->angles[2]);
         if (p->window.enabled) {
             const char *axes = p->mode == FRACTUS_TERRAIN_MAP ? "XY" : "UV";
             snprintf(lines[line_count++],sizeof lines[0],"%c: %.15g ... %.15g",axes[0],p->window.xmin,p->window.xmax);
@@ -975,7 +999,7 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
         const char *axes = fractus_projection_axes(p->projection);
         if (metadata->kind == FRACTUS_GRAPHIC_KIND_HILBERT_3D) {
             (void)snprintf(lines[line_count++], sizeof(lines[0]), "Proyección: %c-%c", axes[0], axes[1]);
-            (void)snprintf(lines[line_count++], sizeof(lines[0]), "Rotación: X=%.1f Y=%.1f Z=%.1f",
+            (void)snprintf(lines[line_count++], sizeof(lines[0]), rotation_format,
                 p->angles[0], p->angles[1], p->angles[2]);
         }
         if (p->window.enabled) {
@@ -1085,9 +1109,9 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
             case FRACTUS_FLOW_PROJECTION_YZ: proj_name = "Plano Y-Z"; break;
             case FRACTUS_FLOW_PROJECTION_CUSTOM: proj_name = "Vista 3D (U-V)"; break;
             }
-            (void)snprintf(lines[line_count++], sizeof(lines[0]), "Proyeccion: %s", proj_name);
+            (void)snprintf(lines[line_count++], sizeof(lines[0]), "Proyección: %s", proj_name);
         }
-        (void)snprintf(lines[line_count++], sizeof(lines[0]), "Rotacion: X=%.1f\370 Y=%.1f\370 Z=%.1f\370",
+        (void)snprintf(lines[line_count++], sizeof(lines[0]), rotation_format,
             metadata->params.flow.rot_x, metadata->params.flow.rot_y, metadata->params.flow.rot_z);
         if (metadata->params.flow.window.enabled) {
             const fractus_attractor_window *window = &metadata->params.flow.window;

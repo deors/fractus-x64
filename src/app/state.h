@@ -4,6 +4,7 @@
 #include "app/buffers.h"
 #include "app/curves.h"
 #include "app/mountains.h"
+#include "app/honda.h"
 #include "app/app.h"
 #include "app/commons.h"
 #include "app/config.h"
@@ -168,6 +169,7 @@ typedef struct fractus_app_state {
     fractus_attractor_3d_params thomas_params;
     fractus_curve_dialog curves;
     fractus_mountain_dialog mountains;
+    fractus_honda_dialog honda;
     fractus_app_attractor_fields attractor_fields;
     fractus_app_attractor_method attractor_selected_method;
     fractus_graphic_metadata loaded_graphic_metadata;

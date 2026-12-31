@@ -30,6 +30,7 @@ add_library(fractus_app STATIC
     attractors.c
     curves.c
     mountains.c
+    honda.c
 )
 fractus_enable_warnings(fractus_app)
 target_link_libraries(fractus_app PUBLIC fractus_io fractus_ui)

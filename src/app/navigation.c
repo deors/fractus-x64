@@ -278,6 +278,8 @@ fractus_status fractus_app_run_main_menu_view(
                 biomorph_pending->escape_radius_squared,
                 biomorph_pending->cutoff);
             *view = FRACTUS_APP_VIEW_BIOMORPH_CONFIG;
+        } else if (selected_menu == MENU_TREES_SHRUBS) {
+            *view = FRACTUS_APP_VIEW_HONDA_MENU;
         } else if (selected_menu == MENU_MOUNTAINS) {
             *view = FRACTUS_APP_VIEW_MOUNTAIN_CONFIG;
         } else if (selected_menu == MENU_PLASMA) {

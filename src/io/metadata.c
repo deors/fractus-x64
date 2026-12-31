@@ -437,6 +437,21 @@ static fractus_status save_json(const char *path, const fractus_graphic_metadata
         fprintf(file, "  }\n");
         break;
 
+    case FRACTUS_GRAPHIC_KIND_HONDA: {
+        const fractus_honda_params *p = &metadata->params.honda;
+        fprintf(file, "  \"fractal_type\": \"honda\",\n");
+        fprintf(file, "  \"resolution\": {\"width\": %u, \"height\": %u},\n", metadata->width, metadata->height);
+        fprintf(file, "  \"parameters\": {\n");
+        save_attractor_window(file, &p->window);
+        fprintf(file, "    \"model\": %d, \"level\": %d, \"trunk_width\": %d,\n", p->model,p->level,p->width);
+        fprintf(file, "    \"variation\": %d, \"seed\": %d, \"natural_palette\": %d,\n", p->variation,p->seed,p->natural);
+        fprintf(file, "    \"ratio1\": %.17g, \"ratio2\": %.17g, \"divergence\": %.17g,\n",
+            p->ratio[0],p->ratio[1],p->divergence);
+        fprintf(file, "    \"angle1\": %.17g, \"angle2\": %.17g,\n",p->angle[0],p->angle[1]);
+        fprintf(file, "    \"rot_x\": %.17g, \"rot_y\": %.17g, \"rot_z\": %.17g\n  }\n",
+            p->rotation[0],p->rotation[1],p->rotation[2]);
+        break;
+    }
     case FRACTUS_GRAPHIC_KIND_MOUNTAINS: {
         const fractus_mountain_params *p = &metadata->params.mountains;
         fprintf(file, "  \"fractal_type\": \"mountains\",\n");
@@ -928,6 +943,24 @@ fractus_status fractus_graphic_metadata_load_json(
         fractus_json_parse_int32(buffer, "max_radius", &metadata->params.plasma_circular.max_radius);
         fractus_json_parse_uint16(buffer, "palette_offset", &metadata->params.plasma_circular.palette_offset);
         fractus_json_parse_uint16(buffer, "palette_span", &metadata->params.plasma_circular.palette_span);
+    } else if (strcmp(type_str, "honda") == 0) {
+        metadata->kind = FRACTUS_GRAPHIC_KIND_HONDA;
+        fractus_honda_params *p = &metadata->params.honda;
+        const char *keys[] = {"model","level","trunk_width","variation","seed","natural_palette"};
+        int32_t *values[] = {&p->model,&p->level,&p->width,&p->variation,&p->seed,&p->natural};
+        for (int i = 0; i < 6; ++i) {
+            double v;
+            if (!fractus_json_parse_double(buffer,keys[i],&v) || !(v >= 0 && v <= 999999) || floor(v) != v)
+                return FRACTUS_STATUS_INVALID_ARGUMENT;
+            *values[i] = (int32_t)v;
+        }
+        const char *names[] = {"ratio1","ratio2","angle1","angle2","divergence","rot_x","rot_y","rot_z"};
+        double *numbers[] = {p->ratio,p->ratio+1,p->angle,p->angle+1,&p->divergence,
+            p->rotation,p->rotation+1,p->rotation+2};
+        for (int i = 0; i < 8; ++i)
+            if (!fractus_json_parse_double(buffer,names[i],numbers[i])) return FRACTUS_STATUS_INVALID_ARGUMENT;
+        if (!load_attractor_window(buffer,&p->window) || !fractus_honda_valid(p))
+            return FRACTUS_STATUS_INVALID_ARGUMENT;
     } else if (strcmp(type_str, "mountains") == 0) {
         metadata->kind = FRACTUS_GRAPHIC_KIND_MOUNTAINS;
         fractus_mountain_params *p = &metadata->params.mountains;

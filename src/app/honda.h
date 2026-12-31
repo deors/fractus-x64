@@ -1,0 +1,19 @@
+#ifndef FRACTUS_APP_HONDA_H
+#define FRACTUS_APP_HONDA_H
+#include "app/attractor_view.h"
+#include "core/honda.h"
+
+typedef struct fractus_honda_dialog {
+    fractus_honda_params saved[HONDA_COUNT], draft;
+    fractus_honda_cache cache;
+    fractus_attractor_panel panel;
+    fractus_ui_numeric_field fields[12];
+    int dragging, error;
+    fractus_point_i32 origin;
+    double start[3];
+} fractus_honda_dialog;
+
+extern const char *const fractus_honda_names[HONDA_COUNT];
+fractus_status fractus_app_honda(fractus_honda_dialog *d, fractus_framebuffer *fb,
+    const fractus_font_library *fonts, fractus_ui_context *ui, fractus_app_view *view);
+#endif

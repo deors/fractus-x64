@@ -1,0 +1,239 @@
+#include "core/honda.h"
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+
+typedef struct { double x, y, z; } vec;
+typedef struct honda_branch { vec a, b; int order; } branch;
+static const double rad = 0.017453292519943295;
+
+fractus_honda_params fractus_honda_preset(int model)
+{
+    static const fractus_honda_params presets[] = {
+        {HONDA_SYMMETRIC, 12, 14, 0, 1, 1, {.72,.72}, {-28,28}, 0, {0}, {0}},
+        {HONDA_ASYMMETRIC, 13, 16, 0, 1, 1, {.78,.65}, {-19,39}, 0, {0}, {0}},
+        {HONDA_SHRUB, 12, 12, 0, 1, 1, {.75,.76}, {-51,47}, 0, {0}, {0}},
+        {HONDA_MONOPODIAL, 14, 18, 0, 1, 1, {.90,.62}, {0,48}, 137.5, {12,25,0}, {0}},
+        {HONDA_SYMPODIAL, 13, 18, 0, 1, 1, {.77,.76}, {-29,34}, 90, {15,25,0}, {0}},
+        {HONDA_BUSH, 13, 14, 0, 1, 1, {.78,.79}, {-54,52}, 110, {18,20,0}, {0}}
+    };
+    return presets[(unsigned)model < HONDA_COUNT ? model : 0];
+}
+
+int fractus_honda_valid(const fractus_honda_params *p)
+{
+    if (!p || (unsigned)p->model >= HONDA_COUNT || p->level < 1 || p->level > 20 ||
+        p->width < 1 || p->width > 100 || (unsigned)p->variation > 100 ||
+        (unsigned)p->seed > 999999 || (unsigned)p->natural > 1 ||
+        !(p->divergence >= 0 && p->divergence <= 360)) return 0;
+    for (int i = 0; i < 2; ++i)
+        if (!(p->ratio[i] >= .1 && p->ratio[i] <= .99 && fabs(p->angle[i]) <= 90)) return 0;
+    for (int i = 0; i < 3; ++i) if (!(fabs(p->rotation[i]) <= 180)) return 0;
+    return !p->window.enabled || fractus_attractor_window_valid(&p->window);
+}
+
+void fractus_honda_clear(fractus_honda_cache *cache)
+{
+    free(cache->branches);
+    *cache = (fractus_honda_cache){0};
+}
+
+static vec combine(vec a, double s, vec b, double t)
+{
+    return (vec){a.x*s+b.x*t, a.y*s+b.y*t, a.z*s+b.z*t};
+}
+
+static vec cross(vec a, vec b)
+{
+    return (vec){a.y*b.z-a.z*b.y, a.z*b.x-a.x*b.z, a.x*b.y-a.y*b.x};
+}
+
+static double dot(vec a, vec b) { return a.x*b.x + a.y*b.y + a.z*b.z; }
+
+typedef struct {
+    branch *out;
+    const fractus_honda_params *p;
+    const fractus_render_progress *progress;
+    uint32_t count, total, seed;
+    vec low, high;
+} growth;
+
+static double jitter(growth *g)
+{
+    g->seed = 1664525u * g->seed + 1013904223u;
+    return (g->seed / 2147483648.0 - 1) * g->p->variation / 100.0;
+}
+
+/* Each fork carries a local orthogonal frame. Rotation of the lateral axis
+   changes the next branching plane without changing the branch length. */
+static int grow(growth *g, vec start, vec direction, vec side, double length, int order)
+{
+    if (!(g->count % 4096) && fractus_render_progress_report(g->progress,g->count,2*g->total)) return 0;
+    vec end = combine(start,1,direction,length);
+    g->out[g->count++] = (branch){start,end,order};
+    g->low = (vec){fmin(g->low.x,end.x),fmin(g->low.y,end.y),fmin(g->low.z,end.z)};
+    g->high = (vec){fmax(g->high.x,end.x),fmax(g->high.y,end.y),fmax(g->high.z,end.z)};
+    const fractus_honda_params *p = g->p;
+    if (order+1 == p->level) return 1;
+    for (int i = 0; i < 2; ++i) {
+        double a = (p->angle[i] + 12*jitter(g))*rad;
+        double twist = p->model >= HONDA_MONOPODIAL ? (p->divergence + 20*jitter(g))*rad : 0;
+        vec child = combine(direction,cos(a),side,sin(a));
+        vec lateral = combine(side,cos(a),direction,-sin(a));
+        lateral = combine(lateral,cos(twist),cross(child,lateral),sin(twist));
+        double ratio = fmin(.999,p->ratio[i]*(1+.15*jitter(g)));
+        if (!grow(g,end,child,lateral,length*ratio,order+1)) return 0;
+    }
+    return 1;
+}
+
+static fractus_status generate(fractus_honda_cache *cache, const fractus_honda_params *p,
+    const fractus_render_progress *progress)
+{
+    const fractus_honda_params *q = &cache->source;
+    if (cache->branches && q->model == p->model && q->level == p->level && q->seed == p->seed &&
+        q->variation == p->variation && q->divergence == p->divergence &&
+        q->angle[0] == p->angle[0] && q->angle[1] == p->angle[1] &&
+        q->ratio[0] == p->ratio[0] && q->ratio[1] == p->ratio[1]) return FRACTUS_STATUS_OK;
+
+    fractus_honda_clear(cache);
+    growth g = {.p=p, .progress=progress, .total=(1u<<p->level)-1, .seed=(uint32_t)p->seed};
+    g.out = malloc(g.total*sizeof(branch));
+    if (!g.out) return FRACTUS_STATUS_ERROR;
+    if (!grow(&g,(vec){0},(vec){0,0,1},(vec){1,0,0},1,0)) {
+        free(g.out);
+        return FRACTUS_STATUS_CANCELLED;
+    }
+    cache->branches = g.out;
+    cache->source = *p;
+    vec c = combine(g.low,.5,g.high,.5);
+    cache->centre[0] = c.x;
+    cache->centre[1] = c.y;
+    cache->centre[2] = c.z;
+    double r2 = dot(c,c);
+    for (uint32_t i = 0; i < g.count; ++i) {
+        vec delta = combine(g.out[i].b,1,c,-1);
+        r2 = fmax(r2,dot(delta,delta));
+    }
+    cache->radius = sqrt(r2);
+    return FRACTUS_STATUS_OK;
+}
+
+typedef struct {
+    fractus_framebuffer *fb;
+    vec centre, u, v, normal;
+    double sx, sy;
+    fractus_attractor_window window;
+    float *depth;
+} camera;
+
+static vec project(const camera *c, vec v)
+{
+    vec q = combine(v,1,c->centre,-1);
+    return (vec){(dot(q,c->u)-c->window.xmin)*c->sx,
+        (c->window.ymax-dot(q,c->v))*c->sy, dot(q,c->normal)};
+}
+
+static void natural_palette(fractus_framebuffer *fb)
+{
+    fb->palette.entries[0] = (fractus_color_rgba8){244,241,222,255};
+    for (int band = 0; band < 15; ++band) {
+        double green = fmax(0,(band-5)/9.0);
+        for (int i = 0; i < 16; ++i) {
+            double light = .55+.045*i;
+            fb->palette.entries[16+band*16+i] = (fractus_color_rgba8){
+                (uint8_t)((100-43*green)*light), (uint8_t)((55+84*green)*light),
+                (uint8_t)((30+34*green)*light),255};
+        }
+    }
+    fb->palette_dirty = 1;
+}
+
+/* Intersect each scanline with the branch's expanded centreline. Clamp
+   before converting to pixels, including at deep zoom levels. */
+static void stroke(camera *c, vec a, vec b, double radius, int band)
+{
+    double dx = b.x-a.x, dy = b.y-a.y, len2 = dx*dx+dy*dy;
+    double w = c->fb->size.width-1, h = c->fb->size.height-1;
+    double ymin = fmin(a.y,b.y)-radius, ymax = fmax(a.y,b.y)+radius;
+    if (ymin > h || ymax < 0 || fmin(a.x,b.x)-radius > w || fmax(a.x,b.x)+radius < 0) return;
+    for (int y = (int)ceil(fmax(0,ymin)); y <= fmin(h,ymax); ++y) {
+        double x0 = a.x, x1 = b.x;
+        if (fabs(dy) > radius) {
+            x0 += dx*fmax(0,fmin(1,(y-radius-a.y)/dy));
+            x1 = a.x+dx*fmax(0,fmin(1,(y+radius-a.y)/dy));
+        }
+        double left = fmin(x0,x1)-radius, right = fmax(x0,x1)+radius;
+        if (left > w || right < 0) continue;
+        for (int x = (int)ceil(fmax(0,left)); x <= fmin(w,right); ++x) {
+            double t = len2 ? fmax(0,fmin(1,((x-a.x)*dx+(y-a.y)*dy)/len2)) : 0;
+            double rx = x-a.x-t*dx, ry = y-a.y-t*dy;
+            double r = fmax(.71,radius*(1-.2928932188*t));
+            double d2 = rx*rx+ry*ry;
+            if (d2 > r*r) continue;
+            double nz = sqrt(fmax(0,1-d2/(r*r)));
+            if (c->depth) {
+                size_t k = (size_t)y*c->fb->size.width+x;
+                double z = a.z+t*(b.z-a.z)+nz*r/c->sx;
+                if (z < c->depth[k]) continue;
+                c->depth[k] = (float)z;
+            }
+            int shade = (int)fmax(0,fmin(15,4+8*nz-5*(rx+ry)/r));
+            c->fb->index_pixels[(size_t)y*c->fb->pitch_pixels+x] = (uint8_t)(16+16*band+shade);
+        }
+    }
+}
+
+fractus_status fractus_render_honda(fractus_framebuffer *fb, const fractus_honda_params *p,
+    fractus_honda_cache *cache, const fractus_render_progress *progress, fractus_attractor_window *visible)
+{
+    if (!fb || !fb->initialized || !fb->index_pixels || fb->size.width < 2 || fb->size.height < 2 ||
+        fb->pitch_pixels < fb->size.width || !cache || !fractus_honda_valid(p))
+        return FRACTUS_STATUS_INVALID_ARGUMENT;
+    fractus_status status = generate(cache,p,progress);
+    if (status != FRACTUS_STATUS_OK) return status;
+    double w = fb->size.width-1, h = fb->size.height-1;
+    int spatial = p->model >= HONDA_MONOPODIAL;
+    camera c = {.fb=fb, .window=p->window, .u={1,0,0}, .v={0,0,1},
+        .centre={cache->centre[0],cache->centre[1],cache->centre[2]}};
+    if (!c.window.enabled) {
+        double scale = fmin(w,h)*.47/(cache->radius*(1+p->width/1000.0));
+        c.window = (fractus_attractor_window){1,-w/(2*scale),w/(2*scale),-h/(2*scale),h/(2*scale)};
+    }
+    c.sx = w/(c.window.xmax-c.window.xmin);
+    c.sy = h/(c.window.ymax-c.window.ymin);
+    if (!isfinite(c.sx) || !isfinite(c.sy)) return FRACTUS_STATUS_INVALID_ARGUMENT;
+    if (spatial) {
+        double u[3],v[3];
+        for (int i = 0; i < 3; ++i)
+            fractus_flow_project_point_3d(i==0,i==1,i==2,p->rotation[0],p->rotation[1],p->rotation[2],&u[i],&v[i]);
+        c.u = (vec){u[0],u[1],u[2]};
+        c.v = (vec){v[0],v[1],v[2]};
+        c.normal = cross(c.u,c.v);
+        size_t n = (size_t)fb->size.width*fb->size.height;
+        if (n > SIZE_MAX/sizeof(float)) return FRACTUS_STATUS_ERROR;
+        c.depth = malloc(n*sizeof(float));
+        if (!c.depth) return FRACTUS_STATUS_ERROR;
+        for (size_t i = 0; i < n; ++i) c.depth[i] = -INFINITY;
+    }
+    if (p->natural) natural_palette(fb);
+    for (uint32_t y = 0; y < fb->size.height; ++y)
+        memset(fb->index_pixels+(size_t)y*fb->pitch_pixels,0,fb->size.width);
+    double radii[20];
+    radii[0] = p->width*cache->radius*fmin(c.sx,c.sy)/1000;
+    for (int i = 1; i < p->level; ++i) radii[i] = radii[i-1]/sqrt(2);
+    uint32_t total = (1u<<p->level)-1;
+    for (uint32_t i = 0; i < total; ++i) {
+        if (!(i % 1024) && fractus_render_progress_report(progress,total+i,2*total)) {
+            status = FRACTUS_STATUS_CANCELLED;
+            break;
+        }
+        branch b = cache->branches[i];
+        int band = p->level == 1 ? 0 : 14*b.order/(p->level-1);
+        stroke(&c,project(&c,b.a),project(&c,b.b),fmax(.71,radii[b.order]),band);
+    }
+    free(c.depth);
+    if (visible) *visible = c.window;
+    fb->pixels_dirty = 1;
+    return status;
+}

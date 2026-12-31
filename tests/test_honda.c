@@ -1,0 +1,177 @@
+#include <stdlib.h>
+#include "app/dispatch.h"
+#include <stdio.h>
+#include <string.h>
+
+#define CHECK(expr) do { if (!(expr)) { fprintf(stderr, "Line %d: %s\n", __LINE__, #expr); return 1; } } while (0)
+
+static void click(fractus_app_state *state, int x, int y)
+{
+    fractus_ui_context *ui = &state->ui;
+    fractus_ui_begin_frame(ui);
+    ui->press_pending = 1;
+    ui->press_event.buttons.right = 0;
+    ui->press_event.buttons.left = 1;
+    ui->press_event.position = (fractus_point_i32){x, y};
+    fractus_app_dispatch(state);
+    fractus_ui_begin_frame(ui);
+    ui->release_pending = 1;
+    ui->release_event.buttons.right = 0;
+    ui->release_event.buttons.left = 1;
+    ui->release_event.position = ui->press_event.position;
+    fractus_app_dispatch(state);
+}
+
+static void press_key(fractus_app_state *state, uint32_t key)
+{
+    fractus_ui_begin_frame(&state->ui);
+    state->ui.key_press_pending = 1;
+    state->ui.key_pressed = key;
+    fractus_app_dispatch(state);
+}
+
+static int cancel_render(void *user, uint32_t done, uint32_t total)
+{
+    (void)user;
+    (void)done;
+    (void)total;
+    return 1;
+}
+
+int main(void)
+{
+    static fractus_app_state state;
+    fractus_size_u32 size = {640, 480};
+    CHECK(fractus_app_buffers_init(&state.core, size) == FRACTUS_STATUS_OK);
+    CHECK(fractus_ui_init(&state.ui, size) == FRACTUS_STATUS_OK);
+    CHECK(fractus_font_library_load_archive(&state.fonts, FRACTUS_FONT_PATH) == FRACTUS_STATUS_OK);
+    CHECK(fractus_config_init_default(&state.config) == FRACTUS_STATUS_OK);
+    state.view = FRACTUS_APP_VIEW_MAIN_MENU;
+    state.running = 1;
+
+
+    click(&state,100,140);
+    CHECK(state.view == FRACTUS_APP_VIEW_HONDA_MENU);
+    click(&state,260,443);
+    click(&state,395,73);
+    CHECK(state.view == FRACTUS_APP_VIEW_HONDA_MENU);
+    press_key(&state,FRACTUS_PLATFORM_KEY_ESCAPE);
+    CHECK(state.view == FRACTUS_APP_VIEW_MAIN_MENU);
+    click(&state,100,140);
+    click(&state,75,73);
+    CHECK(state.view == FRACTUS_APP_VIEW_HONDA_CONFIG);
+    fractus_honda_dialog *d = &state.honda;
+    CHECK(d->draft.level == 12 && d->draft.model == HONDA_SYMMETRIC);
+    click(&state,395,73);
+    CHECK(d->draft.level == 13 && state.running);
+    click(&state,460,97);
+    CHECK(d->panel.manual);
+    click(&state,460,73);
+    CHECK(!d->panel.manual);
+    click(&state,75,73);
+    CHECK(state.view == FRACTUS_APP_VIEW_HONDA_MENU);
+    for (int i = 0; i < HONDA_COUNT; ++i) {
+        click(&state,75,73+24*i);
+        CHECK(state.view == FRACTUS_APP_VIEW_HONDA_CONFIG && d->draft.model == i);
+        click(&state,75,73+24*((i+1)%HONDA_COUNT));
+        CHECK(state.running && state.view == FRACTUS_APP_VIEW_HONDA_CONFIG && d->draft.model == i);
+        press_key(&state,FRACTUS_PLATFORM_KEY_ESCAPE);
+        CHECK(state.view == FRACTUS_APP_VIEW_HONDA_MENU);
+        click(&state,260,443);
+        CHECK(state.view == FRACTUS_APP_VIEW_HONDA_MENU);
+    }
+    press_key(&state,FRACTUS_PLATFORM_KEY_ESCAPE);
+    CHECK(state.view == FRACTUS_APP_VIEW_MAIN_MENU);
+    click(&state,100,140);
+    click(&state,75,169);
+    CHECK(d->draft.model == HONDA_SYMPODIAL);
+    click(&state,395,229);
+    CHECK(d->draft.variation == 1 && state.running);
+    click(&state,260,443);
+    CHECK(state.view == FRACTUS_APP_VIEW_HONDA);
+    fractus_ui_begin_frame(&state.ui);
+    fractus_app_dispatch(&state);
+    CHECK(state.running && state.present_is_drawing && state.zoom_history.count == 1 && d->cache.branches);
+    fractus_framebuffer *fb = &state.core.drawing_framebuffer;
+    struct honda_branch *original = d->cache.branches;
+    fractus_ui_begin_frame(&state.ui);
+    state.ui.buttons_down.left = state.ui.press_pending = state.ui.press_event.buttons.left = 1;
+    state.ui.press_event.position = (fractus_point_i32){100,100};
+    state.ui.pointer_position = (fractus_point_i32){130,120};
+    fractus_app_dispatch(&state);
+    CHECK(state.flow_camera.rot_y != 25 && state.flow_dragging);
+    fractus_ui_begin_frame(&state.ui);
+    state.ui.buttons_down.left = 0;
+    state.ui.release_pending = state.ui.release_event.buttons.left = 1;
+    state.ui.release_event.position = state.ui.pointer_position;
+    fractus_app_dispatch(&state);
+    CHECK(!state.flow_dragging && d->cache.branches == original);
+    press_key(&state,'m');
+    CHECK(state.graphic_metadata_panel_visible);
+    press_key(&state,FRACTUS_PLATFORM_KEY_ESCAPE);
+    CHECK(state.view == FRACTUS_APP_VIEW_MAIN_MENU);
+    click(&state,100,140);
+    CHECK(state.view == FRACTUS_APP_VIEW_HONDA_MENU);
+    click(&state,75,169);
+    CHECK(d->draft.variation == 1 && d->draft.model == HONDA_SYMPODIAL);
+    click(&state,380,443);
+    CHECK(state.view == FRACTUS_APP_VIEW_HONDA_MENU);
+    click(&state,380,443);
+    CHECK(state.view == FRACTUS_APP_VIEW_MAIN_MENU);
+
+    size_t bytes = fb->pitch_pixels*fb->size.height;
+    uint8_t *copy = malloc(bytes);
+    CHECK(copy);
+    for (int i = 0; i < HONDA_COUNT; ++i) {
+        fractus_honda_params p = fractus_honda_preset(i);
+        fractus_attractor_window visible;
+        CHECK(fractus_render_honda(fb,&p,&d->cache,NULL,&visible) == FRACTUS_STATUS_OK);
+        CHECK(visible.enabled && fractus_attractor_window_valid(&visible));
+        size_t lit = 0;
+        for (size_t j = 0; j < bytes; ++j) lit += fb->index_pixels[j] != 0;
+        CHECK(lit > 500 && lit < bytes/2);
+        memcpy(copy,fb->index_pixels,bytes);
+        ++p.seed;
+        CHECK(fractus_render_honda(fb,&p,&d->cache,NULL,NULL) == FRACTUS_STATUS_OK);
+        CHECK(!memcmp(copy,fb->index_pixels,bytes));
+        p.variation = 30;
+        CHECK(fractus_render_honda(fb,&p,&d->cache,NULL,NULL) == FRACTUS_STATUS_OK);
+        CHECK(memcmp(copy,fb->index_pixels,bytes));
+        memcpy(copy,fb->index_pixels,bytes);
+        fractus_honda_clear(&d->cache);
+        CHECK(fractus_render_honda(fb,&p,&d->cache,NULL,&p.window) == FRACTUS_STATUS_OK);
+        CHECK(!memcmp(copy,fb->index_pixels,bytes));
+        const char *path = "test_honda.json";
+        fractus_graphic_metadata saved = {.kind=FRACTUS_GRAPHIC_KIND_HONDA,.width=640,.height=480,.params.honda=p}, loaded;
+        CHECK(fractus_graphic_metadata_save_json(path,&saved) == FRACTUS_STATUS_OK);
+        CHECK(fractus_graphic_metadata_load_json(path,&loaded) == FRACTUS_STATUS_OK);
+        CHECK(loaded.kind == saved.kind && loaded.params.honda.seed == p.seed &&
+            loaded.params.honda.model == i && loaded.params.honda.variation == 30);
+        CHECK(fractus_render_honda(fb,&loaded.params.honda,&d->cache,NULL,NULL) == FRACTUS_STATUS_OK);
+        CHECK(!memcmp(copy,fb->index_pixels,bytes));
+        remove(path);
+    }
+    free(copy);
+    fractus_honda_params p = fractus_honda_preset(HONDA_SHRUB);
+    p.level = 20;
+    fractus_render_progress stop = {cancel_render,NULL};
+    CHECK(fractus_render_honda(fb,&p,&d->cache,&stop,NULL) == FRACTUS_STATUS_CANCELLED);
+    CHECK(!d->cache.branches);
+    p.natural = 0;
+    fractus_palette palette = fb->palette;
+    CHECK(fractus_render_honda(fb,&p,&d->cache,NULL,NULL) == FRACTUS_STATUS_OK);
+    CHECK(!memcmp(&palette,&fb->palette,sizeof palette));
+    original = d->cache.branches;
+    p.window = (fractus_attractor_window){1,30,31,30,31};
+    CHECK(fractus_render_honda(fb,&p,&d->cache,NULL,NULL) == FRACTUS_STATUS_OK);
+    CHECK(original == d->cache.branches);
+    for (size_t j = 0; j < bytes; ++j) CHECK(!fb->index_pixels[j]);
+    p.level = 21;
+    CHECK(!fractus_honda_valid(&p));
+    fractus_honda_clear(&d->cache);
+    fractus_framebuffer_shutdown(&state.zone_overlay_framebuffer);
+    fractus_font_library_shutdown(&state.fonts);
+    fractus_ui_shutdown(&state.ui);
+    fractus_app_buffers_shutdown(&state.core);
+    return 0;
+}

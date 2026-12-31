@@ -1,4 +1,5 @@
 #include "app/dispatch.h"
+#include "app/hud.h"
 #include "app/zoom.h"
 #include "app/attractor_view.h"
 #include <stdio.h>
@@ -107,6 +108,30 @@ static int check_map_trail(fractus_app_state *state)
     return 0;
 }
 
+static int check_rotation_panel(fractus_app_state *state)
+{
+    fractus_framebuffer *fb = &state->core.ui_framebuffer;
+    fractus_attractor_3d_params flow = {.kind = FRACTUS_FLOW_LORENZ,
+        .projection = FRACTUS_FLOW_PROJECTION_CUSTOM, .rot_x = 35, .rot_y = -45, .rot_z = 12};
+    fractus_graphic_metadata meta = fractus_graphic_metadata_from_flow(&flow, 640, 480);
+    size_t bytes = (size_t)fb->rgba_pitch_bytes * fb->size.height;
+    uint8_t *original = malloc(bytes);
+    CHECK(original);
+    CHECK(fractus_app_draw_graphic_metadata_panel(fb, &state->fonts, &meta, 0) == FRACTUS_STATUS_OK);
+    memcpy(original, fb->rgba_pixels, bytes);
+    double *axes[] = {&meta.params.flow.rot_x, &meta.params.flow.rot_y, &meta.params.flow.rot_z};
+    for (int i = 0; i < 3; ++i) {
+        *axes[i] += 1;
+        memcpy(fb->rgba_pixels, original, bytes);
+        CHECK(fractus_app_draw_graphic_metadata_panel(fb, &state->fonts, &meta, 0) == FRACTUS_STATUS_OK);
+        CHECK(memcmp(original, fb->rgba_pixels, bytes) != 0);
+        *axes[i] -= 1;
+    }
+    fractus_framebuffer_end_chrome(fb);
+    free(original);
+    return 0;
+}
+
 int main(void)
 {
     static fractus_app_state state;
@@ -115,6 +140,7 @@ int main(void)
     CHECK(fractus_ui_init(&state.ui, size) == FRACTUS_STATUS_OK);
     CHECK(fractus_font_library_load_archive(&state.fonts, FRACTUS_FONT_PATH) == FRACTUS_STATUS_OK);
     CHECK(fractus_config_init_default(&state.config) == FRACTUS_STATUS_OK);
+    CHECK(check_rotation_panel(&state) == 0);
     state.view = FRACTUS_APP_VIEW_MAIN_MENU;
     state.running = 1;
     click(&state, 100, 220);
