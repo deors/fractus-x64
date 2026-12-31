@@ -16,6 +16,8 @@ typedef struct fractus_honda_dialog {
 } fractus_honda_dialog;
 
 extern const char *const fractus_honda_names[HONDA_COUNT];
+const char *fractus_honda_palette_name(int palette);
+const char *fractus_honda_leaf_name(int shape);
 fractus_status fractus_app_honda(fractus_honda_dialog *d, fractus_framebuffer *fb,
     const fractus_font_library *fonts, fractus_ui_context *ui, fractus_app_view *view);
 #endif

@@ -4,9 +4,12 @@
 
 enum { HONDA_SYMMETRIC, HONDA_ASYMMETRIC, HONDA_SHRUB, HONDA_MONOPODIAL,
        HONDA_SYMPODIAL, HONDA_BUSH, HONDA_COUNT };
+enum { HONDA_FRACTUS, HONDA_SUMMER, HONDA_SPRING, HONDA_AUTUMN, HONDA_WINTER,
+       HONDA_GENERATIONS, HONDA_PALETTE_COUNT };
+enum { HONDA_BARE, HONDA_LANCEOLATE, HONDA_OVAL, HONDA_LOBED, HONDA_LEAF_COUNT };
 
 typedef struct fractus_honda_params {
-    int32_t model, level, width, variation, seed, natural;
+    int32_t model, level, width, variation, seed, palette;
     double ratio[2], angle[2], divergence, rotation[3];
     fractus_attractor_window window;
     int32_t leaves;

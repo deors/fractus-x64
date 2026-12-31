@@ -5,6 +5,7 @@
 #include "core/attractors.h"
 
 #define FRACTUS_VIEW_CONTROLS 10
+enum { FRACTUS_TREE_LEAVES_TOP = 261, FRACTUS_TREE_LEAVES_BOTTOM = 331 };
 
 typedef struct fractus_attractor_panel {
     fractus_ui_numeric_field limits[4];

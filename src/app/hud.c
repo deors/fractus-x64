@@ -943,12 +943,13 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
         snprintf(title,sizeof title,"Árboles y arbustos de Hisao Honda");
         snprintf(lines[line_count++],sizeof lines[0],"%ux%u | %s",metadata->width,metadata->height,
             (unsigned)p->model < HONDA_COUNT ? fractus_honda_names[p->model] : "");
-        snprintf(lines[line_count++],sizeof lines[0],"Nivel: %d | Grosor: %d | Paleta: %s",p->level,p->width,p->natural ? "Natural" : "Fractus");
+        snprintf(lines[line_count++],sizeof lines[0],"Nivel: %d | Grosor: %d | Paleta: %s",
+            p->level,p->width,fractus_honda_palette_name(p->palette));
         snprintf(lines[line_count++],sizeof lines[0],"Longitudes relativas: %.2f y %.2f",p->ratio[0],p->ratio[1]);
         snprintf(lines[line_count++],sizeof lines[0],"Ángulos: %.1f y %.1f",p->angle[0],p->angle[1]);
         snprintf(lines[line_count++],sizeof lines[0],"Variación: %d %% | Semilla: %d",p->variation,p->seed);
         snprintf(lines[line_count++],sizeof lines[0],"%s | Crecimiento: %.1f %%",
-            p->leaves ? "Con hojas" : "Sin hojas",100*p->growth);
+            fractus_honda_leaf_name(p->leaves),100*p->growth);
         if (spatial) {
             snprintf(lines[line_count++],sizeof lines[0],"Divergencia: %.1f",p->divergence);
             snprintf(lines[line_count++],sizeof lines[0],rotation_format,p->rotation[0],p->rotation[1],p->rotation[2]);

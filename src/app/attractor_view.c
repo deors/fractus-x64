@@ -223,7 +223,7 @@ fractus_status fractus_attractor_panel_draw(fractus_attractor_panel *panel, frac
     *editing = 0;
     const int line_step = 18;
     const int zoom_top = panel->bottom - 32 - 2 * line_step;
-    const int frame_bottom = zoom_top - 8;
+    const int frame_bottom = (panel->tree ? FRACTUS_TREE_LEAVES_TOP : zoom_top) - 8;
     const int note_y = frame_bottom - 10 - fonts->faces[FRACTUS_FONT_SMALL].glyph_height;
     if (fractus_ui_draw_group_box(fb, fonts, LEFT, panel->top, RIGHT, frame_bottom, 8u, 0u, title) != FRACTUS_STATUS_OK ||
         fractus_ui_draw_group_box(fb, fonts, LEFT, zoom_top, RIGHT, panel->bottom, 8u, 0u, !panel->show_zoom_help ? "Punto de vista" : "Zoom en el dibujo") != FRACTUS_STATUS_OK ||

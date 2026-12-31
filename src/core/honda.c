@@ -24,7 +24,8 @@ int fractus_honda_valid(const fractus_honda_params *p)
 {
     if (!p || (unsigned)p->model >= HONDA_COUNT || p->level < 1 || p->level > 20 ||
         p->width < 1 || p->width > 100 || (unsigned)p->variation > 100 ||
-        (unsigned)p->seed > 999999 || (unsigned)p->natural > 1 || (unsigned)p->leaves > 1 ||
+        (unsigned)p->seed > 999999 || (unsigned)p->palette >= HONDA_PALETTE_COUNT ||
+        (unsigned)p->leaves >= HONDA_LEAF_COUNT ||
         !(p->growth >= 0 && p->growth <= 1) ||
         !(p->divergence >= 0 && p->divergence <= 360)) return 0;
     for (int i = 0; i < 2; ++i)
@@ -126,6 +127,7 @@ typedef struct {
     double sx, sy;
     fractus_attractor_window window;
     float *depth;
+    int leaf_shape, generations;
 } camera;
 
 static vec project(const camera *c, vec v)
@@ -135,23 +137,51 @@ static vec project(const camera *c, vec v)
         (c->window.ymax-dot(q,c->v))*c->sy, dot(q,c->normal)};
 }
 
-static void natural_palette(fractus_framebuffer *fb, int leaves)
+/* Each of the 20 possible orders has its own hue and 12 lighting values. */
+static void generation_palette(fractus_framebuffer *fb)
 {
-    fb->palette.entries[0] = (fractus_color_rgba8){244,241,222,255};
-    for (int band = 0; band < 15; ++band) {
-        double green = fmax(0,(band-5)/9.0);
-        for (int i = 0; i < 16; ++i) {
-            double light = .55+.045*i;
-            fb->palette.entries[16+band*16+i] = (fractus_color_rgba8){
-                (uint8_t)((100-43*green)*light), (uint8_t)((55+84*green)*light),
-                (uint8_t)((30+34*green)*light),255};
-            if (leaves && band >= 12)
-                fb->palette.entries[16+band*16+i] = (fractus_color_rgba8){
-                    (uint8_t)((53+23*(band-12))*light), (uint8_t)((122+21*(band-12))*light),
-                    (uint8_t)(47*light),255};
+    fb->palette.entries[0] = (fractus_color_rgba8){14,19,32,255};
+    for (int order = 0; order < 20; ++order) {
+        double hue = (36+137.508*order)*rad;
+        for (int i = 0; i < 12; ++i) {
+            double light = .58+.038*i;
+            fb->palette.entries[16+12*order+i] = (fractus_color_rgba8){
+                (uint8_t)((157+96*cos(hue))*light),
+                (uint8_t)((157+96*cos(hue-120*rad))*light),
+                (uint8_t)((157+96*cos(hue+120*rad))*light),255};
         }
     }
     fb->palette_dirty = 1;
+}
+
+static void natural_palette(fractus_framebuffer *fb, int leaves, int palette)
+{
+    /* Background, bark, new shoots and two contrasting leaf colours. */
+    static const fractus_color_rgba8 seasons[][5] = {
+        [HONDA_SUMMER] = {{244,241,222,255},{100,55,30,255},{43,139,64,255},{53,122,47,255},{99,164,47,255}},
+        [HONDA_SPRING] = {{244,249,230,255},{107,73,49,255},{118,176,49,255},{85,163,58,255},{175,202,58,255}},
+        [HONDA_AUTUMN] = {{254,238,206,255},{96,50,33,255},{196,83,20,255},{183,49,21,255},{206,145,28,255}},
+        [HONDA_WINTER] = {{222,232,245,255},{55,52,68,255},{78,120,153,255},{87,137,160,255},{153,184,207,255}}
+    };
+    const fractus_color_rgba8 *colors = seasons[palette];
+    fb->palette.entries[0] = colors[0];
+    for (int band = 0; band < 15; ++band) {
+        int leaf = leaves && band >= 12;
+        double t = leaf ? (band-12)/2.0 : fmax(0,(band-5)/9.0);
+        fractus_color_rgba8 a = colors[leaf ? 3 : 1], b = colors[leaf ? 4 : 2];
+        for (int i = 0; i < 16; ++i) {
+            double light = .55+.045*i;
+            fb->palette.entries[16+band*16+i] = (fractus_color_rgba8){
+                (uint8_t)((a.r+(b.r-a.r)*t)*light), (uint8_t)((a.g+(b.g-a.g)*t)*light),
+                (uint8_t)((a.b+(b.b-a.b)*t)*light),255};
+        }
+    }
+    fb->palette_dirty = 1;
+}
+
+static uint8_t shade_index(const camera *c, int band, int shade)
+{
+    return (uint8_t)(c->generations ? 16+12*band+shade*11/15 : 16+16*band+shade);
 }
 
 /* Intersect each scanline with the branch's expanded centreline. Clamp
@@ -184,7 +214,7 @@ static void stroke(camera *c, vec a, vec b, double radius, int band)
                 c->depth[k] = (float)z;
             }
             int shade = (int)fmax(0,fmin(15,4+8*nz-5*(rx+ry)/r));
-            c->fb->index_pixels[(size_t)y*c->fb->pitch_pixels+x] = (uint8_t)(16+16*band+shade);
+            c->fb->index_pixels[(size_t)y*c->fb->pitch_pixels+x] = shade_index(c,band,shade);
         }
     }
 }
@@ -208,7 +238,11 @@ static void blade(camera *c, vec base, vec along, vec across, int band)
             double t = ((x-a.x)*v.y-(y-a.y)*v.x)/det;
             if (t <= 0 || t >= 1) continue;
             double s = ((y-a.y)*u.x-(x-a.x)*u.y)/det;
-            if (fabs(s) > 4*t*(1-t)) continue;
+            double profile = 4*t*(1-t);
+            if (c->leaf_shape == HONDA_OVAL) profile = sqrt(profile);
+            if (c->leaf_shape == HONDA_LOBED)
+                profile *= .76-.24*cos(6*360*rad*t);
+            if (fabs(s) > profile) continue;
             if (c->depth) {
                 size_t k = (size_t)y*c->fb->size.width+x;
                 double z = a.z+t*u.z+s*v.z;
@@ -216,7 +250,7 @@ static void blade(camera *c, vec base, vec along, vec across, int band)
                 c->depth[k] = (float)z;
             }
             int shade = fabs(s) < .05 ? 15 : (s > 0 ? 9 : 4)+(int)(5*t);
-            c->fb->index_pixels[(size_t)y*c->fb->pitch_pixels+x] = (uint8_t)(16+16*band+shade);
+            c->fb->index_pixels[(size_t)y*c->fb->pitch_pixels+x] = shade_index(c,band,shade);
         }
     }
 }
@@ -232,7 +266,7 @@ static void foliage(camera *c, const branch *b, double radius, double age, uint3
            without changing the branch generator's random sequence. */
         if (age*256 > ((index*137u) & 255u)) {
             vec tip = project(c,b->b);
-            stroke(c,tip,tip,.8,12+(int)(index%3));
+            stroke(c,tip,tip,.8,c->generations ? b->order : 12+(int)(index%3));
         }
         return;
     }
@@ -245,11 +279,12 @@ static void foliage(camera *c, const branch *b, double radius, double age, uint3
         double roll = (index%360)*rad;
         side = combine(side,cos(roll),cross(axis,side),sin(roll));
     }
+    double width = size*(c->leaf_shape == HONDA_OVAL ? .35 : c->leaf_shape == HONDA_LOBED ? .44 : .24);
     for (int sign = -1; sign <= 1; sign += 2) {
         double turn = sign*age*.6;
         vec along = combine(axis,size*cos(turn),side,size*sin(turn));
-        vec across = combine(side,.24*size*cos(turn),axis,-.24*size*sin(turn));
-        blade(c,b->b,along,across,sign < 0 ? 12 : 14);
+        vec across = combine(side,width*cos(turn),axis,-width*sin(turn));
+        blade(c,b->b,along,across,c->generations ? b->order : sign < 0 ? 12 : 14);
     }
 }
 
@@ -286,7 +321,10 @@ fractus_status fractus_render_honda(fractus_framebuffer *fb, const fractus_honda
         if (!c.depth) return FRACTUS_STATUS_ERROR;
         for (size_t i = 0; i < n; ++i) c.depth[i] = -INFINITY;
     }
-    if (p->natural) natural_palette(fb,p->leaves);
+    c.leaf_shape = p->leaves;
+    c.generations = p->palette == HONDA_GENERATIONS;
+    if (c.generations) generation_palette(fb);
+    else if (p->palette != HONDA_FRACTUS) natural_palette(fb,p->leaves,p->palette);
     for (uint32_t y = 0; y < fb->size.height; ++y)
         memset(fb->index_pixels+(size_t)y*fb->pitch_pixels,0,fb->size.width);
     double radii[20];
@@ -310,6 +348,7 @@ fractus_status fractus_render_honda(fractus_framebuffer *fb, const fractus_honda
             b.b = combine(b.a,1-fraction,b.b,fraction);
         }
         int band = p->level == 1 ? 0 : (p->leaves ? 9 : 14)*b.order/(p->level-1);
+        if (c.generations) band = b.order;
         stroke(&c,project(&c,b.a),project(&c,b.b),fmax(.71,radii[b.order]*sqrt(fraction)),band);
         if (p->leaves && leaf_age > 0 && b.order == p->level-1)
             foliage(&c,&b,cache->radius,leaf_age,i);

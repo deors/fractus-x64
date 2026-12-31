@@ -444,8 +444,10 @@ static fractus_status save_json(const char *path, const fractus_graphic_metadata
         fprintf(file, "  \"parameters\": {\n");
         save_attractor_window(file, &p->window);
         fprintf(file, "    \"model\": %d, \"level\": %d, \"trunk_width\": %d,\n", p->model,p->level,p->width);
-        fprintf(file, "    \"variation\": %d, \"seed\": %d, \"natural_palette\": %d,\n", p->variation,p->seed,p->natural);
-        fprintf(file, "    \"leaves\": %d, \"growth\": %.17g,\n",p->leaves,p->growth);
+        fprintf(file, "    \"variation\": %d, \"seed\": %d, \"natural_palette\": %d,\n",
+            p->variation,p->seed,p->palette != HONDA_FRACTUS);
+        fprintf(file, "    \"leaves\": %d, \"growth\": %.17g,\n",p->leaves != HONDA_BARE,p->growth);
+        fprintf(file, "    \"color_mode\": %d, \"leaf_shape\": %d,\n",p->palette,p->leaves);
         fprintf(file, "    \"ratio1\": %.17g, \"ratio2\": %.17g, \"divergence\": %.17g,\n",
             p->ratio[0],p->ratio[1],p->divergence);
         fprintf(file, "    \"angle1\": %.17g, \"angle2\": %.17g,\n",p->angle[0],p->angle[1]);
@@ -948,7 +950,7 @@ fractus_status fractus_graphic_metadata_load_json(
         metadata->kind = FRACTUS_GRAPHIC_KIND_HONDA;
         fractus_honda_params *p = &metadata->params.honda;
         const char *keys[] = {"model","level","trunk_width","variation","seed","natural_palette"};
-        int32_t *values[] = {&p->model,&p->level,&p->width,&p->variation,&p->seed,&p->natural};
+        int32_t *values[] = {&p->model,&p->level,&p->width,&p->variation,&p->seed,&p->palette};
         for (int i = 0; i < 6; ++i) {
             double v;
             if (!fractus_json_parse_double(buffer,keys[i],&v) || !(v >= 0 && v <= 999999) || floor(v) != v)
@@ -968,6 +970,17 @@ fractus_status fractus_graphic_metadata_load_json(
             (strstr(buffer,"\"growth\"") && !fractus_json_parse_double(buffer,"growth",&p->growth)))
             return FRACTUS_STATUS_INVALID_ARGUMENT;
         p->leaves = (int32_t)leaves;
+        /* Legacy flags 0/1 correspond to Fractus/summer and bare/lanceolate. */
+        if (p->palette > 1) return FRACTUS_STATUS_INVALID_ARGUMENT;
+        const char *styles[] = {"color_mode","leaf_shape"};
+        int32_t *dest[] = {&p->palette,&p->leaves};
+        for (int i = 0; i < 2; ++i) {
+            double v;
+            if (fractus_json_parse_double(buffer,styles[i],&v)) {
+                if (!(v >= 0 && v <= INT32_MAX) || floor(v) != v) return FRACTUS_STATUS_INVALID_ARGUMENT;
+                *dest[i] = (int32_t)v;
+            }
+        }
         if (!load_attractor_window(buffer,&p->window) || !fractus_honda_valid(p))
             return FRACTUS_STATUS_INVALID_ARGUMENT;
     } else if (strcmp(type_str, "mountains") == 0) {

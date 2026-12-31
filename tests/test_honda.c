@@ -86,11 +86,21 @@ int main(void)
     click(&state,75,169);
     CHECK(d->draft.model == HONDA_SYMPODIAL);
     CHECK(!d->draft.leaves && d->draft.growth == 1);
-    click(&state,65,351);
-    CHECK(d->draft.leaves);
-    click(&state,65,327);
+    CHECK(d->draft.palette == HONDA_SUMMER);
+    const int colors[] = {HONDA_SPRING,HONDA_SUMMER,HONDA_AUTUMN,HONDA_WINTER,HONDA_GENERATIONS,HONDA_FRACTUS};
+    for (int i = 0; i < HONDA_PALETTE_COUNT; ++i) {
+        click(&state,65,269+24*i);
+        CHECK(d->draft.palette == colors[i] && !d->draft.leaves);
+    }
+    click(&state,65,317);
+    click(&state,550,287);
+    CHECK(d->draft.leaves == HONDA_LANCEOLATE);
+    click(&state,450,311);
+    CHECK(d->draft.leaves == HONDA_OVAL);
+    click(&state,450,287);
     CHECK(!d->draft.leaves);
-    click(&state,65,351);
+    click(&state,550,311);
+    CHECK(d->draft.leaves == HONDA_LOBED && d->draft.palette == HONDA_AUTUMN);
     click(&state,395,229);
     CHECK(d->draft.variation == 1 && state.running);
     click(&state,260,443);
@@ -142,7 +152,8 @@ int main(void)
     CHECK(state.view == FRACTUS_APP_VIEW_HONDA_MENU);
     click(&state,75,169);
     CHECK(d->draft.variation == 1 && d->draft.model == HONDA_SYMPODIAL);
-    CHECK(d->draft.leaves && !d->growing && d->draft.growth == 1);
+    CHECK(d->draft.leaves == HONDA_LOBED && d->draft.palette == HONDA_AUTUMN);
+    CHECK(!d->growing && d->draft.growth == 1);
     click(&state,380,443);
     CHECK(state.view == FRACTUS_APP_VIEW_HONDA_MENU);
     click(&state,380,443);
@@ -159,7 +170,7 @@ int main(void)
         size_t lit = 0;
         for (size_t j = 0; j < bytes; ++j) lit += fb->index_pixels[j] != 0;
         CHECK(lit > 500 && lit < bytes/2);
-        p.leaves = 1;
+        p.leaves = HONDA_LANCEOLATE;
         p.growth = 0;
         original = d->cache.branches;
         CHECK(fractus_render_honda(fb,&p,&d->cache,NULL,NULL) == FRACTUS_STATUS_OK);
@@ -170,6 +181,20 @@ int main(void)
         p.growth = 1;
         CHECK(fractus_render_honda(fb,&p,&d->cache,NULL,NULL) == FRACTUS_STATUS_OK);
         CHECK(original == d->cache.branches && memcmp(copy,fb->index_pixels,bytes));
+        for (int shape = HONDA_OVAL; shape <= HONDA_LOBED; ++shape) {
+            memcpy(copy,fb->index_pixels,bytes);
+            p.leaves = shape;
+            CHECK(fractus_render_honda(fb,&p,&d->cache,NULL,NULL) == FRACTUS_STATUS_OK);
+            CHECK(original == d->cache.branches && memcmp(copy,fb->index_pixels,bytes));
+        }
+        for (int mode = HONDA_SPRING; mode <= HONDA_GENERATIONS; ++mode) {
+            fractus_palette before = fb->palette;
+            p.palette = mode;
+            CHECK(fractus_render_honda(fb,&p,&d->cache,NULL,NULL) == FRACTUS_STATUS_OK);
+            CHECK(original == d->cache.branches && memcmp(&before,&fb->palette,sizeof before));
+        }
+        p.palette = colors[i];
+        CHECK(fractus_render_honda(fb,&p,&d->cache,NULL,NULL) == FRACTUS_STATUS_OK);
         memcpy(copy,fb->index_pixels,bytes);
         ++p.seed;
         CHECK(fractus_render_honda(fb,&p,&d->cache,NULL,NULL) == FRACTUS_STATUS_OK);
@@ -186,19 +211,29 @@ int main(void)
         fractus_graphic_metadata saved = {.kind=FRACTUS_GRAPHIC_KIND_HONDA,.width=640,.height=480,.params.honda=p}, loaded;
         CHECK(fractus_graphic_metadata_save_json(path,&saved) == FRACTUS_STATUS_OK);
         CHECK(fractus_graphic_metadata_load_json(path,&loaded) == FRACTUS_STATUS_OK);
-        CHECK(loaded.params.honda.leaves && loaded.params.honda.growth == p.growth);
+        CHECK(loaded.params.honda.leaves == p.leaves && loaded.params.honda.growth == p.growth);
+        CHECK(loaded.params.honda.palette == p.palette);
         CHECK(loaded.kind == saved.kind && loaded.params.honda.seed == p.seed &&
             loaded.params.honda.model == i && loaded.params.honda.variation == 30);
         CHECK(fractus_render_honda(fb,&loaded.params.honda,&d->cache,NULL,NULL) == FRACTUS_STATUS_OK);
         CHECK(!memcmp(copy,fb->index_pixels,bytes));
         if (i == HONDA_SYMMETRIC) {
-            /* Legacy metadata has no leaves or growth fields. */
+            /* Legacy files predate the style selectors, and sometimes growth too. */
             FILE *file = fopen(path,"r");
             CHECK(file);
             char json[4096];
             size_t n = fread(json,1,sizeof json-1,file);
             fclose(file);
             json[n] = 0;
+            char *style = strstr(json,"\"color_mode\"");
+            CHECK(style && strchr(style,'\n'));
+            memmove(style,strchr(style,'\n'),strlen(strchr(style,'\n'))+1);
+            file = fopen(path,"w");
+            CHECK(file);
+            fputs(json,file);
+            fclose(file);
+            CHECK(fractus_graphic_metadata_load_json(path,&loaded) == FRACTUS_STATUS_OK);
+            CHECK(loaded.params.honda.palette == HONDA_SUMMER && loaded.params.honda.leaves == HONDA_LANCEOLATE);
             char *line = strstr(json,"\"leaves\"");
             CHECK(line && strchr(line,'\n'));
             file = fopen(path,"w");
@@ -218,7 +253,7 @@ int main(void)
     fractus_render_progress stop = {cancel_render,NULL};
     CHECK(fractus_render_honda(fb,&p,&d->cache,&stop,NULL) == FRACTUS_STATUS_CANCELLED);
     CHECK(!d->cache.branches);
-    p.natural = 0;
+    p.palette = HONDA_FRACTUS;
     fractus_palette palette = fb->palette;
     CHECK(fractus_render_honda(fb,&p,&d->cache,NULL,NULL) == FRACTUS_STATUS_OK);
     CHECK(!memcmp(&palette,&fb->palette,sizeof palette));
