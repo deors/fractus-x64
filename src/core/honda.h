@@ -9,6 +9,8 @@ typedef struct fractus_honda_params {
     int32_t model, level, width, variation, seed, natural;
     double ratio[2], angle[2], divergence, rotation[3];
     fractus_attractor_window window;
+    int32_t leaves;
+    double growth; /* 0 = germination, 1 = complete tree */
 } fractus_honda_params;
 
 typedef struct fractus_honda_cache {

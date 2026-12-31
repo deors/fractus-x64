@@ -104,6 +104,15 @@ static void fractus_app_dispatch_drawing(fractus_app_state *state)
 
         if (k == 27u || (state->playback.active && (k == ' ' || k == 'v' || k == 'V'))) {
             has_assigned_action = 1;
+        } else if (state->view == FRACTUS_APP_VIEW_HONDA && (k == 'a' || k == 'A')) {
+            has_assigned_action = 1;
+            if (!state->ui.key_press_repeat) {
+                fractus_honda_dialog *d = &state->honda;
+                if (d->draft.growth >= 1) d->draft.growth = 0;
+                d->growing = !d->growing;
+                d->last_growth_ms = fractus_platform_get_ticks_ms(&state->platform);
+                state->attractor_needs_render = 1;
+            }
         } else if (state->view == FRACTUS_APP_VIEW_ATTRACTOR_2D &&
                    state->attractor_selected_method == FRACTUS_APP_ATTRACTOR_METHOD_DUFFING &&
                    !state->duffing_params.continuous && (k == 'p' || k == 'P')) {
@@ -298,8 +307,11 @@ static void fractus_app_dispatch_drawing(fractus_app_state *state)
 
 static void fractus_app_transition(fractus_app_state *state, fractus_app_view previous_view)
 {
-    if (previous_view == FRACTUS_APP_VIEW_HONDA && state->view != previous_view)
+    if (previous_view == FRACTUS_APP_VIEW_HONDA && state->view != previous_view) {
+        state->honda.growing = 0;
+        state->honda.draft.growth = 1;
         fractus_honda_clear(&state->honda.cache);
+    }
     if (state->view == FRACTUS_APP_VIEW_MOUNTAIN_CONFIG && previous_view != state->view)
         fractus_mountains_open(&state->mountains);
     if (previous_view == FRACTUS_APP_VIEW_ATTRACTOR_2D && state->view != previous_view) {

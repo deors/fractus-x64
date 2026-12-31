@@ -10,12 +10,12 @@ static const double rad = 0.017453292519943295;
 fractus_honda_params fractus_honda_preset(int model)
 {
     static const fractus_honda_params presets[] = {
-        {HONDA_SYMMETRIC, 12, 14, 0, 1, 1, {.72,.72}, {-28,28}, 0, {0}, {0}},
-        {HONDA_ASYMMETRIC, 13, 16, 0, 1, 1, {.78,.65}, {-19,39}, 0, {0}, {0}},
-        {HONDA_SHRUB, 12, 12, 0, 1, 1, {.75,.76}, {-51,47}, 0, {0}, {0}},
-        {HONDA_MONOPODIAL, 14, 18, 0, 1, 1, {.90,.62}, {0,48}, 137.5, {12,25,0}, {0}},
-        {HONDA_SYMPODIAL, 13, 18, 0, 1, 1, {.77,.76}, {-29,34}, 90, {15,25,0}, {0}},
-        {HONDA_BUSH, 13, 14, 0, 1, 1, {.78,.79}, {-54,52}, 110, {18,20,0}, {0}}
+        {HONDA_SYMMETRIC, 12, 14, 0, 1, 1, {.72,.72}, {-28,28}, 0, {0}, {0}, 0, 1},
+        {HONDA_ASYMMETRIC, 13, 16, 0, 1, 1, {.78,.65}, {-19,39}, 0, {0}, {0}, 0, 1},
+        {HONDA_SHRUB, 12, 12, 0, 1, 1, {.75,.76}, {-51,47}, 0, {0}, {0}, 0, 1},
+        {HONDA_MONOPODIAL, 14, 18, 0, 1, 1, {.90,.62}, {0,48}, 137.5, {12,25,0}, {0}, 0, 1},
+        {HONDA_SYMPODIAL, 13, 18, 0, 1, 1, {.77,.76}, {-29,34}, 90, {15,25,0}, {0}, 0, 1},
+        {HONDA_BUSH, 13, 14, 0, 1, 1, {.78,.79}, {-54,52}, 110, {18,20,0}, {0}, 0, 1}
     };
     return presets[(unsigned)model < HONDA_COUNT ? model : 0];
 }
@@ -24,7 +24,8 @@ int fractus_honda_valid(const fractus_honda_params *p)
 {
     if (!p || (unsigned)p->model >= HONDA_COUNT || p->level < 1 || p->level > 20 ||
         p->width < 1 || p->width > 100 || (unsigned)p->variation > 100 ||
-        (unsigned)p->seed > 999999 || (unsigned)p->natural > 1 ||
+        (unsigned)p->seed > 999999 || (unsigned)p->natural > 1 || (unsigned)p->leaves > 1 ||
+        !(p->growth >= 0 && p->growth <= 1) ||
         !(p->divergence >= 0 && p->divergence <= 360)) return 0;
     for (int i = 0; i < 2; ++i)
         if (!(p->ratio[i] >= .1 && p->ratio[i] <= .99 && fabs(p->angle[i]) <= 90)) return 0;
@@ -134,7 +135,7 @@ static vec project(const camera *c, vec v)
         (c->window.ymax-dot(q,c->v))*c->sy, dot(q,c->normal)};
 }
 
-static void natural_palette(fractus_framebuffer *fb)
+static void natural_palette(fractus_framebuffer *fb, int leaves)
 {
     fb->palette.entries[0] = (fractus_color_rgba8){244,241,222,255};
     for (int band = 0; band < 15; ++band) {
@@ -144,6 +145,10 @@ static void natural_palette(fractus_framebuffer *fb)
             fb->palette.entries[16+band*16+i] = (fractus_color_rgba8){
                 (uint8_t)((100-43*green)*light), (uint8_t)((55+84*green)*light),
                 (uint8_t)((30+34*green)*light),255};
+            if (leaves && band >= 12)
+                fb->palette.entries[16+band*16+i] = (fractus_color_rgba8){
+                    (uint8_t)((53+23*(band-12))*light), (uint8_t)((122+21*(band-12))*light),
+                    (uint8_t)(47*light),255};
         }
     }
     fb->palette_dirty = 1;
@@ -184,6 +189,70 @@ static void stroke(camera *c, vec a, vec b, double radius, int band)
     }
 }
 
+/* Project the blade and its midrib from the same local plane as the twig.
+   The signed transverse coordinate shades the two sides of the fold. */
+static void blade(camera *c, vec base, vec along, vec across, int band)
+{
+    vec a = project(c,base);
+    vec u = combine(project(c,combine(base,1,along,1)),1,a,-1);
+    vec v = combine(project(c,combine(base,1,across,1)),1,a,-1);
+    double det = u.x*v.y-u.y*v.x;
+    if (fabs(det) < .15) return;
+    double left = a.x+fmin(0,u.x)-fabs(v.x), right = a.x+fmax(0,u.x)+fabs(v.x);
+    double top = a.y+fmin(0,u.y)-fabs(v.y), bottom = a.y+fmax(0,u.y)+fabs(v.y);
+    if (right < 0 || bottom < 0 || left >= c->fb->size.width || top >= c->fb->size.height) return;
+    int xmax = (int)fmin(right,c->fb->size.width-1);
+    int ymax = (int)fmin(bottom,c->fb->size.height-1);
+    for (int y = (int)ceil(fmax(0,top)); y <= ymax; ++y) {
+        for (int x = (int)ceil(fmax(0,left)); x <= xmax; ++x) {
+            double t = ((x-a.x)*v.y-(y-a.y)*v.x)/det;
+            if (t <= 0 || t >= 1) continue;
+            double s = ((y-a.y)*u.x-(x-a.x)*u.y)/det;
+            if (fabs(s) > 4*t*(1-t)) continue;
+            if (c->depth) {
+                size_t k = (size_t)y*c->fb->size.width+x;
+                double z = a.z+t*u.z+s*v.z;
+                if (z < c->depth[k]) continue;
+                c->depth[k] = (float)z;
+            }
+            int shade = fabs(s) < .05 ? 15 : (s > 0 ? 9 : 4)+(int)(5*t);
+            c->fb->index_pixels[(size_t)y*c->fb->pitch_pixels+x] = (uint8_t)(16+16*band+shade);
+        }
+    }
+}
+
+static void foliage(camera *c, const branch *b, double radius, double age, uint32_t index)
+{
+    vec axis = combine(b->b,1,b->a,-1);
+    double length = sqrt(dot(axis,axis));
+    if (length == 0) return;
+    double size = age*fmin(radius*.10,length*1.6);
+    if (size*fmax(c->sx,c->sy) < 2) {
+        /* A subpixel pair becomes a single bud. Stagger its appearance
+           without changing the branch generator's random sequence. */
+        if (age*256 > ((index*137u) & 255u)) {
+            vec tip = project(c,b->b);
+            stroke(c,tip,tip,.8,12+(int)(index%3));
+        }
+        return;
+    }
+    axis = combine(axis,1/length,axis,0);
+    vec side = {axis.z,0,-axis.x};
+    if (c->depth) {
+        vec ref = fabs(axis.z) < .9 ? (vec){0,0,1} : (vec){1,0,0};
+        side = cross(axis,ref);
+        side = combine(side,1/sqrt(dot(side,side)),side,0);
+        double roll = (index%360)*rad;
+        side = combine(side,cos(roll),cross(axis,side),sin(roll));
+    }
+    for (int sign = -1; sign <= 1; sign += 2) {
+        double turn = sign*age*.6;
+        vec along = combine(axis,size*cos(turn),side,size*sin(turn));
+        vec across = combine(side,.24*size*cos(turn),axis,-.24*size*sin(turn));
+        blade(c,b->b,along,across,sign < 0 ? 12 : 14);
+    }
+}
+
 fractus_status fractus_render_honda(fractus_framebuffer *fb, const fractus_honda_params *p,
     fractus_honda_cache *cache, const fractus_render_progress *progress, fractus_attractor_window *visible)
 {
@@ -197,7 +266,8 @@ fractus_status fractus_render_honda(fractus_framebuffer *fb, const fractus_honda
     camera c = {.fb=fb, .window=p->window, .u={1,0,0}, .v={0,0,1},
         .centre={cache->centre[0],cache->centre[1],cache->centre[2]}};
     if (!c.window.enabled) {
-        double scale = fmin(w,h)*.47/(cache->radius*(1+p->width/1000.0));
+        double margin = fmax(p->width/1000.0,p->leaves ? .1 : 0);
+        double scale = fmin(w,h)*.47/(cache->radius*(1+margin));
         c.window = (fractus_attractor_window){1,-w/(2*scale),w/(2*scale),-h/(2*scale),h/(2*scale)};
     }
     c.sx = w/(c.window.xmax-c.window.xmin);
@@ -216,21 +286,33 @@ fractus_status fractus_render_honda(fractus_framebuffer *fb, const fractus_honda
         if (!c.depth) return FRACTUS_STATUS_ERROR;
         for (size_t i = 0; i < n; ++i) c.depth[i] = -INFINITY;
     }
-    if (p->natural) natural_palette(fb);
+    if (p->natural) natural_palette(fb,p->leaves);
     for (uint32_t y = 0; y < fb->size.height; ++y)
         memset(fb->index_pixels+(size_t)y*fb->pitch_pixels,0,fb->size.width);
     double radii[20];
     radii[0] = p->width*cache->radius*fmin(c.sx,c.sy)/1000;
     for (int i = 1; i < p->level; ++i) radii[i] = radii[i-1]/sqrt(2);
     uint32_t total = (1u<<p->level)-1;
+    /* Preorder storage lets us skip descendants until their parent is complete. */
+    double stage = p->growth*p->level*(p->leaves ? 1.25 : 1);
+    double leaf_age = fmax(0,p->growth*5-4);
+    uint32_t visited = 0;
     for (uint32_t i = 0; i < total; ++i) {
-        if (!(i % 1024) && fractus_render_progress_report(progress,total+i,2*total)) {
+        if (!(visited++ % 1024) && fractus_render_progress_report(progress,total+i,2*total)) {
             status = FRACTUS_STATUS_CANCELLED;
             break;
         }
         branch b = cache->branches[i];
-        int band = p->level == 1 ? 0 : 14*b.order/(p->level-1);
-        stroke(&c,project(&c,b.a),project(&c,b.b),fmax(.71,radii[b.order]),band);
+        double fraction = fmin(1,stage-b.order);
+        if (fraction < 1) {
+            i += (1u << (p->level-b.order))-2;
+            if (fraction <= 0) continue;
+            b.b = combine(b.a,1-fraction,b.b,fraction);
+        }
+        int band = p->level == 1 ? 0 : (p->leaves ? 9 : 14)*b.order/(p->level-1);
+        stroke(&c,project(&c,b.a),project(&c,b.b),fmax(.71,radii[b.order]*sqrt(fraction)),band);
+        if (p->leaves && leaf_age > 0 && b.order == p->level-1)
+            foliage(&c,&b,cache->radius,leaf_age,i);
     }
     free(c.depth);
     if (visible) *visible = c.window;

@@ -191,6 +191,19 @@ void fractus_app_draw_projection(fractus_app_state *state, fractus_drawing_frame
     }
     if (spatial_terrain && was_dragging && (!state->flow_dragging || frame->render_save_next_graphic))
         state->attractor_needs_render = 1;
+    if (honda && state->honda.growing) {
+        fractus_honda_dialog *d = &state->honda;
+        uint64_t now = fractus_platform_get_ticks_ms(&state->platform);
+        uint64_t elapsed = now - d->last_growth_ms;
+        if (state->attractor_panning || state->zone_selection.active || frame->render_save_next_graphic) {
+            d->last_growth_ms = now;
+        } else if (elapsed >= 16) {
+            d->last_growth_ms = now;
+            tree.growth = d->draft.growth = fmin(1,tree.growth + elapsed / 8000.0);
+            d->growing = tree.growth < 1;
+            state->attractor_needs_render = 1;
+        }
+    }
     if (spatial_tree) {
         tree.rotation[0] = state->flow_camera.rot_x;
         tree.rotation[1] = state->flow_camera.rot_y;
@@ -331,8 +344,10 @@ void fractus_app_draw_projection(fractus_app_state *state, fractus_drawing_frame
                 (void)fractus_app_draw_drawing_footer_ex(
                     &state->zone_overlay_framebuffer,
                     &state->fonts,
-                    spatial_tree || spatial_curve || spatial_terrain ? "ESC: menú - Izq: girar - Der: desplazar - S: zona - rueda: zoom - X/Z: historial\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información"
-                    : honda || is_curve || mountains ? "ESC: menú - Arrastre derecho: desplazar - S: zona - rueda: zoom - X/Z: historial\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información"
+                    spatial_tree ? "ESC: menú - A: crecer/pausar - Izq: girar - Der: desplazar - S: zona - rueda: zoom - X/Z: historial\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información"
+                    : honda ? "ESC: menú - A: crecer/pausar - Der: desplazar - S: zona - rueda: zoom - X/Z: historial\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información"
+                    : spatial_curve || spatial_terrain ? "ESC: menú - Izq: girar - Der: desplazar - S: zona - rueda: zoom - X/Z: historial\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información"
+                    : is_curve || mountains ? "ESC: menú - Arrastre derecho: desplazar - S: zona - rueda: zoom - X/Z: historial\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información"
                     : duffing && !current.continuous ?
                     "ESC: menú - A: estela - P: animar/pausar fase - Der: desplazar - S: zona - rueda: zoom - X/Z: historial\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información"
                     : is_map ? "ESC: menú - A: estela - Arrastre derecho: desplazar - S: zona - rueda: zoom - X/Z: historial\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información"

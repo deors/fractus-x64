@@ -26,6 +26,9 @@ static const fractus_rect_i32 axes = {169,299,104,98};
 static const fractus_ui_radio_option palettes[] = {
     {{31,239,110,20},"Natural"}, {{31,263,110,20},"Actual de Fractus"}
 };
+static const fractus_ui_radio_option foliage[] = {
+    {{31,317,110,20},"Sin hojas"}, {{31,341,110,20},"Con hojas"}
+};
 
 static void set_field(fractus_honda_dialog *d, int i, double value)
 {
@@ -94,7 +97,7 @@ static int rotate(fractus_honda_dialog *d, fractus_ui_context *ui)
 fractus_status fractus_app_honda(fractus_honda_dialog *d, fractus_framebuffer *fb,
     const fractus_font_library *fonts, fractus_ui_context *ui, fractus_app_view *view)
 {
-    enum { DRAW, CANCEL, MODELS, COLORS=MODELS+HONDA_COUNT, STEPS=COLORS+2 };
+    enum { DRAW, CANCEL, MODELS, COLORS=MODELS+HONDA_COUNT, LEAVES=COLORS+2, STEPS=LEAVES+2 };
     int configuring = *view == FRACTUS_APP_VIEW_HONDA_CONFIG;
     fractus_honda_params *p = &d->draft;
     int spatial = p->model >= HONDA_MONOPODIAL;
@@ -111,7 +114,10 @@ fractus_status fractus_app_honda(fractus_honda_dialog *d, fractus_framebuffer *f
     if (configuring) {
         for (int i = 0; i < HONDA_COUNT; ++i)
             if (i != p->model) options[MODELS+i].bounds = (fractus_rect_i32){0};
-        for (int i = 0; i < 2; ++i) options[COLORS+i].bounds = palettes[i].bounds;
+        for (int i = 0; i < 2; ++i) {
+            options[COLORS+i].bounds = palettes[i].bounds;
+            options[LEAVES+i].bounds = foliage[i].bounds;
+        }
     } else options[DRAW].bounds = (fractus_rect_i32){0};
     fractus_ui_stepper controls[9];
     for (int i = 0; i < rows; ++i) {
@@ -146,7 +152,8 @@ fractus_status fractus_app_honda(fractus_honda_dialog *d, fractus_framebuffer *f
     if (fractus_ui_draw_group_box(fb,fonts,21,223,151,293,8,0,"Paleta") != FRACTUS_STATUS_OK ||
         fractus_ui_draw_group_box(fb,fonts,21,301,151,407,8,0,"Ramificación") != FRACTUS_STATUS_OK ||
         fractus_ui_draw_group_box(fb,fonts,159,47,420,407,8,0,"Parámetros del modelo") != FRACTUS_STATUS_OK ||
-        fractus_ui_draw_radio_list(fb,fonts,palettes,2,!p->natural,active-COLORS) != FRACTUS_STATUS_OK)
+        fractus_ui_draw_radio_list(fb,fonts,palettes,2,!p->natural,active-COLORS) != FRACTUS_STATUS_OK ||
+        fractus_ui_draw_radio_list(fb,fonts,foliage,2,p->leaves,active-LEAVES) != FRACTUS_STATUS_OK)
         return FRACTUS_STATUS_ERROR;
     char count[40];
     unsigned segments = (1u<<p->level)-1;
@@ -155,13 +162,11 @@ fractus_status fractus_app_honda(fractus_honda_dialog *d, fractus_framebuffer *f
     else if (segments >= 1000)
         snprintf(count,sizeof count,"%u.%03u tramos",segments/1000,segments%1000);
     else snprintf(count,sizeof count,"%u %s",segments,segments == 1 ? "tramo" : "tramos");
-    fractus_ui_draw_text_left(fb,fonts,FRACTUS_FONT_SMALL,31,317,7,count);
-    fractus_ui_draw_text_left(fb,fonts,FRACTUS_FONT_SMALL,31,341,0,"Longitud relativa");
-    fractus_ui_draw_text_left(fb,fonts,FRACTUS_FONT_SMALL,31,357,0,"a la rama madre");
-    fractus_ui_draw_text_left(fb,fonts,FRACTUS_FONT_SMALL,31,373,0,"(0.10-0.99)");
+    fractus_ui_draw_text_left(fb,fonts,FRACTUS_FONT_SMALL,31,369,7,count);
+    fractus_ui_draw_text_left(fb,fonts,FRACTUS_FONT_SMALL,31,386,0,"Longitud (0.10-0.99)");
     fractus_ui_draw_text_centered(fb,fonts,FRACTUS_FONT_SMALL,320,415,d->error ? 4 : 0,
         d->error ? "Revisa los valores del modelo." :
-        "Con variación cero se obtiene el modelo geométrico. La semilla permite repetir la variación.");
+        "Pulsa A en el dibujo para iniciar, pausar o reanudar el crecimiento.");
     if (spatial) fractus_app_draw_3d_axes(fb,fonts,axes,p->rotation[0],p->rotation[1],p->rotation[2],1);
     int editing = 0;
     if (fractus_attractor_panel_draw(&d->panel,fb,fonts,ui,active-panel,
@@ -201,6 +206,7 @@ fractus_status fractus_app_honda(fractus_honda_dialog *d, fractus_framebuffer *f
     else if (selected >= STEPS) {
         int i = (selected-STEPS)/2;
         d->error = fractus_ui_stepper_apply(&controls[i],(selected-STEPS)%2) != FRACTUS_STATUS_OK || !read_fields(d);
-    } else if (selected >= COLORS) p->natural = selected == COLORS;
+    } else if (selected >= LEAVES) p->leaves = selected - LEAVES;
+    else if (selected >= COLORS) p->natural = selected == COLORS;
     return FRACTUS_STATUS_OK;
 }

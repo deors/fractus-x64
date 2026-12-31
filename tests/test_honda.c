@@ -85,6 +85,12 @@ int main(void)
     click(&state,100,140);
     click(&state,75,169);
     CHECK(d->draft.model == HONDA_SYMPODIAL);
+    CHECK(!d->draft.leaves && d->draft.growth == 1);
+    click(&state,65,351);
+    CHECK(d->draft.leaves);
+    click(&state,65,327);
+    CHECK(!d->draft.leaves);
+    click(&state,65,351);
     click(&state,395,229);
     CHECK(d->draft.variation == 1 && state.running);
     click(&state,260,443);
@@ -94,6 +100,21 @@ int main(void)
     CHECK(state.running && state.present_is_drawing && state.zoom_history.count == 1 && d->cache.branches);
     fractus_framebuffer *fb = &state.core.drawing_framebuffer;
     struct honda_branch *original = d->cache.branches;
+    fractus_attractor_window initial = state.attractor_visible;
+    press_key(&state,'a');
+    CHECK(d->growing && d->draft.growth < .1);
+    d->last_growth_ms -= 3200;
+    fractus_ui_begin_frame(&state.ui);
+    fractus_app_dispatch(&state);
+    CHECK(d->draft.growth >= .4 && d->draft.growth < .6);
+    press_key(&state,'A');
+    double paused = d->draft.growth;
+    CHECK(!d->growing);
+    fractus_ui_begin_frame(&state.ui);
+    fractus_app_dispatch(&state);
+    CHECK(d->draft.growth == paused);
+    press_key(&state,'a');
+    CHECK(d->growing && d->draft.growth >= paused);
     fractus_ui_begin_frame(&state.ui);
     state.ui.buttons_down.left = state.ui.press_pending = state.ui.press_event.buttons.left = 1;
     state.ui.press_event.position = (fractus_point_i32){100,100};
@@ -106,6 +127,13 @@ int main(void)
     state.ui.release_event.position = state.ui.pointer_position;
     fractus_app_dispatch(&state);
     CHECK(!state.flow_dragging && d->cache.branches == original);
+    d->last_growth_ms -= 8000;
+    fractus_ui_begin_frame(&state.ui);
+    fractus_app_dispatch(&state);
+    CHECK(!d->growing && d->draft.growth == 1 && d->cache.branches == original);
+    CHECK(state.attractor_visible.xmin == initial.xmin && state.attractor_visible.ymax == initial.ymax);
+    press_key(&state,'A');
+    CHECK(d->growing && d->draft.growth < .1);
     press_key(&state,'m');
     CHECK(state.graphic_metadata_panel_visible);
     press_key(&state,FRACTUS_PLATFORM_KEY_ESCAPE);
@@ -114,6 +142,7 @@ int main(void)
     CHECK(state.view == FRACTUS_APP_VIEW_HONDA_MENU);
     click(&state,75,169);
     CHECK(d->draft.variation == 1 && d->draft.model == HONDA_SYMPODIAL);
+    CHECK(d->draft.leaves && !d->growing && d->draft.growth == 1);
     click(&state,380,443);
     CHECK(state.view == FRACTUS_APP_VIEW_HONDA_MENU);
     click(&state,380,443);
@@ -130,11 +159,23 @@ int main(void)
         size_t lit = 0;
         for (size_t j = 0; j < bytes; ++j) lit += fb->index_pixels[j] != 0;
         CHECK(lit > 500 && lit < bytes/2);
+        p.leaves = 1;
+        p.growth = 0;
+        original = d->cache.branches;
+        CHECK(fractus_render_honda(fb,&p,&d->cache,NULL,NULL) == FRACTUS_STATUS_OK);
+        for (size_t j = 0; j < bytes; ++j) CHECK(!fb->index_pixels[j]);
+        p.growth = .8;
+        CHECK(fractus_render_honda(fb,&p,&d->cache,NULL,NULL) == FRACTUS_STATUS_OK);
+        memcpy(copy,fb->index_pixels,bytes);
+        p.growth = 1;
+        CHECK(fractus_render_honda(fb,&p,&d->cache,NULL,NULL) == FRACTUS_STATUS_OK);
+        CHECK(original == d->cache.branches && memcmp(copy,fb->index_pixels,bytes));
         memcpy(copy,fb->index_pixels,bytes);
         ++p.seed;
         CHECK(fractus_render_honda(fb,&p,&d->cache,NULL,NULL) == FRACTUS_STATUS_OK);
         CHECK(!memcmp(copy,fb->index_pixels,bytes));
         p.variation = 30;
+        p.growth = .9375;
         CHECK(fractus_render_honda(fb,&p,&d->cache,NULL,NULL) == FRACTUS_STATUS_OK);
         CHECK(memcmp(copy,fb->index_pixels,bytes));
         memcpy(copy,fb->index_pixels,bytes);
@@ -145,10 +186,30 @@ int main(void)
         fractus_graphic_metadata saved = {.kind=FRACTUS_GRAPHIC_KIND_HONDA,.width=640,.height=480,.params.honda=p}, loaded;
         CHECK(fractus_graphic_metadata_save_json(path,&saved) == FRACTUS_STATUS_OK);
         CHECK(fractus_graphic_metadata_load_json(path,&loaded) == FRACTUS_STATUS_OK);
+        CHECK(loaded.params.honda.leaves && loaded.params.honda.growth == p.growth);
         CHECK(loaded.kind == saved.kind && loaded.params.honda.seed == p.seed &&
             loaded.params.honda.model == i && loaded.params.honda.variation == 30);
         CHECK(fractus_render_honda(fb,&loaded.params.honda,&d->cache,NULL,NULL) == FRACTUS_STATUS_OK);
         CHECK(!memcmp(copy,fb->index_pixels,bytes));
+        if (i == HONDA_SYMMETRIC) {
+            /* Legacy metadata has no leaves or growth fields. */
+            FILE *file = fopen(path,"r");
+            CHECK(file);
+            char json[4096];
+            size_t n = fread(json,1,sizeof json-1,file);
+            fclose(file);
+            json[n] = 0;
+            char *line = strstr(json,"\"leaves\"");
+            CHECK(line && strchr(line,'\n'));
+            file = fopen(path,"w");
+            CHECK(file);
+            *line = 0;
+            fputs(json,file);
+            fputs(strchr(line+1,'\n'),file);
+            fclose(file);
+            CHECK(fractus_graphic_metadata_load_json(path,&loaded) == FRACTUS_STATUS_OK);
+            CHECK(!loaded.params.honda.leaves && loaded.params.honda.growth == 1);
+        }
         remove(path);
     }
     free(copy);
@@ -166,6 +227,9 @@ int main(void)
     CHECK(fractus_render_honda(fb,&p,&d->cache,NULL,NULL) == FRACTUS_STATUS_OK);
     CHECK(original == d->cache.branches);
     for (size_t j = 0; j < bytes; ++j) CHECK(!fb->index_pixels[j]);
+    p.growth = 1.1;
+    CHECK(!fractus_honda_valid(&p));
+    p.growth = 1;
     p.level = 21;
     CHECK(!fractus_honda_valid(&p));
     fractus_honda_clear(&d->cache);

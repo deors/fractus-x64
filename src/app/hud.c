@@ -947,6 +947,8 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
         snprintf(lines[line_count++],sizeof lines[0],"Longitudes relativas: %.2f y %.2f",p->ratio[0],p->ratio[1]);
         snprintf(lines[line_count++],sizeof lines[0],"Ángulos: %.1f y %.1f",p->angle[0],p->angle[1]);
         snprintf(lines[line_count++],sizeof lines[0],"Variación: %d %% | Semilla: %d",p->variation,p->seed);
+        snprintf(lines[line_count++],sizeof lines[0],"%s | Crecimiento: %.1f %%",
+            p->leaves ? "Con hojas" : "Sin hojas",100*p->growth);
         if (spatial) {
             snprintf(lines[line_count++],sizeof lines[0],"Divergencia: %.1f",p->divergence);
             snprintf(lines[line_count++],sizeof lines[0],rotation_format,p->rotation[0],p->rotation[1],p->rotation[2]);

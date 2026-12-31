@@ -9,6 +9,8 @@ typedef struct fractus_honda_dialog {
     fractus_attractor_panel panel;
     fractus_ui_numeric_field fields[12];
     int dragging, error;
+    int growing;
+    uint64_t last_growth_ms;
     fractus_point_i32 origin;
     double start[3];
 } fractus_honda_dialog;

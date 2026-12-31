@@ -445,6 +445,7 @@ static fractus_status save_json(const char *path, const fractus_graphic_metadata
         save_attractor_window(file, &p->window);
         fprintf(file, "    \"model\": %d, \"level\": %d, \"trunk_width\": %d,\n", p->model,p->level,p->width);
         fprintf(file, "    \"variation\": %d, \"seed\": %d, \"natural_palette\": %d,\n", p->variation,p->seed,p->natural);
+        fprintf(file, "    \"leaves\": %d, \"growth\": %.17g,\n",p->leaves,p->growth);
         fprintf(file, "    \"ratio1\": %.17g, \"ratio2\": %.17g, \"divergence\": %.17g,\n",
             p->ratio[0],p->ratio[1],p->divergence);
         fprintf(file, "    \"angle1\": %.17g, \"angle2\": %.17g,\n",p->angle[0],p->angle[1]);
@@ -959,6 +960,14 @@ fractus_status fractus_graphic_metadata_load_json(
             p->rotation,p->rotation+1,p->rotation+2};
         for (int i = 0; i < 8; ++i)
             if (!fractus_json_parse_double(buffer,names[i],numbers[i])) return FRACTUS_STATUS_INVALID_ARGUMENT;
+        /* Older drawings always contained a finished tree without leaves. */
+        double leaves = 0;
+        p->growth = 1;
+        if ((strstr(buffer,"\"leaves\"") && !fractus_json_parse_double(buffer,"leaves",&leaves)) ||
+            (leaves != 0 && leaves != 1) ||
+            (strstr(buffer,"\"growth\"") && !fractus_json_parse_double(buffer,"growth",&p->growth)))
+            return FRACTUS_STATUS_INVALID_ARGUMENT;
+        p->leaves = (int32_t)leaves;
         if (!load_attractor_window(buffer,&p->window) || !fractus_honda_valid(p))
             return FRACTUS_STATUS_INVALID_ARGUMENT;
     } else if (strcmp(type_str, "mountains") == 0) {
