@@ -74,28 +74,6 @@ fractus_color_rgba8 fractus_app_channel_color(int32_t r, int32_t g, int32_t b)
         (uint8_t)fractus_app_clamp_i32(b, 0, 255));
 }
 
-static const int32_t color_x0 = 135;
-static const int32_t color_y0 = 146;
-
-void fractus_app_init_palette_color_fields(
-    fractus_ui_numeric_field *red_field,
-    fractus_ui_numeric_field *green_field,
-    fractus_ui_numeric_field *blue_field,
-    fractus_color_rgba8 color)
-{
-    const int32_t x0 = color_x0;
-    const int32_t y0 = color_y0;
-    if (red_field != NULL) {
-        (void)fractus_ui_numeric_field_init_int(red_field, fractus_ui_stepper_layout(x0 + 219, y0 + 48, 58, NULL), (int32_t)color.r, 0, 255);
-    }
-    if (green_field != NULL) {
-        (void)fractus_ui_numeric_field_init_int(green_field, fractus_ui_stepper_layout(x0 + 219, y0 + 74, 58, NULL), (int32_t)color.g, 0, 255);
-    }
-    if (blue_field != NULL) {
-        (void)fractus_ui_numeric_field_init_int(blue_field, fractus_ui_stepper_layout(x0 + 219, y0 + 100, 58, NULL), (int32_t)color.b, 0, 255);
-    }
-}
-
 double fractus_app_clamp_f64(double value, double minimum, double maximum)
 {
     if (value < minimum) {

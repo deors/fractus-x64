@@ -20,11 +20,9 @@ foreach(test_name ${TEST_TARGETS})
         fractus_core
     )
 
-    if(test_name STREQUAL "test_ferns" OR test_name STREQUAL "test_honda" OR test_name STREQUAL "test_mountains" OR test_name STREQUAL "test_curves_config" OR test_name STREQUAL "test_attractors_config" OR test_name STREQUAL "test_animation_config" OR test_name STREQUAL "test_julia_playback")
+    if(test_name STREQUAL "test_graphic_palette" OR test_name STREQUAL "test_ferns" OR test_name STREQUAL "test_honda" OR test_name STREQUAL "test_mountains" OR test_name STREQUAL "test_curves_config" OR test_name STREQUAL "test_attractors_config" OR test_name STREQUAL "test_animation_config" OR test_name STREQUAL "test_julia_playback")
         target_link_libraries(${test_name} PRIVATE fractus_app)
         target_compile_definitions(${test_name} PRIVATE FRACTUS_FONT_PATH="${PROJECT_SOURCE_DIR}/fractus.fon")
-    elseif(test_name STREQUAL "test_graphic_palette")
-        target_link_libraries(test_graphic_palette PRIVATE fractus_app)
     elseif(test_name STREQUAL "test_formats")
         target_link_libraries(test_formats PRIVATE fractus_io)
     elseif(test_name STREQUAL "test_stepper")

@@ -146,12 +146,6 @@ double fractus_app_clamp_f64(double value, double minimum, double maximum);
 fractus_color_rgba8 fractus_app_rgb8(uint8_t r, uint8_t g, uint8_t b);
 fractus_color_rgba8 fractus_app_channel_color(int32_t r, int32_t g, int32_t b);
 
-void fractus_app_init_palette_color_fields(
-    fractus_ui_numeric_field *red_field,
-    fractus_ui_numeric_field *green_field,
-    fractus_ui_numeric_field *blue_field,
-    fractus_color_rgba8 color);
-
 void fractus_app_log(const char *message);
 
 fractus_status fractus_app_set_message(

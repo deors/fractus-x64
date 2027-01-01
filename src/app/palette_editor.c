@@ -98,7 +98,13 @@ static fractus_status fractus_app_apply_palette_gradient(
 
 static const fractus_framebuffer *fractus_app_palette_swatch_source = NULL;
 static int fractus_app_palette_swatch_exclude_armed = 0;
-static fractus_rect_i32 fractus_app_palette_swatch_exclude;
+enum {
+    COLOR_WIDTH = 330, COLOR_HEIGHT = 187,
+    COLOR_X = (640 - COLOR_WIDTH) / 2, COLOR_Y = (480 - COLOR_HEIGHT) / 2,
+    COLOR_STEP_RIGHT = COLOR_X + 199, COLOR_FIELD_WIDTH = 48
+};
+static const fractus_rect_i32 color_window = {COLOR_X, COLOR_Y, COLOR_WIDTH, COLOR_HEIGHT};
+static const fractus_rect_i32 color_preview = {COLOR_X + 195, COLOR_Y + 48, 120, 60};
 static int fractus_app_palette_preview_armed = 0;
 static fractus_rect_i32 fractus_app_palette_preview_rect;
 static fractus_color_rgba8 fractus_app_palette_preview_color;
@@ -110,10 +116,17 @@ static int fractus_app_rects_overlap(fractus_rect_i32 a, fractus_rect_i32 b)
         a.y < b.y + b.height && b.y < a.y + a.height;
 }
 
-static void fractus_app_exclude_palette_swatches(fractus_rect_i32 rect)
+static void paint_swatch(fractus_framebuffer *fb, fractus_rect_i32 cell, fractus_color_rgba8 color)
 {
-    fractus_app_palette_swatch_exclude_armed = 1;
-    fractus_app_palette_swatch_exclude = rect;
+    if (!fractus_app_palette_swatch_exclude_armed || !fractus_app_rects_overlap(cell, color_window)) {
+        (void)fractus_graphics_fill_rect_rgba(fb, cell, color);
+        return;
+    }
+    /* A cell can straddle two edges of the editor. Keep both visible strips. */
+    for (int y = cell.y; y < cell.y + cell.height; ++y)
+        for (int x = cell.x; x < cell.x + cell.width; ++x)
+            if (!fractus_ui_point_in_rect((fractus_point_i32){x, y}, color_window))
+                (void)fractus_framebuffer_write_rgba(fb, x, y, color);
 }
 
 void fractus_app_arm_palette_swatches(const fractus_framebuffer *palette_framebuffer)
@@ -152,13 +165,8 @@ void fractus_app_paint_palette_overlay(fractus_framebuffer *framebuffer)
                     FRACTUS_APP_PALETTE_CELL_WIDTH - 2,
                     FRACTUS_APP_PALETTE_CELL_HEIGHT - 2};
 
-                if (color_index < FRACTUS_PALETTE_SIZE &&
-                    !(fractus_app_palette_swatch_exclude_armed &&
-                      fractus_app_rects_overlap(cell, fractus_app_palette_swatch_exclude))) {
-                    (void)fractus_graphics_fill_rect_rgba(
-                        framebuffer,
-                        cell,
-                        fractus_app_palette_swatch_source->palette.entries[color_index]);
+                if (color_index < FRACTUS_PALETTE_SIZE) {
+                    paint_swatch(framebuffer, cell, fractus_app_palette_swatch_source->palette.entries[color_index]);
                 }
                 ++color_index;
             }
@@ -298,8 +306,20 @@ static int fractus_app_palette_back_was_clicked(const fractus_ui_context *ui)
 static const int32_t pal_x0 = 36;
 static const int32_t pal_y0 = 48;
 
-static const int32_t color_x0 = 135;
-static const int32_t color_y0 = 146;
+static fractus_rect_i32 color_field_layout(int channel, fractus_ui_button buttons[2])
+{
+    return fractus_ui_stepper_layout(COLOR_STEP_RIGHT, COLOR_Y + 48 + channel * 26, COLOR_FIELD_WIDTH, buttons);
+}
+
+static void fractus_app_init_palette_color_fields(
+    fractus_ui_numeric_field *red, fractus_ui_numeric_field *green,
+    fractus_ui_numeric_field *blue, fractus_color_rgba8 color)
+{
+    fractus_ui_numeric_field *fields[] = {red, green, blue};
+    int values[] = {color.r, color.g, color.b};
+    for (int i = 0; i < 3; ++i)
+        if (fields[i]) fractus_ui_numeric_field_init_int(fields[i], color_field_layout(i, NULL), values[i], 0, 255);
+}
 
 static fractus_status fractus_app_render_palette_screen(
     fractus_framebuffer *framebuffer,
@@ -361,10 +381,10 @@ static fractus_status fractus_app_render_palette_color_edit(
     size_t entry_count,
     int active_index)
 {
-    const int32_t x0 = color_x0;
-    const int32_t y0 = color_y0;
+    const int32_t x0 = COLOR_X;
+    const int32_t y0 = COLOR_Y;
     char buffer[48];
-    fractus_rect_i32 preview = {x0 + 216, y0 + 48, 140, 60};
+
 
     if (framebuffer == NULL || fonts == NULL || red_field == NULL || green_field == NULL ||
         blue_field == NULL || entries == NULL) {
@@ -379,12 +399,12 @@ static fractus_status fractus_app_render_palette_color_edit(
             "Modificar un color de la paleta",
             "",
             0) != FRACTUS_STATUS_OK ||
-        fractus_ui_draw_window(framebuffer, x0, y0, x0 + 369, y0 + 186) != FRACTUS_STATUS_OK ||
-        fractus_ui_draw_text_centered(framebuffer, fonts, FRACTUS_FONT_ARIAL, x0 + 185, y0 + 4, 15u, "Modificar color") != FRACTUS_STATUS_OK ||
-        fractus_ui_draw_group_box(framebuffer, fonts, x0 + 5, y0 + 32, x0 + 364, y0 + 130, 8u, 0u, buffer) != FRACTUS_STATUS_OK ||
-        fractus_ui_draw_text_centered(framebuffer, fonts, FRACTUS_FONT_SMALL, x0 + 185, y0 + 138, 0u, "Ajuste los canales RGB entre 0 y 255 y pulse Guardar.") != FRACTUS_STATUS_OK ||
-        fractus_graphics_rect(framebuffer, preview, 15u) != FRACTUS_STATUS_OK ||
-        fractus_ui_draw_text_centered(framebuffer, fonts, FRACTUS_FONT_SMALL, x0 + 286, y0 + 114, 0u, "Previsualización") != FRACTUS_STATUS_OK) {
+        fractus_ui_draw_window(framebuffer, x0, y0, x0 + COLOR_WIDTH - 1, y0 + COLOR_HEIGHT - 1) != FRACTUS_STATUS_OK ||
+        fractus_ui_draw_text_centered(framebuffer, fonts, FRACTUS_FONT_ARIAL, x0 + COLOR_WIDTH / 2, y0 + 4, 15u, "Modificar color") != FRACTUS_STATUS_OK ||
+        fractus_ui_draw_group_box(framebuffer, fonts, x0 + 5, y0 + 32, x0 + COLOR_WIDTH - 6, y0 + 130, 8u, 0u, buffer) != FRACTUS_STATUS_OK ||
+        fractus_ui_draw_text_centered(framebuffer, fonts, FRACTUS_FONT_SMALL, x0 + COLOR_WIDTH / 2, y0 + 138, 0u, "Ajuste los canales RGB entre 0 y 255 y pulse Guardar.") != FRACTUS_STATUS_OK ||
+        fractus_graphics_rect(framebuffer, color_preview, 15u) != FRACTUS_STATUS_OK ||
+        fractus_ui_draw_text_centered(framebuffer, fonts, FRACTUS_FONT_SMALL, color_preview.x + color_preview.width / 2, y0 + 114, 0u, "Previsualización") != FRACTUS_STATUS_OK) {
         return FRACTUS_STATUS_ERROR;
     }
 
@@ -446,15 +466,15 @@ static size_t fractus_app_build_palette_color_entries(
     fractus_app_menu_entry *entries,
     size_t capacity)
 {
-    const int32_t x0 = color_x0;
-    const int32_t y0 = color_y0;
-    const int offsets[] = {48, 74, 100};
+    const int32_t x0 = COLOR_X;
+    const int32_t y0 = COLOR_Y;
+    enum { CHANNELS = 3 };
     fractus_app_menu_entry controls[] = {
-        [2 * FRACTUS_APP_ARRAY_COUNT(offsets)] = {FRACTUS_APP_RECT(x0 + 75, y0 + 156, x0 + 175, y0 + 176), 8u, 0u, "Guardar"},
-        {FRACTUS_APP_RECT(x0 + 195, y0 + 156, x0 + 295, y0 + 176), 0u, 15u, "Cancelar"}
+        [2 * CHANNELS] = {FRACTUS_APP_RECT(x0 + 55, y0 + 156, x0 + 155, y0 + 176), 8u, 0u, "Guardar"},
+        {FRACTUS_APP_RECT(x0 + 175, y0 + 156, x0 + 275, y0 + 176), 0u, 15u, "Cancelar"}
     };
-    for (size_t i = 0; i < FRACTUS_APP_ARRAY_COUNT(offsets); ++i) {
-        fractus_ui_stepper_layout(x0 + 219, y0 + offsets[i], 58, &controls[2 * i]);
+    for (int i = 0; i < CHANNELS; ++i) {
+        color_field_layout(i, &controls[2 * i]);
     }
 
     return fractus_app_copy_control_entries(
@@ -731,11 +751,8 @@ fractus_status fractus_app_run_palette_edit_color_view(
 
     if (*view == FRACTUS_APP_VIEW_PALETTE_EDIT_COLOR) {
         fractus_app_set_palette_entry(palette_framebuffer, palette_selected_index, *palette_pending_color);
-        fractus_app_arm_palette_preview(
-            (fractus_rect_i32){color_x0 + 216, color_y0 + 48, 140, 60},
-            *palette_pending_color);
-        /* La ventana del editor ocupa x0..x0+369, y0..y0+186, inclusive. */
-        fractus_app_exclude_palette_swatches((fractus_rect_i32){color_x0, color_y0, 370, 187});
+        fractus_app_arm_palette_preview(color_preview, *palette_pending_color);
+        fractus_app_palette_swatch_exclude_armed = 1;
     }
     fractus_app_arm_palette_swatches(palette_framebuffer);
     return FRACTUS_STATUS_OK;
