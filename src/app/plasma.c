@@ -12,9 +12,9 @@ static void fractus_app_plasma_method_controls(fractus_app_menu_entry entries[5]
     const int32_t x0 = plasma_x0;
     const int32_t y0 = plasma_y0;
     const fractus_app_menu_entry controls[5] = {
-        {FRACTUS_APP_RECT(x0 + 15, y0 + 43, x0 + 114, y0 + 63), 8u, 0u, "Punto medio"},
-        {FRACTUS_APP_RECT(x0 + 135, y0 + 43, x0 + 234, y0 + 63), 8u, 0u, "Brent Mulvey"},
-        {FRACTUS_APP_RECT(x0 + 255, y0 + 43, x0 + 354, y0 + 63), 8u, 0u, "Senoidal"},
+        {FRACTUS_APP_RECT(x0 + 13, y0 + 43, x0 + 120, y0 + 63), 8u, 0u, "Punto medio"},
+        {FRACTUS_APP_RECT(x0 + 131, y0 + 43, x0 + 238, y0 + 63), 8u, 0u, "Brent Mulvey"},
+        {FRACTUS_APP_RECT(x0 + 249, y0 + 43, x0 + 356, y0 + 63), 8u, 0u, "Senoidal"},
         {FRACTUS_APP_RECT(x0 + 75, y0 + 218, x0 + 175, y0 + 238), 8u, 7u, "Dibujar"},
         {FRACTUS_APP_RECT(x0 + 195, y0 + 218, x0 + 295, y0 + 238), 0u, 15u, "Cancelar"}
     };

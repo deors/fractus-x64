@@ -53,7 +53,7 @@ const char *fractus_honda_leaf_name(int shape)
 static void set_field(fractus_honda_dialog *d, int i, double value)
 {
     fractus_rect_i32 r = i < ROT_X ? fractus_ui_stepper_layout(420,FIRST_Y+26*i,60,NULL) :
-        fractus_angle_bounds(i-ROT_X);
+        fractus_angle_bounds(i-ROT_X, 0);
     if (specs[i].precision)
         fractus_ui_numeric_field_init_float(&d->fields[i],r,value,specs[i].min,specs[i].max,specs[i].precision);
     else
@@ -69,7 +69,7 @@ static void select_model(fractus_honda_dialog *d, int model)
     for (int i = 0; i <= ROT_Z; ++i) set_field(d,i,values[i]);
     fractus_attractor_window window = p->window;
     if (!window.enabled) window = (fractus_attractor_window){1,-4,4,-3,3};
-    fractus_attractor_panel_init(&d->panel,window,1,p->projection,PANEL_TOP,PANEL_BOTTOM);
+    fractus_attractor_panel_init(&d->panel,window,1,p->projection,PANEL_TOP,PANEL_BOTTOM, 0);
     if (d->saved[model].level)
         memcpy(d->panel.custom_angles,d->saved_angles[model],sizeof d->panel.custom_angles);
     d->panel.manual = p->window.enabled;
@@ -98,7 +98,7 @@ static int read_fields(fractus_honda_dialog *d)
 
 static int rotate(fractus_honda_dialog *d, fractus_ui_context *ui)
 {
-    if (ui->press_pending && fractus_ui_point_in_rect(ui->press_event.position,fractus_projection_box())) {
+    if (ui->press_pending && fractus_ui_point_in_rect(ui->press_event.position,fractus_projection_box(0))) {
         d->dragging = ui->press_event.buttons.right ? 2 : 1;
         d->origin = ui->press_event.position;
         memcpy(d->start,d->draft.rotation,sizeof d->start);
@@ -135,7 +135,7 @@ fractus_status fractus_app_honda(fractus_honda_dialog *d, fractus_framebuffer *f
         {FRACTUS_APP_RECT(330,438,430,458),0,15,"Cancelar"}
     };
     for (int i = 0; i < HONDA_COUNT; ++i)
-        buttons[MODELS+i] = (fractus_ui_button){{31,FIRST_Y+24*i,111,20},8,
+        buttons[MODELS+i] = (fractus_ui_button){{29,FIRST_Y+24*i,115,21},8,
             configuring && i != p->model ? 7 : 0,fractus_honda_names[i]};
     fractus_ui_menu_option options[STEPS+2*ROT_X+4+FRACTUS_VIEW_CONTROLS];
     fractus_ui_radio_option palettes[HONDA_PALETTE_COUNT];

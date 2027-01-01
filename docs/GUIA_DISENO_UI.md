@@ -4,7 +4,7 @@
 
 La interfaz usa un lienzo de **640 × 480 píxeles lógicos**. Dibuja el menú principal enmarcado como fondo, sin selección activa. Centra la ventana y calcula todas las posiciones interiores respecto a la esquina superior izquierda de la ventana. Para una ventana de ancho `W` y alto `H`, usa `x0 = (640 - W) / 2` e `y0 = (480 - H) / 2` con división entera.
 
-Usa los anchos de referencia de cada familia y ajusta la altura al contenido.
+Usa los anchos de referencia de cada familia y ajusta la altura al contenido. En tres columnas, si sobra ancho en el selector, reduce la columna y la ventana en la misma medida. Vuelve a centrar la ventana y desplaza también las zonas de interacción.
 
 | Familia | Ancho |
 |---|---:|
@@ -15,7 +15,7 @@ Usa los anchos de referencia de cada familia y ajusta la altura al contenido.
 | Avisos y errores | 340 px |
 | Vista amplia enmarcada | 568 px |
 
-**Las dimensiones cuentan píxeles ocupados y las separaciones cuentan píxeles libres.** Usa el mismo rectángulo para dibujar el control y detectar pulsaciones. Si una función recibe extremos inclusivos, el último píxel es `(x + ancho - 1, y + alto - 1)`.
+**Las dimensiones cuentan píxeles ocupados.** Los márgenes respecto a un marco se miden por diferencia de coordenadas entre los bordes correspondientes. Los huecos libres entre controles excluyen ambos extremos. Usa el mismo rectángulo para dibujar el control y detectar pulsaciones. Si una función recibe extremos inclusivos, el último píxel es `(x + ancho - 1, y + alto - 1)`.
 
 ## Distribución y espaciado
 
@@ -24,16 +24,26 @@ Usa los anchos de referencia de cada familia y ajusta la altura al contenido.
 | Barra de título | Desde `y0 + 4`, alto 20 px |
 | Inicio del primer panel | `y0 + 32` |
 | Margen lateral de la ventana a los paneles | 5 px |
-| Separación entre paneles, horizontal y vertical | 8 px |
-| Margen interior de un panel | 16 px arriba, 10 px a los lados y abajo |
-| Altura de campos y botones | 20 px |
+| Distancia entre bordes de paneles contiguos | 8 px |
+| Margen interior para campos, etiquetas y opciones de radio | 16 px arriba, 10 px a los lados y abajo |
+| Margen de los botones de menú y de selección respecto al marco | 8 px a cada lado y 9 px abajo |
+| Altura de campos y botones de paso | 20 px |
 | Separación entre filas numéricas | 6 px libres, 26 px entre inicios de fila |
 | Inicio de la etiqueta | 5 px por debajo del inicio del campo |
 | Separación del último panel al consejo | 8 px |
 | Inicio de los botones de acción | 18 px desde el inicio de la última línea del consejo |
 | Margen inferior de la ventana | 10 px |
 
-En varias columnas, alinea los bordes superiores e inferiores del conjunto de paneles. En un selector vertical, usa botones de 20 px de alto con 4 px libres entre ellos. El espacio sobrante queda sin zonas de clic.
+En varias columnas, alinea los bordes superiores de los paneles de cada fila. Ajusta el borde inferior al contenido cuando las columnas tengan distinto número de opciones.
+
+## Botones de menú y de selección
+
+**Aplica estos márgenes en el menú principal y en todos los selectores de método o modelo.** Para un panel con extremos inclusivos `L, T, R, B`, el primer botón empieza en `L + 8`, el último de cada fila termina en `R − 8` y la última fila termina en `B − 9`. Son distancias al marco, independientes del margen de 10 px de las filas numéricas.
+
+- **Fila horizontal.** Usa botones de 21 px de alto desde `T + 11` hasta `T + 31`, ambos incluidos. Reparte todo el ancho entre botones iguales con 10 px libres entre ellos. Para `n` botones, divide `R − L + 1 − 16 − 10 × (n − 1)` entre `n`. Distribuye el resto de forma simétrica, con una diferencia máxima de 1 px entre anchos. En un panel de 360 px caben dos botones de 167 px o tres de 108 px.
+- **Selector vertical.** Cada botón ocupa todo el ancho entre los márgenes. Usa 21 px de alto y 24 px entre inicios de fila. Con extremos inclusivos, el botón termina en `y + 20`. En el menú principal conserva las filas contiguas con borde compartido y 20 px entre inicios.
+- **Altura del panel.** Sitúa el borde inferior 9 px por debajo del último botón. Si otra columna exige más altura y el selector comparte su borde inferior, deja el espacio adicional debajo de la lista, sin zonas de clic. Conserva los márgenes laterales y el espaciado entre filas.
+- **Etiquetas largas.** Si un nombre queda pegado al bisel, ensancha el selector tomando espacio del panel central. Comprueba que las etiquetas de parámetros sigan separadas de los campos.
 
 ## Campos numéricos y botones de paso
 
@@ -65,4 +75,9 @@ En varias columnas, alinea los bordes superiores e inferiores del conjunto de pa
 
 ## Comprobación visual
 
-Revisa el diálogo a resolución lógica con los valores más largos y en todos sus estados. Comprueba los márgenes, las alineaciones, la legibilidad y que las zonas de pulsación coincidan con los controles visibles.
+Antes de dar por terminado un diálogo nuevo o modificado, comprueba los rectángulos y una captura a 640 × 480 en los estados inicial, seleccionado y de edición.
+
+- [ ] En cada fila de botones, el extremo izquierdo y el derecho distan 8 px del marco. El último botón dista 9 px del borde inferior salvo en los selectores altos descritos arriba.
+- [ ] Las filas horizontales ocupan el ancho disponible y dejan 10 px libres entre botones. Los nombres más largos caben sin tocar el bisel.
+- [ ] Los campos admiten los valores más largos, las etiquetas quedan alineadas y los botones de paso conservan sus 30 × 20 px.
+- [ ] Las zonas de pulsación coinciden con los controles visibles. Prueba los extremos y los huecos, y actualiza las pruebas de navegación si cambian las coordenadas.

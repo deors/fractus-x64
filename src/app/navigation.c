@@ -12,6 +12,7 @@
 enum main_menu_index {
     MENU_MANDELBROT,
     MENU_JULIA,
+    MENU_NEWTON,
     MENU_BIOMORPH,
     MENU_TREES_SHRUBS,
     MENU_FERNS,
@@ -23,6 +24,7 @@ enum main_menu_index {
     MENU_OTHER_FRACTALS,
     MENU_L_SYSTEMS,
     MENU_IFS,
+    MENU_TURTLE,
     MENU_LOAD_GRAPHIC,
     MENU_SAVE_NEXT_GRAPHIC,
     MENU_LOAD_PALETTE,
@@ -45,34 +47,36 @@ enum main_menu_index {
 };
 
 static const fractus_app_menu_entry fractus_app_main_menu_controls[MENU_COUNT] = {
-    [MENU_MANDELBROT] = {FRACTUS_APP_RECT(10, 70, 312, 90), 11u, 0u, "Conjunto de Benoit B. Mandelbrot"},
-    [MENU_JULIA] = {FRACTUS_APP_RECT(10, 90, 312, 110), 11u, 0u, "Conjuntos de Gaston Julia"},
-    [MENU_BIOMORPH] = {FRACTUS_APP_RECT(10, 110, 312, 130), 11u, 0u, "Biomorfos de Clifford A. Pickover"},
-    [MENU_TREES_SHRUBS] = {FRACTUS_APP_RECT(10, 130, 312, 150), 11u, 0u, "Árboles y arbustos de Hisao Honda"},
-    [MENU_FERNS] = {FRACTUS_APP_RECT(10, 150, 312, 170), 11u, 0u, "Helechos de Michael F. Barnsley y variantes"},
-    [MENU_PLASMA] = {FRACTUS_APP_RECT(10, 170, 312, 190), 11u, 0u, "Fractales por el método de plasma"},
-    [MENU_MOUNTAINS] = {FRACTUS_APP_RECT(10, 190, 312, 210), 11u, 0u, "Montañas fractales de Fournier, Fussell y Carpenter"},
-    [MENU_ATTRACTORS_3D] = {FRACTUS_APP_RECT(10, 210, 312, 230), 11u, 0u, "Atractores 3D"},
-    [MENU_ATTRACTORS_2D] = {FRACTUS_APP_RECT(10, 230, 312, 250), 11u, 0u, "Atractores 2D"},
-    [MENU_SIMPLE_CURVES] = {FRACTUS_APP_RECT(10, 250, 312, 270), 11u, 0u, "Curvas fractales sencillas"},
-    [MENU_OTHER_FRACTALS] = {FRACTUS_APP_RECT(10, 270, 312, 290), 11u, 0u, "Otros conjuntos fractales"},
-    [MENU_L_SYSTEMS] = {FRACTUS_APP_RECT(10, 290, 312, 310), 11u, 0u, "Lenguajes 0-L"},
-    [MENU_IFS] = {FRACTUS_APP_RECT(10, 310, 312, 330), 11u, 0u, "Sistemas de función iterada (IFS)"},
-    [MENU_LOAD_GRAPHIC] = {FRACTUS_APP_RECT(327, 70, 629, 90), 3u, 15u, "Cargar un dibujo"},
-    [MENU_SAVE_NEXT_GRAPHIC] = {FRACTUS_APP_RECT(327, 90, 629, 110), 3u, 15u, "Grabar automáticamente el dibujo siguiente"},
-    [MENU_LOAD_PALETTE] = {FRACTUS_APP_RECT(327, 130, 629, 150), 3u, 15u, "Cargar una paleta"},
-    [MENU_SAVE_PALETTE] = {FRACTUS_APP_RECT(327, 150, 629, 170), 3u, 15u, "Grabar la paleta actual"},
-    [MENU_LOAD_GRAPHIC_PALETTE] = {FRACTUS_APP_RECT(327, 170, 629, 190), 3u, 15u, "Cargar la paleta de un dibujo"},
-    [MENU_CHANGE_GRAPHIC_PALETTE] = {FRACTUS_APP_RECT(327, 190, 629, 210), 3u, 15u, "Cambiar la paleta de un dibujo"},
-    [MENU_PALETTE] = {FRACTUS_APP_RECT(327, 210, 629, 230), 3u, 15u, "Mostrar la paleta actual"},
-    [MENU_EDIT_PALETTE_COLOR] = {FRACTUS_APP_RECT(327, 230, 629, 250), 3u, 15u, "Modificar un color de la paleta"},
-    [MENU_COPY_PALETTE_COLOR] = {FRACTUS_APP_RECT(327, 250, 629, 270), 3u, 15u, "Copiar un color de la paleta"},
-    [MENU_GRADIENT_PALETTE] = {FRACTUS_APP_RECT(327, 270, 629, 290), 3u, 15u, "Crear un gradiente"},
-    [MENU_RESTORE_PALETTE] = {FRACTUS_APP_RECT(327, 290, 629, 310), 3u, 15u, "Restaurar la paleta por defecto"},
-    [MENU_VIDEO] = {FRACTUS_APP_RECT(327, 334, 629, 354), 5u, 15u, "Resolución de los dibujos"},
-    [MENU_GRAPHIC_FORMAT] = {FRACTUS_APP_RECT(327, 354, 629, 374), 5u, 15u, "Formato de los dibujos"},
-    [MENU_FRACTALS_CONFIG] = {FRACTUS_APP_RECT(327, 374, 629, 394), 5u, 15u, "Parámetros por defecto de conjuntos fractales"},
-    [MENU_RESTORE_FRACTALS_CONFIG] = {FRACTUS_APP_RECT(327, 394, 629, 414), 5u, 15u, "Restaurar parámetros de los conjuntos"},
+    [MENU_MANDELBROT] = {FRACTUS_APP_RECT(13, 71, 310, 91), 11u, 0u, "Conjunto de Benoit B. Mandelbrot"},
+    [MENU_JULIA] = {FRACTUS_APP_RECT(13, 91, 310, 111), 11u, 0u, "Conjuntos de Gaston Julia"},
+    [MENU_NEWTON] = {FRACTUS_APP_RECT(13, 111, 310, 131), 11u, 7u, "Fractales de Newton-Raphson"},
+    [MENU_BIOMORPH] = {FRACTUS_APP_RECT(13, 131, 310, 151), 11u, 0u, "Biomorfos de Clifford A. Pickover"},
+    [MENU_TREES_SHRUBS] = {FRACTUS_APP_RECT(13, 151, 310, 171), 11u, 0u, "Árboles y arbustos de Hisao Honda"},
+    [MENU_FERNS] = {FRACTUS_APP_RECT(13, 171, 310, 191), 11u, 0u, "Helechos de Michael F. Barnsley y variantes"},
+    [MENU_PLASMA] = {FRACTUS_APP_RECT(13, 191, 310, 211), 11u, 0u, "Fractales por el método de plasma"},
+    [MENU_MOUNTAINS] = {FRACTUS_APP_RECT(13, 211, 310, 231), 11u, 0u, "Montañas fractales de Fournier, Fussell y Carpenter"},
+    [MENU_ATTRACTORS_3D] = {FRACTUS_APP_RECT(13, 231, 310, 251), 11u, 0u, "Atractores dinámicos 3D"},
+    [MENU_ATTRACTORS_2D] = {FRACTUS_APP_RECT(13, 251, 310, 271), 11u, 0u, "Atractores dinámicos 2D"},
+    [MENU_SIMPLE_CURVES] = {FRACTUS_APP_RECT(13, 271, 310, 291), 11u, 0u, "Curvas fractales sencillas"},
+    [MENU_OTHER_FRACTALS] = {FRACTUS_APP_RECT(13, 291, 310, 311), 11u, 0u, "Otros conjuntos fractales"},
+    [MENU_L_SYSTEMS] = {FRACTUS_APP_RECT(13, 339, 310, 359), 11u, 7u, "Lenguajes 0-L"},
+    [MENU_IFS] = {FRACTUS_APP_RECT(13, 359, 310, 379), 11u, 7u, "Sistemas de función iterada (IFS)"},
+    [MENU_TURTLE] = {FRACTUS_APP_RECT(13, 379, 310, 399), 11u, 7u, "Gráficos de tortuga"},
+    [MENU_LOAD_GRAPHIC] = {FRACTUS_APP_RECT(330, 71, 627, 91), 3u, 15u, "Cargar un dibujo"},
+    [MENU_SAVE_NEXT_GRAPHIC] = {FRACTUS_APP_RECT(330, 91, 627, 111), 3u, 15u, "Grabar automáticamente el dibujo siguiente"},
+    [MENU_LOAD_PALETTE] = {FRACTUS_APP_RECT(330, 131, 627, 151), 3u, 15u, "Cargar una paleta"},
+    [MENU_SAVE_PALETTE] = {FRACTUS_APP_RECT(330, 151, 627, 171), 3u, 15u, "Grabar la paleta actual"},
+    [MENU_LOAD_GRAPHIC_PALETTE] = {FRACTUS_APP_RECT(330, 171, 627, 191), 3u, 15u, "Cargar la paleta de un dibujo"},
+    [MENU_CHANGE_GRAPHIC_PALETTE] = {FRACTUS_APP_RECT(330, 191, 627, 211), 3u, 15u, "Cambiar la paleta de un dibujo"},
+    [MENU_PALETTE] = {FRACTUS_APP_RECT(330, 211, 627, 231), 3u, 15u, "Mostrar la paleta actual"},
+    [MENU_EDIT_PALETTE_COLOR] = {FRACTUS_APP_RECT(330, 231, 627, 251), 3u, 15u, "Modificar un color de la paleta"},
+    [MENU_COPY_PALETTE_COLOR] = {FRACTUS_APP_RECT(330, 251, 627, 271), 3u, 15u, "Copiar un color de la paleta"},
+    [MENU_GRADIENT_PALETTE] = {FRACTUS_APP_RECT(330, 271, 627, 291), 3u, 15u, "Crear un gradiente"},
+    [MENU_RESTORE_PALETTE] = {FRACTUS_APP_RECT(330, 291, 627, 311), 3u, 15u, "Restaurar la paleta por defecto"},
+    [MENU_VIDEO] = {FRACTUS_APP_RECT(330, 339, 627, 359), 5u, 15u, "Resolución de los dibujos"},
+    [MENU_GRAPHIC_FORMAT] = {FRACTUS_APP_RECT(330, 359, 627, 379), 5u, 15u, "Formato de los dibujos"},
+    [MENU_FRACTALS_CONFIG] = {FRACTUS_APP_RECT(330, 379, 627, 399), 5u, 15u, "Parámetros por defecto de conjuntos fractales"},
+    [MENU_RESTORE_FRACTALS_CONFIG] = {FRACTUS_APP_RECT(330, 399, 627, 419), 5u, 15u, "Restaurar parámetros de los conjuntos"},
     [MENU_HELP] = {FRACTUS_APP_RECT(10, 448, 130, 468), 8u, 0u, "Ayuda"},
     [MENU_ABOUT] = {FRACTUS_APP_RECT(509, 448, 629, 468), 8u, 0u, "Acerca de..."},
     [MENU_EXIT] = {FRACTUS_APP_RECT(260, 448, 380, 468), 0u, 15u, "Salir del programa"}
@@ -91,9 +95,10 @@ static fractus_status fractus_app_draw_main_menu_frame(
         fractus_ui_draw_frame(framebuffer, 4, 4, 635, 52) != FRACTUS_STATUS_OK ||
         fractus_ui_draw_text_centered(framebuffer, fonts, FRACTUS_FONT_FRANCE, 320, 5, 0u, "Fractus-x64") != FRACTUS_STATUS_OK ||
         fractus_ui_draw_text_centered(framebuffer, fonts, FRACTUS_FONT_ARIAL, 320, 30, 0u, "Dibujo de conjuntos fractales") != FRACTUS_STATUS_OK ||
-        fractus_ui_draw_group_box(framebuffer, fonts, 5, 60, 318, 335, 8u, 0u, "Tipos de conjuntos") != FRACTUS_STATUS_OK ||
-        fractus_ui_draw_group_box(framebuffer, fonts, 322, 60, 635, 316, 8u, 0u, "Gráficos y colores") != FRACTUS_STATUS_OK ||
-        fractus_ui_draw_group_box(framebuffer, fonts, 322, 324, 635, 420, 8u, 0u, "Configuración por defecto") != FRACTUS_STATUS_OK) {
+        fractus_ui_draw_group_box(framebuffer, fonts, 5, 60, 318, 320, 8u, 0u, "Tipos de conjuntos") != FRACTUS_STATUS_OK ||
+        fractus_ui_draw_group_box(framebuffer, fonts, 5, 328, 318, 408, 8u, 0u, "Sandbox") != FRACTUS_STATUS_OK ||
+        fractus_ui_draw_group_box(framebuffer, fonts, 322, 60, 635, 320, 8u, 0u, "Gráficos y colores") != FRACTUS_STATUS_OK ||
+        fractus_ui_draw_group_box(framebuffer, fonts, 322, 328, 635, 428, 8u, 0u, "Configuración por defecto") != FRACTUS_STATUS_OK) {
         return FRACTUS_STATUS_ERROR;
     }
 
@@ -238,6 +243,12 @@ fractus_status fractus_app_run_main_menu_view(
     for (i = 0u; i < FRACTUS_APP_ARRAY_COUNT(fractus_app_main_menu_controls); ++i) {
         menu_options[i].bounds = fractus_app_main_menu_controls[i].bounds;
     }
+
+    /* Opciones pendientes de implementación. */
+    menu_options[MENU_NEWTON].bounds = (fractus_rect_i32){0};
+    menu_options[MENU_L_SYSTEMS].bounds = (fractus_rect_i32){0};
+    menu_options[MENU_IFS].bounds = (fractus_rect_i32){0};
+    menu_options[MENU_TURTLE].bounds = (fractus_rect_i32){0};
 
     /* 1. Contenedor exterior. */
     if (fractus_app_draw_main_menu_frame(framebuffer, fonts) != FRACTUS_STATUS_OK) {

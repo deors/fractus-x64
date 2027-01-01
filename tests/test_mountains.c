@@ -49,20 +49,20 @@ int main(void)
     state.running = 1;
 
 
-    click(&state,100,200);
+    click(&state,100,220);
     CHECK(state.view == FRACTUS_APP_VIEW_MOUNTAIN_CONFIG);
     fractus_mountain_dialog *d = &state.mountains;
     CHECK(d->draft.level == 10 && d->draft.mode == FRACTUS_TERRAIN_LIT);
     fractus_ui_numeric_field_init_int(&d->fields[0],d->fields[0].bounds,587523,0,999999);
     click(&state,100,69);
     CHECK(d->draft.mode == FRACTUS_TERRAIN_MAP);
-    click(&state,460,97);
+    click(&state,443,97);
     CHECK(d->panel.manual);
     const fractus_framebuffer *dialog_fb = &state.core.ui_framebuffer;
     for (int y = FRACTUS_PROJECTION_TOP; y <= FRACTUS_PROJECTION_BOTTOM; ++y)
-        for (int x = 428; x <= 618; ++x)
+        for (int x = 411; x <= 601; ++x)
             CHECK(dialog_fb->index_pixels[y * dialog_fb->pitch_pixels + x] == 8);
-    click(&state,460,72);
+    click(&state,443,72);
     CHECK(!d->panel.manual);
     for (int i = 0; i < 9; ++i) {
         CHECK(d->fields[i].bounds.width == 48);
@@ -70,32 +70,32 @@ int main(void)
         if (i != 0 && i != 6)
             CHECK(d->fields[i].bounds.y == d->fields[i-1].bounds.y + 26);
     }
-    click(&state,376,177);
-    click(&state,380,177);
+    click(&state,359,177);
+    click(&state,363,177);
     CHECK(d->draft.sea == 25);
-    click(&state,381,177);
+    click(&state,364,177);
     CHECK(d->draft.sea == 26);
-    click(&state,346,177);
+    click(&state,329,177);
     CHECK(d->draft.sea == 25);
-    click(&state,369,203);
+    click(&state,352,203);
     CHECK(d->draft.snow == 79);
     click(&state,100,151);
-    click(&state,498,287);
+    click(&state,481,287);
     CHECK(d->draft.projection == FRACTUS_FLOW_PROJECTION_XY && d->draft.angles[0] == 90);
-    click(&state,538,287);
+    click(&state,521,287);
     CHECK(d->draft.projection == FRACTUS_FLOW_PROJECTION_YZ && d->draft.angles[1] == -90);
-    click(&state,588,287);
+    click(&state,571,287);
     CHECK(d->draft.angles[0] == 35 && d->draft.angles[1] == 30);
     strcpy(d->fields[6].text,"-12.5");
     strcpy(d->fields[7].text,"17");
     strcpy(d->fields[8].text,"49");
-    click(&state,448,287);
+    click(&state,431,287);
     CHECK(d->draft.projection == FRACTUS_FLOW_PROJECTION_XZ && d->draft.angles[0] == 0);
-    click(&state,498,287);
-    click(&state,588,287);
+    click(&state,481,287);
+    click(&state,571,287);
     CHECK(d->draft.projection == FRACTUS_FLOW_PROJECTION_CUSTOM &&
         d->draft.angles[0] == -12.5 && d->draft.angles[1] == 17 && d->draft.angles[2] == 49);
-    click(&state,349,99);
+    click(&state,332,99);
     CHECK(d->draft.mode == FRACTUS_TERRAIN_LIT && d->draft.level == 9);
     fractus_ui_begin_frame(&state.ui);
     fractus_app_dispatch(&state);
@@ -122,7 +122,7 @@ int main(void)
     CHECK(state.graphic_metadata_panel_visible);
     press_key(&state,FRACTUS_PLATFORM_KEY_ESCAPE);
     CHECK(state.view == FRACTUS_APP_VIEW_MAIN_MENU);
-    click(&state,100,200);
+    click(&state,100,220);
     CHECK(d->draft.level == 9 && d->draft.seed == d->saved.seed);
     click(&state,380,443);
     CHECK(state.view == FRACTUS_APP_VIEW_MAIN_MENU);

@@ -51,7 +51,7 @@ int main(void)
     state.running = 1;
     CHECK(fractus_fern_points(2) == 100 && fractus_fern_points(8) == 100000000);
     CHECK(fractus_fern_points(12) == 1000000000000ULL && !fractus_fern_points(13));
-    click(&state,100,160);
+    click(&state,100,180);
     CHECK(state.view == FRACTUS_APP_VIEW_FERN_MENU);
     click(&state,260,397);
     CHECK(state.view == FRACTUS_APP_VIEW_FERN_MENU);
@@ -90,7 +90,7 @@ int main(void)
     CHECK(state.graphic_metadata_panel_visible);
     press_key(&state,FRACTUS_PLATFORM_KEY_ESCAPE);
     CHECK(state.view == FRACTUS_APP_VIEW_MAIN_MENU);
-    click(&state,100,160);
+    click(&state,100,180);
     click(&state,70,119);
     CHECK(d->draft.angle == 91 && d->draft.seed == 2 && d->draft.bend == -1);
     press_key(&state,FRACTUS_PLATFORM_KEY_ESCAPE);

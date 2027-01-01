@@ -60,14 +60,14 @@ int main(void)
     state.running = 1;
 
 
-    click(&state,100,140);
+    click(&state,100,160);
     CHECK(state.view == FRACTUS_APP_VIEW_HONDA_MENU);
     click(&state,260,448);
     click(&state,395,68);
     CHECK(state.view == FRACTUS_APP_VIEW_HONDA_MENU);
     press_key(&state,FRACTUS_PLATFORM_KEY_ESCAPE);
     CHECK(state.view == FRACTUS_APP_VIEW_MAIN_MENU);
-    click(&state,100,140);
+    click(&state,100,160);
     click(&state,75,68);
     CHECK(state.view == FRACTUS_APP_VIEW_HONDA_CONFIG);
     fractus_honda_dialog *d = &state.honda;
@@ -92,7 +92,7 @@ int main(void)
     }
     press_key(&state,FRACTUS_PLATFORM_KEY_ESCAPE);
     CHECK(state.view == FRACTUS_APP_VIEW_MAIN_MENU);
-    click(&state,100,140);
+    click(&state,100,160);
     click(&state,75,164);
     CHECK(d->draft.model == HONDA_SYMPODIAL);
     click(&state,498,287);
@@ -180,7 +180,7 @@ int main(void)
     CHECK(state.graphic_metadata_panel_visible);
     press_key(&state,FRACTUS_PLATFORM_KEY_ESCAPE);
     CHECK(state.view == FRACTUS_APP_VIEW_MAIN_MENU);
-    click(&state,100,140);
+    click(&state,100,160);
     CHECK(state.view == FRACTUS_APP_VIEW_HONDA_MENU);
     click(&state,75,164);
     CHECK(d->draft.variation == 1 && d->draft.model == HONDA_SYMPODIAL);
@@ -218,7 +218,7 @@ int main(void)
     fractus_app_dispatch(&state);
     CHECK(d->cycling_seasons && d->draft.season_phase < .4 && d->draft.growth == 1 && leaf_pixels(fb));
     press_key(&state,FRACTUS_PLATFORM_KEY_ESCAPE);
-    click(&state,100,140);
+    click(&state,100,160);
     click(&state,75,164);
     CHECK(!d->cycling_seasons && d->draft.season_phase == 0);
     click(&state,380,448);

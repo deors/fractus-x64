@@ -130,40 +130,40 @@ static void draw_axes(
 
 enum { LEFT = 428, RIGHT = 618 };
 
-fractus_rect_i32 fractus_projection_box(void)
+fractus_rect_i32 fractus_projection_box(int offset_x)
 {
-    return (fractus_rect_i32){LEFT + 10, FRACTUS_PROJECTION_TOP + 44, 73, 92};
+    return (fractus_rect_i32){LEFT + offset_x + 10, FRACTUS_PROJECTION_TOP + 44, 73, 92};
 }
 
-fractus_rect_i32 fractus_angle_bounds(int axis)
+fractus_rect_i32 fractus_angle_bounds(int axis, int offset_x)
 {
-    return (fractus_rect_i32){RIGHT - 57, fractus_projection_box().y + 10 + 26 * axis, 48, 20};
+    return (fractus_rect_i32){RIGHT + offset_x - 57, fractus_projection_box(offset_x).y + 10 + 26 * axis, 48, 20};
 }
 
 fractus_status fractus_draw_projection_panel(fractus_framebuffer *fb, const fractus_font_library *fonts, const fractus_attractor_panel *panel,
     double rot_x, double rot_y, double rot_z)
 {
-    if (fractus_ui_draw_group_box(fb, fonts, LEFT, FRACTUS_PROJECTION_TOP, RIGHT,
+    if (fractus_ui_draw_group_box(fb, fonts, LEFT + panel->offset_x, FRACTUS_PROJECTION_TOP, RIGHT + panel->offset_x,
             panel->bottom, 8, 0, "Proyección 3D") != FRACTUS_STATUS_OK)
         return FRACTUS_STATUS_ERROR;
-    draw_axes(fb, fonts, fractus_projection_box(), rot_x, rot_y, rot_z);
+    draw_axes(fb, fonts, fractus_projection_box(panel->offset_x), rot_x, rot_y, rot_z);
     const char *labels[] = {"Ángulo X", "Ángulo Y", "Ángulo Z"};
     for (int i = 0; i < 3; ++i)
-        if (fractus_ui_draw_text_left(fb, fonts, FRACTUS_FONT_SMALL, FRACTUS_ANGLE_LABEL_X,
-                fractus_angle_bounds(i).y + 5, 0, labels[i]) != FRACTUS_STATUS_OK)
+        if (fractus_ui_draw_text_left(fb, fonts, FRACTUS_FONT_SMALL, FRACTUS_ANGLE_LABEL_X + panel->offset_x,
+                fractus_angle_bounds(i, panel->offset_x).y + 5, 0, labels[i]) != FRACTUS_STATUS_OK)
             return FRACTUS_STATUS_ERROR;
     return FRACTUS_STATUS_OK;
 }
 
 static fractus_rect_i32 framing_bounds(const fractus_attractor_panel *panel, int i)
 {
-    return (fractus_rect_i32){LEFT + 10, panel->top + 16 + 24 * i, RIGHT - LEFT - 19, 21};
+    return (fractus_rect_i32){LEFT + panel->offset_x + 10, panel->top + 16 + 24 * i, RIGHT - LEFT - 19, 21};
 }
 
 static fractus_rect_i32 limit_layout(const fractus_attractor_panel *panel, int index, fractus_ui_button buttons[2])
 {
     int first = panel->error_in_footer ? 75 : 76;
-    return fractus_ui_stepper_layout(RIGHT, panel->top + first + 26 * index, 60, buttons);
+    return fractus_ui_stepper_layout(RIGHT + panel->offset_x, panel->top + first + 26 * index, 60, buttons);
 }
 
 static void set_limit(fractus_attractor_panel *panel, int index, double value)
@@ -174,11 +174,12 @@ static void set_limit(fractus_attractor_panel *panel, int index, double value)
 }
 
 void fractus_attractor_panel_init(fractus_attractor_panel *panel, fractus_attractor_window window,
-    int wide_range, fractus_flow_projection projection, int top, int bottom)
+    int wide_range, fractus_flow_projection projection, int top, int bottom, int offset_x)
 {
     panel->custom_angles[0] = 35;
     panel->custom_angles[1] = 45;
     panel->custom_angles[2] = 0;
+    panel->offset_x = offset_x;
     panel->top = top;
     panel->bottom = bottom;
     panel->manual = window.enabled;
@@ -266,13 +267,13 @@ fractus_status fractus_attractor_panel_draw(fractus_attractor_panel *panel, frac
     *editing = 0;
     const int frame_bottom = panel->fern ? panel->bottom : panel->error_in_footer ? panel->top + 182 : FRACTUS_PROJECTION_TOP - 8;
     const int note_y = frame_bottom - 10 - fonts->faces[FRACTUS_FONT_SMALL].glyph_height;
-    if (fractus_ui_draw_group_box(fb, fonts, LEFT, panel->top, RIGHT, frame_bottom, 8u, 0u, title) != FRACTUS_STATUS_OK ||
+    if (fractus_ui_draw_group_box(fb, fonts, LEFT + panel->offset_x, panel->top, RIGHT + panel->offset_x, frame_bottom, 8u, 0u, title) != FRACTUS_STATUS_OK ||
         fractus_ui_draw_radio_list(fb, fonts, choices, 2, panel->manual, active) != FRACTUS_STATUS_OK) {
         return FRACTUS_STATUS_ERROR;
     }
-    if (panel->error == 2) return fractus_ui_draw_text_left(fb, fonts, FRACTUS_FONT_SMALL, LEFT + 10, note_y, 4u, "Revise los parámetros de la órbita.");
+    if (panel->error == 2) return fractus_ui_draw_text_left(fb, fonts, FRACTUS_FONT_SMALL, LEFT + panel->offset_x + 10, note_y, 4u, "Revise los parámetros de la órbita.");
     if (projection == FRACTUS_FLOW_PROJECTION_CUSTOM && !panel->error &&
-        fractus_ui_draw_text_left(fb, fonts, FRACTUS_FONT_SMALL, LEFT + 10,
+        fractus_ui_draw_text_left(fb, fonts, FRACTUS_FONT_SMALL, LEFT + panel->offset_x + 10,
             note_y, 7u, "U y V son los ejes de la proyección 3D") != FRACTUS_STATUS_OK)
         return FRACTUS_STATUS_ERROR;
     if (!panel->manual) return FRACTUS_STATUS_OK;
@@ -282,7 +283,7 @@ fractus_status fractus_attractor_panel_draw(fractus_attractor_panel *panel, frac
         limit_layout(panel, i, buttons);
         char label[32];
         (void)snprintf(label, sizeof(label), "%c %s", axes[i / 2], i % 2 ? "máx." : "mín.");
-        if (fractus_ui_draw_text_left(fb, fonts, FRACTUS_FONT_SMALL, LEFT + 10, field->bounds.y + 5, 0u, label) != FRACTUS_STATUS_OK ||
+        if (fractus_ui_draw_text_left(fb, fonts, FRACTUS_FONT_SMALL, LEFT + panel->offset_x + 10, field->bounds.y + 5, 0u, label) != FRACTUS_STATUS_OK ||
             fractus_ui_draw_numeric_field(fb, fonts, field) != FRACTUS_STATUS_OK ||
             fractus_ui_draw_button_list(fb, fonts, buttons, 2, active - (2 + 2 * i)) != FRACTUS_STATUS_OK)
             return FRACTUS_STATUS_ERROR;
@@ -305,7 +306,7 @@ fractus_status fractus_attractor_panel_draw(fractus_attractor_panel *panel, frac
         }
     }
     if (panel->error && !panel->error_in_footer) {
-        return fractus_ui_draw_text_left(fb, fonts, FRACTUS_FONT_SMALL, LEFT + 10, note_y,
+        return fractus_ui_draw_text_left(fb, fonts, FRACTUS_FONT_SMALL, LEFT + panel->offset_x + 10, note_y,
             4u, "Revise los límites. Mínimo < máximo.");
     }
     return FRACTUS_STATUS_OK;

@@ -50,7 +50,7 @@ static void select_model(fractus_fern_dialog *d, int model)
             values[i],fields[i].min,fields[i].max);
     fractus_attractor_window window = p->window;
     if (!window.enabled) window = (fractus_attractor_window){1,-4,4,-1,11};
-    fractus_attractor_panel_init(&d->panel,window,1,FRACTUS_FLOW_PROJECTION_XY,93,361);
+    fractus_attractor_panel_init(&d->panel,window,1,FRACTUS_FLOW_PROJECTION_XY,93,361, 0);
     d->panel.manual = p->window.enabled;
     d->panel.step = .1;
     d->panel.fern = 1;
@@ -79,7 +79,7 @@ fractus_status fractus_app_ferns(fractus_fern_dialog *d, fractus_framebuffer *fb
     int model_index = 0;
     for (int i = 0; i < VISIBLE_MODELS; ++i) {
         if (p->model == model_order[i]) model_index = i;
-        buttons[MODELS+i] = (fractus_ui_button){{31,109+24*i,111,20},8,
+        buttons[MODELS+i] = (fractus_ui_button){{29,110+24*i,115,21},8,
             configuring && p->model != model_order[i] ? 7 : 0,fractus_fern_names[model_order[i]]};
     }
     fractus_ui_menu_option options[PANEL+FRACTUS_VIEW_CONTROLS];

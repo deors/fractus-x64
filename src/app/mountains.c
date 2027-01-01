@@ -7,19 +7,21 @@
 
 enum {
     FIELD_WIDTH = 48, ROW = 26, INSET = FRACTUS_UI_STEP_INSET,
-    LEFT = 21, LEFT_END = 185, CENTRE = LEFT_END + 8, CENTRE_END = 420,
+    INSET_X = 17, LEFT = 21 + INSET_X, LEFT_END = LEFT + 130,
+    RADIO_WIDTH = LEFT_END - LEFT - 2*INSET,
+    CENTRE = LEFT_END + 8, CENTRE_END = 420 - INSET_X,
     FIRST_Y = 47 + 16
 };
 
 static const fractus_ui_radio_option modes[] = {
-    {{LEFT + INSET,FIRST_Y,144,20},"Mapa de alturas"},
-    {{LEFT + INSET,FIRST_Y + ROW,144,20},"Malla"},
-    {{LEFT + INSET,FIRST_Y + 2*ROW,144,20},"Superficie"},
-    {{LEFT + INSET,FIRST_Y + 3*ROW,144,20},"Superficie iluminada"}
+    {{LEFT + INSET,FIRST_Y,RADIO_WIDTH,20},"Mapa de alturas"},
+    {{LEFT + INSET,FIRST_Y + ROW,RADIO_WIDTH,20},"Malla"},
+    {{LEFT + INSET,FIRST_Y + 2*ROW,RADIO_WIDTH,20},"Superficie"},
+    {{LEFT + INSET,FIRST_Y + 3*ROW,RADIO_WIDTH,20},"Superficie iluminada"}
 };
 static const fractus_ui_radio_option palettes[] = {
-    {{LEFT + INSET,195,144,20},"Natural"},
-    {{LEFT + INSET,219,144,20},"Actual de Fractus"}
+    {{LEFT + INSET,195,RADIO_WIDTH,20},"Natural"},
+    {{LEFT + INSET,219,RADIO_WIDTH,20},"Actual de Fractus"}
 };
 
 typedef struct field_spec {
@@ -44,7 +46,7 @@ static fractus_rect_i32 field_layout(int i, fractus_ui_button buttons[2])
 {
     int y = specs[i].y;
     if (i < 6) return fractus_ui_stepper_layout(CENTRE_END, y, FIELD_WIDTH, buttons);
-    return fractus_angle_bounds(i-6);
+    return fractus_angle_bounds(i-6,-INSET_X);
 }
 
 static void set_field(fractus_mountain_dialog *d, int i, double value)
@@ -68,7 +70,7 @@ void fractus_mountains_open(fractus_mountain_dialog *d)
     for (int i = 0; i < 9; ++i) set_field(d,i,values[i]);
     fractus_attractor_window w = p->window;
     if (!w.enabled) w = (fractus_attractor_window){1,-1.5,1.5,-1.5,1.5};
-    fractus_attractor_panel_init(&d->panel,w,0,p->projection,47,407);
+    fractus_attractor_panel_init(&d->panel,w,0,p->projection,47,407,-INSET_X);
     if (d->saved.level) memcpy(d->panel.custom_angles,d->saved_angles,sizeof d->saved_angles);
     d->panel.manual = p->window.enabled;
     d->panel.terrain = 1;
@@ -97,7 +99,7 @@ static int read_fields(fractus_mountain_dialog *d)
 
 static int rotate(fractus_mountain_dialog *d, fractus_ui_context *ui)
 {
-    if (ui->press_pending && fractus_ui_point_in_rect(ui->press_event.position,fractus_projection_box())) {
+    if (ui->press_pending && fractus_ui_point_in_rect(ui->press_event.position,fractus_projection_box(-INSET_X))) {
         d->dragging = ui->press_event.buttons.right ? 2 : 1;
         d->origin = ui->press_event.position;
         memcpy(d->start,d->draft.angles,sizeof d->start);
@@ -133,12 +135,18 @@ fractus_status fractus_app_mountains(fractus_mountain_dialog *d, fractus_framebu
     for (int i = 0; i < 2; ++i) options[PALETTES+i].bounds = palettes[i].bounds;
     int spatial = d->draft.mode != FRACTUS_TERRAIN_MAP;
     int panel = PROJECTION + (spatial ? 4 : 0);
-    if (spatial)
-        for (int i = 0; i < 4; ++i) options[PROJECTION+i].bounds = fractus_projection_options[i].bounds;
+    fractus_ui_radio_option projections[4];
+    if (spatial) {
+        for (int i = 0; i < 4; ++i) {
+            projections[i] = fractus_projection_options[i];
+            projections[i].bounds.x -= INSET_X;
+            options[PROJECTION+i].bounds = projections[i].bounds;
+        }
+    }
     int total = panel+(int)fractus_attractor_panel_options(&d->panel,options+panel);
     int active = fractus_ui_active_menu_index(ui,options,total);
     if (fractus_app_render_main_menu(fb,fonts,-1) != FRACTUS_STATUS_OK ||
-        fractus_ui_draw_window(fb,16,15,623,463) != FRACTUS_STATUS_OK ||
+        fractus_ui_draw_window(fb,16+INSET_X,15,623-INSET_X,463) != FRACTUS_STATUS_OK ||
         fractus_ui_draw_text_centered(fb,fonts,FRACTUS_FONT_ARIAL,320,19,15,
             "Montañas fractales de Fournier, Fussell y Carpenter") != FRACTUS_STATUS_OK ||
         fractus_ui_draw_group_box(fb,fonts,LEFT,47,LEFT_END,171,8,0,"Representación") != FRACTUS_STATUS_OK ||
@@ -148,7 +156,7 @@ fractus_status fractus_app_mountains(fractus_mountain_dialog *d, fractus_framebu
         fractus_ui_draw_radio_list(fb,fonts,palettes,2,!d->draft.natural,active-PALETTES) != FRACTUS_STATUS_OK ||
         fractus_ui_draw_button_list(fb,fonts,buttons,MODES,active) != FRACTUS_STATUS_OK) return FRACTUS_STATUS_ERROR;
     if (spatial && (fractus_draw_projection_panel(fb, fonts, &d->panel,d->draft.angles[0],d->draft.angles[1],d->draft.angles[2]) != FRACTUS_STATUS_OK ||
-        fractus_ui_draw_radio_list(fb,fonts,fractus_projection_options,4,d->draft.projection,active-PROJECTION) != FRACTUS_STATUS_OK))
+        fractus_ui_draw_radio_list(fb,fonts,projections,4,d->draft.projection,active-PROJECTION) != FRACTUS_STATUS_OK))
         return FRACTUS_STATUS_ERROR;
     char info[64];
     int side = (1 << d->draft.level)+1;

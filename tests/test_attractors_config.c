@@ -143,7 +143,7 @@ int main(void)
     CHECK(check_rotation_panel(&state) == 0);
     state.view = FRACTUS_APP_VIEW_MAIN_MENU;
     state.running = 1;
-    click(&state, 100, 220);
+    click(&state, 100, 240);
     CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_3D_MENU);
     /* Start Sprott directly, without touching any field or priming another orbit. */
     uint8_t previous_mode = state.config.drawing_video_mode;
@@ -173,7 +173,7 @@ int main(void)
     CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_3D_MENU);
     click(&state, 380, 443);
     CHECK(state.view == FRACTUS_APP_VIEW_MAIN_MENU);
-    click(&state, 100, 240);
+    click(&state, 100, 260);
     CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_2D_MENU);
     click(&state, 55, 356);
     CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_2D_MENU);

@@ -34,7 +34,7 @@ static const fractus_app_attractor_method methods_3d[] = {
     FRACTUS_APP_ATTRACTOR_METHOD_SPROTT_F
 };
 static const attractor_dialog dialog_3d = {
-    "Atractores 3D", methods_3d, FRACTUS_APP_ARRAY_COUNT(methods_3d), FLOW_Y, FLOW_HEIGHT
+    "Atractores dinámicos 3D", methods_3d, FRACTUS_APP_ARRAY_COUNT(methods_3d), FLOW_Y, FLOW_HEIGHT
 };
 
 static const fractus_app_attractor_method methods_2d[] = {
@@ -50,13 +50,13 @@ static const fractus_app_attractor_method methods_2d[] = {
     FRACTUS_APP_ATTRACTOR_METHOD_FIELD_GOLUBITSKY
 };
 static const attractor_dialog dialog_2d = {
-    "Atractores 2D", methods_2d, FRACTUS_APP_ARRAY_COUNT(methods_2d), MAP_Y, MAP_HEIGHT
+    "Atractores dinámicos 2D", methods_2d, FRACTUS_APP_ARRAY_COUNT(methods_2d), MAP_Y, MAP_HEIGHT
 };
 
 static fractus_rect_i32 method_bounds(const attractor_dialog *dialog, size_t row)
 {
-    int32_t top = dialog->top + 44 + 24 * (int32_t)row;
-    return (fractus_rect_i32)FRACTUS_APP_RECT(attractor_x0 + 11, top, attractor_x0 + 109, top + 20);
+    int32_t top = dialog->top + (dialog == &dialog_2d ? 45 : 44) + 24 * (int32_t)row;
+    return (fractus_rect_i32)FRACTUS_APP_RECT(attractor_x0 + 13, top, attractor_x0 + 113, top + 20);
 }
 
 static fractus_rect_i32 selected_bounds(const attractor_dialog *dialog, fractus_app_attractor_method method)
@@ -166,9 +166,9 @@ void fractus_app_init_flow_fields(
         (fields->kind == FRACTUS_FLOW_DUFFING || fields->kind == FRACTUS_FLOW_DADRAS) ? 2 : 0;
     fields->dt.bounds.y += 26 * extra_rows;
     fields->iterations.bounds.y += 26 * extra_rows;
-    (void)fractus_ui_numeric_field_init_float(&fields->rot_x, fractus_angle_bounds(0), rot_x, -180.0, 180.0, 1);
-    (void)fractus_ui_numeric_field_init_float(&fields->rot_y, fractus_angle_bounds(1), rot_y, -180.0, 180.0, 1);
-    (void)fractus_ui_numeric_field_init_float(&fields->rot_z, fractus_angle_bounds(2), rot_z, -180.0, 180.0, 1);
+    (void)fractus_ui_numeric_field_init_float(&fields->rot_x, fractus_angle_bounds(0, 0), rot_x, -180.0, 180.0, 1);
+    (void)fractus_ui_numeric_field_init_float(&fields->rot_y, fractus_angle_bounds(1, 0), rot_y, -180.0, 180.0, 1);
+    (void)fractus_ui_numeric_field_init_float(&fields->rot_z, fractus_angle_bounds(2, 0), rot_z, -180.0, 180.0, 1);
 }
 
 static size_t fractus_app_build_flow_config_entries(
@@ -213,7 +213,7 @@ static fractus_status fractus_app_render_attractors_base(
     if (fractus_app_render_main_menu(framebuffer, fonts, -1) != FRACTUS_STATUS_OK ||
         fractus_ui_draw_window(framebuffer, x0, y0, x0 + 607, bottom) != FRACTUS_STATUS_OK ||
         fractus_ui_draw_text_centered(framebuffer, fonts, FRACTUS_FONT_ARIAL, x0 + 304, y0 + 4, 15u, dialog->title) != FRACTUS_STATUS_OK ||
-        fractus_ui_draw_group_box(framebuffer, fonts, x0 + 5, y0 + 32, x0 + 115, bottom - 56, 8u, 0u, "Tipo de atractor") != FRACTUS_STATUS_OK) {
+        fractus_ui_draw_group_box(framebuffer, fonts, x0 + 5, y0 + 32, x0 + 121, bottom - 56, 8u, 0u, "Tipo de atractor") != FRACTUS_STATUS_OK) {
         return FRACTUS_STATUS_ERROR;
     }
 
@@ -221,7 +221,7 @@ static fractus_status fractus_app_render_attractors_base(
         char title[80];
         snprintf(title, sizeof(title), "Parámetros del atractor de %s",
             fractus_app_attractor_method_name(selected_method));
-        if (fractus_ui_draw_group_box(framebuffer, fonts, x0 + 123, y0 + 32, x0 + 404, bottom - 56,
+        if (fractus_ui_draw_group_box(framebuffer, fonts, x0 + 129, y0 + 32, x0 + 404, bottom - 56,
                 8u, 0u, title) != FRACTUS_STATUS_OK ||
             fractus_ui_draw_text_centered(framebuffer, fonts, FRACTUS_FONT_SMALL,
                 x0 + 304, bottom - 48, error ? 4u : 0u, error ? error :
@@ -518,7 +518,7 @@ fractus_status fractus_app_run_attractors_menu_view(
             if (pickover && !window.enabled) window = (fractus_attractor_window){1, -3, 3, -2, 2};
             if (dj && !window.enabled) window = (fractus_attractor_window){1, -2, 2, -2, 2};
             if (gm && !window.enabled) window = (fractus_attractor_window){1, -18, 22, -20, 12};
-            fractus_attractor_panel_init(&attractor_fields->panel, window, gm, FRACTUS_FLOW_PROJECTION_XY, MAP_Y + 32, MAP_PANEL_BOTTOM);
+            fractus_attractor_panel_init(&attractor_fields->panel, window, gm, FRACTUS_FLOW_PROJECTION_XY, MAP_Y + 32, MAP_PANEL_BOTTOM, 0);
             attractor_fields->panel.manual = map->window.enabled;
             attractor_fields->map_error = 0;
             *view = FRACTUS_APP_VIEW_ATTRACTORS_CONFIG;
@@ -617,7 +617,7 @@ fractus_status fractus_app_run_attractors_menu_view(
                 for (int i = 0; i < (aizawa ? 6 : 5); ++i)
                     init_coefficient(&attractor_fields->flow, i, *coefficient(flow_pending, i));
             }
-            fractus_attractor_panel_init(&attractor_fields->panel, window, !duffing3d && !aizawa && flow_params->kind != FRACTUS_FLOW_CHUA, flow_params->projection, FLOW_Y + 32, FLOW_Y + FLOW_HEIGHT - 57);
+            fractus_attractor_panel_init(&attractor_fields->panel, window, !duffing3d && !aizawa && flow_params->kind != FRACTUS_FLOW_CHUA, flow_params->projection, FLOW_Y + 32, FLOW_Y + FLOW_HEIGHT - 57, 0);
             if (flow_params->kind == FRACTUS_FLOW_SPROTT_F) {
                 attractor_fields->panel.custom_angles[0] = 45;
                 attractor_fields->panel.custom_angles[1] = 15;
@@ -725,7 +725,7 @@ static fractus_status fractus_app_run_flow_config_view(
                 "Coeficiente lineal (-2-2)", "Fase inicial (0-360)"
             };
             if (fractus_ui_draw_text_left(framebuffer, fonts, FRACTUS_FONT_SMALL,
-                    x0 + 133, field->bounds.y + 5, 0u, duffing3d ? duffing_labels[i] : labels[i]) != FRACTUS_STATUS_OK ||
+                    x0 + 139, field->bounds.y + 5, 0u, duffing3d ? duffing_labels[i] : labels[i]) != FRACTUS_STATUS_OK ||
                 fractus_ui_draw_numeric_field(framebuffer, fonts, field) != FRACTUS_STATUS_OK)
                 return FRACTUS_STATUS_ERROR;
         }
@@ -734,26 +734,26 @@ static fractus_status fractus_app_run_flow_config_view(
             return FRACTUS_STATUS_ERROR;
     } else if (chua) {
         if (fractus_ui_draw_text_left(framebuffer, fonts, FRACTUS_FONT_SMALL,
-                x0 + 133, y0 + 53, 0u, "Alfa (14-16)") != FRACTUS_STATUS_OK ||
+                x0 + 139, y0 + 53, 0u, "Alfa (14-16)") != FRACTUS_STATUS_OK ||
             fractus_ui_draw_numeric_field(framebuffer, fonts, &fields->sigma) != FRACTUS_STATUS_OK ||
             fractus_ui_draw_text_left(framebuffer, fonts, FRACTUS_FONT_SMALL,
-                x0 + 133, y0 + 79, 0u, "Beta (27-32)") != FRACTUS_STATUS_OK ||
+                x0 + 139, y0 + 79, 0u, "Beta (27-32)") != FRACTUS_STATUS_OK ||
             fractus_ui_draw_numeric_field(framebuffer, fonts, &fields->rho) != FRACTUS_STATUS_OK)
             return FRACTUS_STATUS_ERROR;
     } else if (single_coefficient) {
         if (fractus_ui_draw_text_left(framebuffer, fonts, FRACTUS_FONT_SMALL,
-                x0 + 133, y0 + 53, 0u, sprott_f ? "a (0.10-0.51)" : halvorsen ? "a (1.30-2.00)" : "b (0.001-1.000)") != FRACTUS_STATUS_OK ||
+                x0 + 139, y0 + 53, 0u, sprott_f ? "a (0.10-0.51)" : halvorsen ? "a (1.30-2.00)" : "b (0.001-1.000)") != FRACTUS_STATUS_OK ||
             fractus_ui_draw_numeric_field(framebuffer, fonts, thomas ? &fields->rho : &fields->sigma) != FRACTUS_STATUS_OK)
             return FRACTUS_STATUS_ERROR;
-    } else if (fractus_ui_draw_text_left(framebuffer, fonts, FRACTUS_FONT_SMALL, x0 + 133, y0 + 53, 0u, pending->kind == FRACTUS_FLOW_CHEN ? "a (0.10-50.00)" : pending->kind == FRACTUS_FLOW_ROSSLER ? "a (0.01-1.00)" : "Sigma (0.10-50.00)") != FRACTUS_STATUS_OK ||
+    } else if (fractus_ui_draw_text_left(framebuffer, fonts, FRACTUS_FONT_SMALL, x0 + 139, y0 + 53, 0u, pending->kind == FRACTUS_FLOW_CHEN ? "a (0.10-50.00)" : pending->kind == FRACTUS_FLOW_ROSSLER ? "a (0.01-1.00)" : "Sigma (0.10-50.00)") != FRACTUS_STATUS_OK ||
         fractus_ui_draw_numeric_field(framebuffer, fonts, &fields->sigma) != FRACTUS_STATUS_OK ||
-        fractus_ui_draw_text_left(framebuffer, fonts, FRACTUS_FONT_SMALL, x0 + 133, y0 + 79, 0u, pending->kind == FRACTUS_FLOW_CHEN ? "b (0.10-100.00)" : pending->kind == FRACTUS_FLOW_ROSSLER ? "b (0.01-1.00)" : "Rho (0.10-100.00)") != FRACTUS_STATUS_OK ||
+        fractus_ui_draw_text_left(framebuffer, fonts, FRACTUS_FONT_SMALL, x0 + 139, y0 + 79, 0u, pending->kind == FRACTUS_FLOW_CHEN ? "b (0.10-100.00)" : pending->kind == FRACTUS_FLOW_ROSSLER ? "b (0.01-1.00)" : "Rho (0.10-100.00)") != FRACTUS_STATUS_OK ||
         fractus_ui_draw_numeric_field(framebuffer, fonts, &fields->rho) != FRACTUS_STATUS_OK ||
-        fractus_ui_draw_text_left(framebuffer, fonts, FRACTUS_FONT_SMALL, x0 + 133, y0 + 105, 0u, pending->kind == FRACTUS_FLOW_CHEN ? "c (0.10-50.00)" : pending->kind == FRACTUS_FLOW_ROSSLER ? "c (0.10-20.00)" : "Beta (0.10-20.00)") != FRACTUS_STATUS_OK ||
+        fractus_ui_draw_text_left(framebuffer, fonts, FRACTUS_FONT_SMALL, x0 + 139, y0 + 105, 0u, pending->kind == FRACTUS_FLOW_CHEN ? "c (0.10-50.00)" : pending->kind == FRACTUS_FLOW_ROSSLER ? "c (0.10-20.00)" : "Beta (0.10-20.00)") != FRACTUS_STATUS_OK ||
         fractus_ui_draw_numeric_field(framebuffer, fonts, &fields->beta) != FRACTUS_STATUS_OK) return FRACTUS_STATUS_ERROR;
-    if (fractus_ui_draw_text_left(framebuffer, fonts, FRACTUS_FONT_SMALL, x0 + 133, fields->dt.bounds.y + 5, 0u, "Paso dt (0.001-0.100)") != FRACTUS_STATUS_OK ||
+    if (fractus_ui_draw_text_left(framebuffer, fonts, FRACTUS_FONT_SMALL, x0 + 139, fields->dt.bounds.y + 5, 0u, "Paso dt (0.001-0.100)") != FRACTUS_STATUS_OK ||
         fractus_ui_draw_numeric_field(framebuffer, fonts, &fields->dt) != FRACTUS_STATUS_OK ||
-        fractus_ui_draw_text_left(framebuffer, fonts, FRACTUS_FONT_SMALL, x0 + 133, fields->iterations.bounds.y + 5, 0u, "Iteraciones (1000-99999)") != FRACTUS_STATUS_OK ||
+        fractus_ui_draw_text_left(framebuffer, fonts, FRACTUS_FONT_SMALL, x0 + 139, fields->iterations.bounds.y + 5, 0u, "Iteraciones (1000-99999)") != FRACTUS_STATUS_OK ||
         fractus_ui_draw_numeric_field(framebuffer, fonts, &fields->iterations) != FRACTUS_STATUS_OK ||
         fractus_draw_projection_panel(framebuffer, fonts, panel, pending->rot_x, pending->rot_y, pending->rot_z) != FRACTUS_STATUS_OK ||
         fractus_ui_draw_radio_list(
@@ -770,7 +770,7 @@ static fractus_status fractus_app_run_flow_config_view(
     if (fractus_ui_draw_numeric_field(framebuffer, fonts, &fields->rot_x) != FRACTUS_STATUS_OK ||
         fractus_ui_draw_numeric_field(framebuffer, fonts, &fields->rot_y) != FRACTUS_STATUS_OK ||
         fractus_ui_draw_numeric_field(framebuffer, fonts, &fields->rot_z) != FRACTUS_STATUS_OK ||
-        fractus_ui_draw_text_centered(framebuffer, fonts, FRACTUS_FONT_SMALL, x0 + 263, y0 + 368, 7u, dadras ? "Punto inicial: (5, 0, -4)" : duffing3d ? "Posición y velocidad iniciales: 0" : "Punto inicial: (0.1, 0.0, 0.0)") != FRACTUS_STATUS_OK ||
+        fractus_ui_draw_text_centered(framebuffer, fonts, FRACTUS_FONT_SMALL, x0 + 266, y0 + 368, 7u, dadras ? "Punto inicial: (5, 0, -4)" : duffing3d ? "Posición y velocidad iniciales: 0" : "Punto inicial: (0.1, 0.0, 0.0)") != FRACTUS_STATUS_OK ||
 
         fractus_ui_draw_button_list(
             framebuffer,
@@ -817,7 +817,7 @@ static fractus_status fractus_app_run_flow_config_view(
     }
 
     /* 5. Interaccion con el selector 3D (arrastre con raton) */
-    if (ui->press_pending && fractus_ui_point_in_rect(ui->press_event.position, fractus_projection_box())) {
+    if (ui->press_pending && fractus_ui_point_in_rect(ui->press_event.position, fractus_projection_box(0))) {
         fields->is_dragging_3d = (ui->press_event.buttons.right) ? 2 : 1;
         fields->drag_start_pos = ui->press_event.position;
         fields->drag_start_rot_x = pending->rot_x;
@@ -1186,7 +1186,7 @@ static fractus_status run_map_config(
     int last_field = last + duffing;
     if (duffing) labels[5] = "Fase inicial (0-360)";
     const fractus_ui_radio_option modes[] = {
-        {FRACTUS_APP_RECT(x + 133, DUFFING_MODES_Y, x + 250, DUFFING_MODES_Y + 20), "Sección de Poincaré"},
+        {FRACTUS_APP_RECT(x + 139, DUFFING_MODES_Y, x + 250, DUFFING_MODES_Y + 20), "Sección de Poincaré"},
         {FRACTUS_APP_RECT(x + 254, DUFFING_MODES_Y, x + 398, DUFFING_MODES_Y + 20), "Espacio de fases continuo"}
     };
     int draw = 2 * (last_field + 1), cancel = draw + 1, buttons = cancel + 1;
@@ -1228,13 +1228,13 @@ static fractus_status run_map_config(
             label[pos++] = i == 0 ? '1' : '0';
         }
         strcpy(label + pos, " puntos");
-        (void)fractus_ui_draw_text_left(fb, fonts, FRACTUS_FONT_SMALL, x + 133, y + 68 + 26 * last, 7u, label);
+        (void)fractus_ui_draw_text_left(fb, fonts, FRACTUS_FONT_SMALL, x + 139, y + 68 + 26 * last, 7u, label);
     } else if (!fields->map[last].editing) {
-        (void)fractus_ui_draw_text_left(fb, fonts, FRACTUS_FONT_SMALL, x + 133, y + 74 + 26 * last, 4u,
+        (void)fractus_ui_draw_text_left(fb, fonts, FRACTUS_FONT_SMALL, x + 139, y + 74 + 26 * last, 4u,
             "Introduzca un entero de 2 a 12.");
     }
     if (duffing) {
-        if (fractus_ui_draw_text_left(fb, fonts, FRACTUS_FONT_SMALL, x + 133, DUFFING_MODES_Y - 14, 0u,
+        if (fractus_ui_draw_text_left(fb, fonts, FRACTUS_FONT_SMALL, x + 139, DUFFING_MODES_Y - 14, 0u,
                 "Representación") != FRACTUS_STATUS_OK ||
             fractus_ui_draw_radio_list(fb, fonts, modes, 2, fields->duffing_continuous,
                 active >= buttons && active < panel_start ? active - buttons : -1) != FRACTUS_STATUS_OK)
@@ -1243,7 +1243,7 @@ static fractus_status run_map_config(
     int click = ui->release_pending && ui->release_event.buttons.left;
     for (int i = 0; i <= last_field; ++i) {
         fractus_ui_numeric_field *field = &fields->map[i];
-        if (fractus_ui_draw_text_left(fb, fonts, FRACTUS_FONT_SMALL, x + 133, field->bounds.y + 5,
+        if (fractus_ui_draw_text_left(fb, fonts, FRACTUS_FONT_SMALL, x + 139, field->bounds.y + 5,
                 0u, labels[i]) != FRACTUS_STATUS_OK ||
             fractus_ui_draw_numeric_field(fb, fonts, field) != FRACTUS_STATUS_OK) {
             return FRACTUS_STATUS_ERROR;

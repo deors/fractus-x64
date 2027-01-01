@@ -42,7 +42,7 @@ enum {
 static void init_angles(fractus_curve_dialog *d)
 {
     for (int i = 0; i < 3; ++i)
-        fractus_ui_numeric_field_init_float(&d->fields[2+i], fractus_angle_bounds(i),
+        fractus_ui_numeric_field_init_float(&d->fields[2+i], fractus_angle_bounds(i, 0),
             d->draft.angles[i], -180, 180, 1);
 }
 
@@ -67,7 +67,7 @@ static void select_curve(fractus_curve_dialog *d, fractus_curve_kind model)
     init_angles(d);
     fractus_attractor_window window = d->draft.window;
     if (!window.enabled) window = (fractus_attractor_window){1,-1,1,-1,1};
-    fractus_attractor_panel_init(&d->panel, window, 0, d->draft.projection, PANEL_TOP, PANEL_BOTTOM);
+    fractus_attractor_panel_init(&d->panel, window, 0, d->draft.projection, PANEL_TOP, PANEL_BOTTOM, 0);
     d->panel.manual = d->draft.window.enabled;
     d->panel.curve = 1;
     d->panel.custom_angles[0] = -35.3;
@@ -80,7 +80,7 @@ static double wrap_angle(double a)
 
 static int rotate_axes(fractus_curve_dialog *d, fractus_ui_context *ui)
 {
-    if (ui->press_pending && fractus_ui_point_in_rect(ui->press_event.position, fractus_projection_box())) {
+    if (ui->press_pending && fractus_ui_point_in_rect(ui->press_event.position, fractus_projection_box(0))) {
         d->dragging = ui->press_event.buttons.right ? 2 : 1;
         d->origin = ui->press_event.position;
         memcpy(d->start, d->draft.angles, sizeof(d->start));
@@ -144,15 +144,15 @@ static fractus_status draw_settings(fractus_curve_dialog *d, fractus_framebuffer
     const char *labels[] = {level, "Grosor en píxeles (1-10)"};
     int spatial = d->model == FRACTUS_CURVE_HILBERT_3D;
     int top = PANEL_TOP + 100 - d->draft.width / 2;
-    if (fractus_ui_draw_group_box(fb, fonts, 139, PANEL_TOP, 420, PANEL_BOTTOM, 8, 0, model->title) != FRACTUS_STATUS_OK ||
-        fractus_ui_draw_text_left(fb, fonts, FRACTUS_FONT_SMALL, 149, PANEL_TOP + 95, 0, "Muestra del trazo") != FRACTUS_STATUS_OK ||
+    if (fractus_ui_draw_group_box(fb, fonts, 145, PANEL_TOP, 420, PANEL_BOTTOM, 8, 0, model->title) != FRACTUS_STATUS_OK ||
+        fractus_ui_draw_text_left(fb, fonts, FRACTUS_FONT_SMALL, 155, PANEL_TOP + 95, 0, "Muestra del trazo") != FRACTUS_STATUS_OK ||
         fractus_ui_fill_edges(fb, 280, top, 409, top + d->draft.width - 1, 0, 0) != FRACTUS_STATUS_OK ||
-        fractus_ui_draw_text_left(fb, fonts, FRACTUS_FONT_SMALL, 149, PANEL_TOP + 70, 7, detail) != FRACTUS_STATUS_OK)
+        fractus_ui_draw_text_left(fb, fonts, FRACTUS_FONT_SMALL, 155, PANEL_TOP + 70, 7, detail) != FRACTUS_STATUS_OK)
         return FRACTUS_STATUS_ERROR;
     if (spatial && fractus_draw_projection_panel(fb, fonts, &d->panel, d->draft.angles[0], d->draft.angles[1],
             d->draft.angles[2]) != FRACTUS_STATUS_OK) return FRACTUS_STATUS_ERROR;
     for (int i = 0; i < (spatial ? 5 : 2); ++i) {
-        if ((i < 2 && fractus_ui_draw_text_left(fb, fonts, FRACTUS_FONT_SMALL, 149,
+        if ((i < 2 && fractus_ui_draw_text_left(fb, fonts, FRACTUS_FONT_SMALL, 155,
                 d->fields[i].bounds.y + 5, 0, labels[i]) != FRACTUS_STATUS_OK) ||
             fractus_ui_draw_numeric_field(fb, fonts, &d->fields[i]) != FRACTUS_STATUS_OK)
             return FRACTUS_STATUS_ERROR;
@@ -175,7 +175,7 @@ fractus_status fractus_app_curves(fractus_curve_dialog *d, fractus_framebuffer *
     fractus_ui_menu_option options[PROJECTION + FRACTUS_CURVE_COUNT + FRACTUS_VIEW_CONTROLS];
     for (int i = 0; i < FRACTUS_CURVE_COUNT; ++i) {
         int y = PANEL_TOP + 12 + i * 24;
-        choices[i] = (fractus_ui_button){FRACTUS_APP_RECT(27,y,125,y+20), 8,
+        choices[i] = (fractus_ui_button){FRACTUS_APP_RECT(29,y,129,y+20), 8,
             configuring && (int)d->model != i ? 7 : 0, models[i].button};
     }
     int nbuttons = configuring ? PROJECTION : STEPS;
@@ -203,7 +203,7 @@ fractus_status fractus_app_curves(fractus_curve_dialog *d, fractus_framebuffer *
     if (fractus_app_render_main_menu(fb, fonts, -1) != FRACTUS_STATUS_OK ||
         fractus_ui_draw_window(fb, 16, WINDOW_TOP, 623, WINDOW_BOTTOM) != FRACTUS_STATUS_OK ||
         fractus_ui_draw_text_centered(fb, fonts, FRACTUS_FONT_ARIAL, 320, WINDOW_TOP + 4, 15, "Curvas fractales sencillas") != FRACTUS_STATUS_OK ||
-        fractus_ui_draw_group_box(fb, fonts, 21, PANEL_TOP, 131, PANEL_BOTTOM, 8, 0, "Tipo de curva") != FRACTUS_STATUS_OK ||
+        fractus_ui_draw_group_box(fb, fonts, 21, PANEL_TOP, 137, PANEL_BOTTOM, 8, 0, "Tipo de curva") != FRACTUS_STATUS_OK ||
         fractus_ui_draw_button_list(fb, fonts, choices, FRACTUS_CURVE_COUNT, marked) != FRACTUS_STATUS_OK ||
         fractus_ui_draw_button_list(fb, fonts, buttons, nbuttons, active < nbuttons && (configuring || active != APPLY) ? active : -1) != FRACTUS_STATUS_OK)
         return FRACTUS_STATUS_ERROR;
