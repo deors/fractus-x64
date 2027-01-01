@@ -26,6 +26,7 @@ typedef struct fractus_honda_cache {
 
 fractus_honda_params fractus_honda_preset(int model);
 int fractus_honda_valid(const fractus_honda_params *p);
+int fractus_honda_foliage_changed(double previous, double phase);
 void fractus_honda_update_seasons(fractus_framebuffer *fb, int leaves, double phase);
 void fractus_honda_clear(fractus_honda_cache *cache);
 fractus_status fractus_render_honda(fractus_framebuffer *fb, const fractus_honda_params *p,

@@ -5,6 +5,15 @@
 
 #define CHECK(expr) do { if (!(expr)) { fprintf(stderr, "Line %d: %s\n", __LINE__, #expr); return 1; } } while (0)
 
+static size_t leaf_pixels(const fractus_framebuffer *fb)
+{
+    size_t count = 0;
+    for (unsigned y = 0; y < fb->size.height; ++y)
+        for (unsigned x = 0; x < fb->size.width; ++x)
+            count += fb->index_pixels[y*fb->pitch_pixels+x] >= 16+12*16;
+    return count;
+}
+
 static void click(fractus_app_state *state, int x, int y)
 {
     fractus_ui_context *ui = &state->ui;
@@ -193,10 +202,14 @@ int main(void)
     CHECK(!d->growing && phase >= .5 && phase < .6);
     press_key(&state,'a');
     CHECK(d->growing && d->draft.growth == 1 && d->draft.season_phase == phase);
-    d->last_growth_ms -= 14500;
+    d->last_growth_ms -= 10400;
     fractus_ui_begin_frame(&state.ui);
     fractus_app_dispatch(&state);
-    CHECK(d->cycling_seasons && d->draft.season_phase < .4 && d->draft.growth == 1);
+    CHECK(d->cycling_seasons && d->draft.growth == 1 && !leaf_pixels(fb));
+    d->last_growth_ms -= 4100;
+    fractus_ui_begin_frame(&state.ui);
+    fractus_app_dispatch(&state);
+    CHECK(d->cycling_seasons && d->draft.season_phase < .4 && d->draft.growth == 1 && leaf_pixels(fb));
     press_key(&state,FRACTUS_PLATFORM_KEY_ESCAPE);
     click(&state,100,140);
     click(&state,75,169);
@@ -247,6 +260,23 @@ int main(void)
             fractus_honda_update_seasons(fb,p.leaves,season);
             CHECK(!memcmp(&expected,&fb->palette,sizeof expected));
         }
+        /* Static winter keeps its leaves. Only the animated winter sheds them. */
+        size_t full = leaf_pixels(fb);
+        CHECK(full > 0);
+        memcpy(copy,fb->index_pixels,bytes);
+        p.palette = HONDA_SEASONS;
+        p.season_phase = 2.45;
+        CHECK(fractus_render_honda(fb,&p,&d->cache,NULL,NULL) == FRACTUS_STATUS_OK);
+        CHECK(leaf_pixels(fb) && memcmp(copy,fb->index_pixels,bytes));
+        p.season_phase = 3.1;
+        CHECK(fractus_render_honda(fb,&p,&d->cache,NULL,NULL) == FRACTUS_STATUS_OK);
+        CHECK(!leaf_pixels(fb));
+        p.season_phase = 3.65;
+        CHECK(fractus_render_honda(fb,&p,&d->cache,NULL,NULL) == FRACTUS_STATUS_OK);
+        CHECK(leaf_pixels(fb) > 0 && leaf_pixels(fb) < full);
+        p.season_phase = 0;
+        CHECK(fractus_render_honda(fb,&p,&d->cache,NULL,NULL) == FRACTUS_STATUS_OK);
+        CHECK(!memcmp(copy,fb->index_pixels,bytes) && original == d->cache.branches);
         p.palette = colors[i];
         if (p.palette == HONDA_SEASONS) p.season_phase = 3.625;
         CHECK(fractus_render_honda(fb,&p,&d->cache,NULL,NULL) == FRACTUS_STATUS_OK);

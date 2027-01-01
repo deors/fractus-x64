@@ -200,7 +200,10 @@ void fractus_app_draw_projection(fractus_app_state *state, fractus_drawing_frame
         } else if (elapsed >= 16) {
             d->last_growth_ms = now;
             if (d->cycling_seasons) {
-                tree.season_phase = d->draft.season_phase = fmod(tree.season_phase + elapsed / 4000.0, 4.0);
+                double previous = tree.season_phase;
+                tree.season_phase = d->draft.season_phase = fmod(previous + elapsed / 4000.0, 4.0);
+                if (tree.leaves && fractus_honda_foliage_changed(previous,tree.season_phase))
+                    state->attractor_needs_render = 1;
                 if (!state->attractor_needs_render)
                     fractus_honda_update_seasons(fb,tree.leaves,tree.season_phase);
             } else {

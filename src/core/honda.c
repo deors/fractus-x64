@@ -274,17 +274,56 @@ static void blade(camera *c, vec base, vec along, vec across, int band)
     }
 }
 
-static void foliage(camera *c, const branch *b, double radius, double age, uint32_t index)
+/* A short bare interval separates the last falling leaves from the first buds. */
+static const double bud_start = 3.35;
+
+int fractus_honda_foliage_changed(double previous, double phase)
+{
+    if (previous < 2 && phase < 2) return 0;
+    if (previous >= 3 && previous <= bud_start && phase >= 3 && phase <= bud_start) return 0;
+    return previous != phase;
+}
+
+static vec falling_tip(vec tip, double radius, double t, double offset, int sign)
+{
+    double sway = sin(12*t + offset) - sin(offset);
+    tip.x += radius*(.12*t + sign*(.045*sway + .07*t));
+    tip.y += radius*.055*t*cos(9*t + offset);
+    tip.z -= fmax(tip.z, radius*.1)*t*(.35 + .65*t);
+    return tip;
+}
+
+static void foliage(camera *c, const branch *b, double radius, double age, uint32_t index, double phase)
 {
     vec axis = combine(b->b,1,b->a,-1);
     double length = sqrt(dot(axis,axis));
     if (length == 0) return;
+    double fall = 0, offset = 0;
+    if (phase >= 2) {
+        /* Stable timing per twig, independent of camera, frame rate and zoom. */
+        uint32_t hash = index*2654435761u;
+        hash ^= hash >> 16;
+        hash *= 2246822519u;
+        double delay = (hash & 65535u)/65536.0;
+        if (phase < 3) {
+            fall = fmax(0,(phase-2-.56*delay)/.44);
+            if (fall >= 1) return;
+            offset = 2*180*rad*(hash >> 16)/65536.0;
+            age *= fmin(1,(1-fall)*6);
+        } else {
+            double t = (phase-bud_start)/(4-bud_start);
+            t = (t-.45*delay)/.55;
+            if (t <= 0) return;
+            t = fmin(1,t);
+            age *= t*t*(3-2*t);
+        }
+    }
     double size = age*fmin(radius*.10,length*1.6);
     if (size*fmax(c->sx,c->sy) < 2) {
         /* A subpixel pair becomes a single bud. Stagger its appearance
            without changing the branch generator's random sequence. */
         if (age*256 > ((index*137u) & 255u)) {
-            vec tip = project(c,b->b);
+            vec tip = project(c,fall > 0 ? falling_tip(b->b,radius,fall,offset,1) : b->b);
             stroke(c,tip,tip,.8,c->generations ? b->order : 12+(int)(index%3));
         }
         return;
@@ -301,9 +340,14 @@ static void foliage(camera *c, const branch *b, double radius, double age, uint3
     double width = size*(c->leaf_shape == HONDA_OVAL ? .35 : c->leaf_shape == HONDA_LOBED ? .44 : .24);
     for (int sign = -1; sign <= 1; sign += 2) {
         double turn = sign*age*.6;
+        vec base = b->b;
+        if (fall > 0) {
+            base = falling_tip(base,radius,fall,offset,sign);
+            turn += sign*(fall*4 + .7*(sin(13*fall+offset)-sin(offset)));
+        }
         vec along = combine(axis,size*cos(turn),side,size*sin(turn));
         vec across = combine(side,width*cos(turn),axis,-width*sin(turn));
-        blade(c,b->b,along,across,c->generations ? b->order : sign < 0 ? 12 : 14);
+        blade(c,base,along,across,c->generations ? b->order : sign < 0 ? 12 : 14);
     }
 }
 
@@ -357,6 +401,8 @@ fractus_status fractus_render_honda(fractus_framebuffer *fb, const fractus_honda
     /* Preorder storage lets us skip descendants until their parent is complete. */
     double stage = p->growth*p->level*(p->leaves ? 1.25 : 1);
     double leaf_age = fmax(0,p->growth*5-4);
+    double phase = p->palette == HONDA_SEASONS && p->growth == 1 ? p->season_phase : 0;
+    if (phase >= 3 && phase <= bud_start) leaf_age = 0;
     uint32_t visited = 0;
     for (uint32_t i = 0; i < total; ++i) {
         if (!(visited++ % 1024) && fractus_render_progress_report(progress,total+i,2*total)) {
@@ -374,7 +420,7 @@ fractus_status fractus_render_honda(fractus_framebuffer *fb, const fractus_honda
         if (c.generations) band = b.order;
         stroke(&c,project(&c,b.a),project(&c,b.b),fmax(.71,radii[b.order]*sqrt(fraction)),band);
         if (p->leaves && leaf_age > 0 && b.order == p->level-1)
-            foliage(&c,&b,cache->radius,leaf_age,i);
+            foliage(&c,&b,cache->radius,leaf_age,i,phase);
     }
     free(c.depth);
     if (visible) *visible = c.window;
