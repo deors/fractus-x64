@@ -91,7 +91,7 @@ fractus_status fractus_app_animation_config(fractus_app_state *state)
     fractus_ui_numeric_field *fields = state->animation_fields;
     const int count = path == FRACTUS_JULIA_CIRCULAR ? 3 : 4;
     const int linear = path == FRACTUS_JULIA_LINEAR;
-    const int first = selector ? 102 : 48;
+    const int first = selector ? 96 : 48;
     const int duration = first + 26 * (selector ? 4 : count) + 28;
     const int bottom = duration + (selector || linear ? 124 : 98);
     const int Y = (480 - (bottom + 56)) / 2;
@@ -121,13 +121,13 @@ fractus_status fractus_app_animation_config(fractus_app_state *state)
         fractus_app_fill_fractals_page_buttons(&entries[PREVIOUS], X, Y + bottom + 26,
                                                1, path != FRACTUS_JULIA_ELLIPTICAL);
     } else {
-        if (fractus_ui_draw_group_box(fb, fonts, X + 5, Y + 32, X + 364, Y + 78, 8u, 0u,
+        if (fractus_ui_draw_group_box(fb, fonts, X + 5, Y + 32, X + 364, Y + 72, 8u, 0u,
                                       "Animación de Julia - Trayectoria") != FRACTUS_STATUS_OK) {
             return FRACTUS_STATUS_ERROR;
         }
-        entries[LINEAR] = button(15, Y + 48, 106, "Lineal");
-        entries[CIRCULAR] = button(132, Y + 48, 106, "Circular");
-        entries[ELLIPTICAL] = button(249, Y + 48, 106, "Elíptica");
+        entries[LINEAR] = button(13, Y + 43, 108, "Lineal");
+        entries[CIRCULAR] = button(131, Y + 43, 108, "Circular");
+        entries[ELLIPTICAL] = button(249, Y + 43, 108, "Elíptica");
         entries[SAVE] = button(15, Y + bottom + 26, 106, "Animar");
         entries[CANCEL] = (fractus_app_menu_entry){{X + 249, Y + bottom + 26, 106, 21}, 0u, 15u, "Volver"};
         if (!selected) {
