@@ -232,21 +232,21 @@ static fractus_status fractus_ui_draw_radio_mark(
     fractus_framebuffer *framebuffer,
     int32_t center_x,
     int32_t center_y,
-    int selected)
+    int selected, uint8_t border)
 {
     if (fractus_graphics_line(framebuffer, center_x - 2, center_y - 4, center_x + 2, center_y - 4, 15u) != FRACTUS_STATUS_OK ||
         fractus_graphics_line(framebuffer, center_x - 4, center_y - 3, center_x + 4, center_y - 3, 15u) != FRACTUS_STATUS_OK ||
         fractus_graphics_fill_rect(framebuffer, (fractus_rect_i32){center_x - 4, center_y - 2, 9, 5}, 15u) != FRACTUS_STATUS_OK ||
         fractus_graphics_line(framebuffer, center_x - 4, center_y + 3, center_x + 4, center_y + 3, 15u) != FRACTUS_STATUS_OK ||
         fractus_graphics_line(framebuffer, center_x - 2, center_y + 4, center_x + 2, center_y + 4, 15u) != FRACTUS_STATUS_OK ||
-        fractus_graphics_line(framebuffer, center_x - 2, center_y - 5, center_x + 2, center_y - 5, 0u) != FRACTUS_STATUS_OK ||
-        fractus_graphics_line(framebuffer, center_x - 4, center_y - 4, center_x - 3, center_y - 4, 0u) != FRACTUS_STATUS_OK ||
-        fractus_graphics_line(framebuffer, center_x + 3, center_y - 4, center_x + 4, center_y - 4, 0u) != FRACTUS_STATUS_OK ||
-        fractus_graphics_line(framebuffer, center_x - 5, center_y - 3, center_x - 5, center_y + 3, 0u) != FRACTUS_STATUS_OK ||
-        fractus_graphics_line(framebuffer, center_x + 5, center_y - 3, center_x + 5, center_y + 3, 0u) != FRACTUS_STATUS_OK ||
-        fractus_graphics_line(framebuffer, center_x - 4, center_y + 4, center_x - 3, center_y + 4, 0u) != FRACTUS_STATUS_OK ||
-        fractus_graphics_line(framebuffer, center_x + 3, center_y + 4, center_x + 4, center_y + 4, 0u) != FRACTUS_STATUS_OK ||
-        fractus_graphics_line(framebuffer, center_x - 2, center_y + 5, center_x + 2, center_y + 5, 0u) != FRACTUS_STATUS_OK) {
+        fractus_graphics_line(framebuffer, center_x - 2, center_y - 5, center_x + 2, center_y - 5, border) != FRACTUS_STATUS_OK ||
+        fractus_graphics_line(framebuffer, center_x - 4, center_y - 4, center_x - 3, center_y - 4, border) != FRACTUS_STATUS_OK ||
+        fractus_graphics_line(framebuffer, center_x + 3, center_y - 4, center_x + 4, center_y - 4, border) != FRACTUS_STATUS_OK ||
+        fractus_graphics_line(framebuffer, center_x - 5, center_y - 3, center_x - 5, center_y + 3, border) != FRACTUS_STATUS_OK ||
+        fractus_graphics_line(framebuffer, center_x + 5, center_y - 3, center_x + 5, center_y + 3, border) != FRACTUS_STATUS_OK ||
+        fractus_graphics_line(framebuffer, center_x - 4, center_y + 4, center_x - 3, center_y + 4, border) != FRACTUS_STATUS_OK ||
+        fractus_graphics_line(framebuffer, center_x + 3, center_y + 4, center_x + 4, center_y + 4, border) != FRACTUS_STATUS_OK ||
+        fractus_graphics_line(framebuffer, center_x - 2, center_y + 5, center_x + 2, center_y + 5, border) != FRACTUS_STATUS_OK) {
         return FRACTUS_STATUS_ERROR;
     }
 
@@ -278,7 +278,7 @@ fractus_status fractus_ui_draw_radio_option(
     center_y = option->bounds.y + option->bounds.height / 2;
     text_color = active ? 6u : 0u;
 
-    if (fractus_ui_draw_radio_mark(framebuffer, option->bounds.x + 8, center_y, selected) != FRACTUS_STATUS_OK) {
+    if (fractus_ui_draw_radio_mark(framebuffer, option->bounds.x + 8, center_y, selected, 0u) != FRACTUS_STATUS_OK) {
         return FRACTUS_STATUS_ERROR;
     }
 
@@ -290,6 +290,17 @@ fractus_status fractus_ui_draw_radio_option(
         center_y - 5,
         text_color,
         option->label);
+}
+
+fractus_status fractus_ui_draw_disabled_radio(fractus_framebuffer *framebuffer,
+    const fractus_font_library *fonts, const fractus_ui_radio_option *option)
+{
+    if (!framebuffer || !fonts || !option || !option->label) return FRACTUS_STATUS_INVALID_ARGUMENT;
+    int32_t y = option->bounds.y + option->bounds.height / 2;
+    if (fractus_ui_draw_radio_mark(framebuffer, option->bounds.x + 8, y, 0, 7u) != FRACTUS_STATUS_OK)
+        return FRACTUS_STATUS_ERROR;
+    return fractus_ui_draw_text_left(framebuffer, fonts, FRACTUS_FONT_SMALL,
+        option->bounds.x + 18, y - 5, 7u, option->label);
 }
 
 fractus_status fractus_ui_draw_radio_list(

@@ -14,6 +14,7 @@ typedef struct fractus_honda_params {
     fractus_attractor_window window;
     int32_t leaves;
     double growth; /* 0 = germination, 1 = complete tree */
+    fractus_flow_projection projection;
 } fractus_honda_params;
 
 typedef struct fractus_honda_cache {

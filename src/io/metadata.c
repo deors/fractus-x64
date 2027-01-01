@@ -189,7 +189,7 @@ fractus_graphic_metadata fractus_graphic_metadata_from_flow(
     return meta;
 }
 
-static const char *const curve_projections[] = {"xz", "xy", "yz", "custom"};
+static const char *const projection_names[] = {"xz", "xy", "yz", "custom"};
 
 static void save_attractor_window(FILE *file, const fractus_attractor_window *window)
 {
@@ -450,6 +450,8 @@ static fractus_status save_json(const char *path, const fractus_graphic_metadata
         fprintf(file, "    \"color_mode\": %d, \"leaf_shape\": %d,\n",p->palette,p->leaves);
         fprintf(file, "    \"ratio1\": %.17g, \"ratio2\": %.17g, \"divergence\": %.17g,\n",
             p->ratio[0],p->ratio[1],p->divergence);
+        fprintf(file, "    \"projection\": \"%s\",\n",
+            (unsigned)p->projection <= FRACTUS_FLOW_PROJECTION_CUSTOM ? projection_names[p->projection] : "");
         fprintf(file, "    \"angle1\": %.17g, \"angle2\": %.17g,\n",p->angle[0],p->angle[1]);
         fprintf(file, "    \"rot_x\": %.17g, \"rot_y\": %.17g, \"rot_z\": %.17g\n  }\n",
             p->rotation[0],p->rotation[1],p->rotation[2]);
@@ -464,6 +466,8 @@ static fractus_status save_json(const char *path, const fractus_graphic_metadata
         fprintf(file, "    \"seed\": %d, \"level\": %d, \"roughness\": %.17g,\n", p->seed, p->level, p->roughness);
         fprintf(file, "    \"height_scale\": %.17g, \"sea\": %d, \"snow\": %d,\n", p->height, p->sea, p->snow);
         fprintf(file, "    \"terrain_mode\": %d, \"natural_palette\": %d,\n", p->mode, p->natural);
+        fprintf(file, "    \"projection\": \"%s\",\n",
+            (unsigned)p->projection <= FRACTUS_FLOW_PROJECTION_CUSTOM ? projection_names[p->projection] : "");
         fprintf(file, "    \"rot_x\": %.17g, \"rot_y\": %.17g, \"rot_z\": %.17g\n  }\n",
             p->angles[0], p->angles[1], p->angles[2]);
         break;
@@ -495,7 +499,7 @@ static fractus_status save_json(const char *path, const fractus_graphic_metadata
         if (metadata->kind == FRACTUS_GRAPHIC_KIND_HILBERT_3D) {
             const fractus_curve_params *p = &metadata->params.curve;
             fprintf(file, "    \"projection\": \"%s\",\n",
-                (unsigned)p->projection <= FRACTUS_FLOW_PROJECTION_CUSTOM ? curve_projections[p->projection] : "");
+                (unsigned)p->projection <= FRACTUS_FLOW_PROJECTION_CUSTOM ? projection_names[p->projection] : "");
             fprintf(file, "    \"rot_x\": %.17g,\n    \"rot_y\": %.17g,\n    \"rot_z\": %.17g,\n",
                 p->angles[0], p->angles[1], p->angles[2]);
         }
@@ -772,6 +776,19 @@ static int load_attractor_window(const char *buffer, fractus_attractor_window *w
          fractus_attractor_window_valid(window));
 }
 
+static int read_projection(const char *buffer, fractus_flow_projection *out)
+{
+    char name[16];
+    if (!fractus_json_parse_string(buffer, "projection", name, sizeof name)) return 0;
+    for (int i = 0; i <= FRACTUS_FLOW_PROJECTION_CUSTOM; ++i) {
+        if (!strcmp(name, projection_names[i])) {
+            *out = (fractus_flow_projection)i;
+            return 1;
+        }
+    }
+    return 0;
+}
+
 fractus_status fractus_graphic_metadata_load_json(
     const char *path,
     fractus_graphic_metadata *metadata)
@@ -962,6 +979,9 @@ fractus_status fractus_graphic_metadata_load_json(
             p->rotation,p->rotation+1,p->rotation+2};
         for (int i = 0; i < 8; ++i)
             if (!fractus_json_parse_double(buffer,names[i],numbers[i])) return FRACTUS_STATUS_INVALID_ARGUMENT;
+        p->projection = p->model >= HONDA_MONOPODIAL ? FRACTUS_FLOW_PROJECTION_CUSTOM : FRACTUS_FLOW_PROJECTION_XY;
+        if (strstr(buffer,"\"projection\"") && !read_projection(buffer, &p->projection))
+            return FRACTUS_STATUS_INVALID_ARGUMENT;
         /* Older drawings always contained a finished tree without leaves. */
         double leaves = 0;
         p->growth = 1;
@@ -994,6 +1014,9 @@ fractus_status fractus_graphic_metadata_load_json(
                 return FRACTUS_STATUS_INVALID_ARGUMENT;
             *values[i] = (int32_t)v;
         }
+        p->projection = p->mode == FRACTUS_TERRAIN_MAP ? FRACTUS_FLOW_PROJECTION_XY : FRACTUS_FLOW_PROJECTION_CUSTOM;
+        if (strstr(buffer,"\"projection\"") && !read_projection(buffer, &p->projection))
+            return FRACTUS_STATUS_INVALID_ARGUMENT;
         if (!fractus_json_parse_double(buffer,"roughness",&p->roughness) ||
             !fractus_json_parse_double(buffer,"height_scale",&p->height) ||
             !fractus_json_parse_double(buffer,"rot_x",&p->angles[0]) ||
@@ -1048,13 +1071,7 @@ fractus_status fractus_graphic_metadata_load_json(
         p->width = (int32_t)width;
         p->projection = FRACTUS_FLOW_PROJECTION_XY;
         if (metadata->kind == FRACTUS_GRAPHIC_KIND_HILBERT_3D) {
-            char projection[16];
-            if (!fractus_json_parse_string(buffer, "projection", projection, sizeof projection))
-                return FRACTUS_STATUS_INVALID_ARGUMENT;
-            int index = 0;
-            while (index <= FRACTUS_FLOW_PROJECTION_CUSTOM && strcmp(projection, curve_projections[index])) ++index;
-            if (index > FRACTUS_FLOW_PROJECTION_CUSTOM) return FRACTUS_STATUS_INVALID_ARGUMENT;
-            p->projection = (fractus_flow_projection)index;
+            if (!read_projection(buffer, &p->projection)) return FRACTUS_STATUS_INVALID_ARGUMENT;
             const char *keys[] = {"rot_x", "rot_y", "rot_z"};
             for (int i = 0; i < 3; ++i) {
                 if (!fractus_json_parse_double(buffer, keys[i], &p->angles[i]) ||

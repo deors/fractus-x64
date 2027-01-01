@@ -205,12 +205,14 @@ void fractus_app_draw_projection(fractus_app_state *state, fractus_drawing_frame
         }
     }
     if (spatial_tree) {
+        tree.projection = state->flow_camera.projection;
         tree.rotation[0] = state->flow_camera.rot_x;
         tree.rotation[1] = state->flow_camera.rot_y;
         tree.rotation[2] = state->flow_camera.rot_z;
     }
     fractus_mountain_params terrain = state->mountains.saved;
     if (mountains) {
+        terrain.projection = spatial_terrain ? state->flow_camera.projection : FRACTUS_FLOW_PROJECTION_XY;
         terrain.angles[0] = state->flow_camera.rot_x;
         terrain.angles[1] = state->flow_camera.rot_y;
         terrain.angles[2] = state->flow_camera.rot_z;

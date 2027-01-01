@@ -33,20 +33,16 @@ const fractus_curve_drawing fractus_curve_drawings[FRACTUS_CURVE_COUNT] = {
 };
 
 enum {
-    WINDOW_HEIGHT = 371, WINDOW_TOP = (480 - WINDOW_HEIGHT + 1) / 2,
+    WINDOW_HEIGHT = 449, WINDOW_TOP = (480 - WINDOW_HEIGHT) / 2,
     WINDOW_BOTTOM = WINDOW_TOP + WINDOW_HEIGHT - 1,
     PANEL_TOP = WINDOW_TOP + 32, PANEL_BOTTOM = WINDOW_BOTTOM - 56,
-    ACTION_Y = WINDOW_BOTTOM - 30,
-    AXES_HEIGHT = 98, AXES_Y = PANEL_BOTTOM - 10 - AXES_HEIGHT,
-    PROJECTION_Y = AXES_Y - 28, ANGLES_Y = AXES_Y + 2
+    ACTION_Y = WINDOW_BOTTOM - 30
 };
-
-static const fractus_rect_i32 axes = {149, AXES_Y, 104, AXES_HEIGHT};
 
 static void init_angles(fractus_curve_dialog *d)
 {
     for (int i = 0; i < 3; ++i)
-        fractus_ui_numeric_field_init_float(&d->fields[2+i], (fractus_rect_i32){340, ANGLES_Y+26*i, 70, 20},
+        fractus_ui_numeric_field_init_float(&d->fields[2+i], fractus_angle_bounds(i),
             d->draft.angles[i], -180, 180, 1);
 }
 
@@ -74,6 +70,7 @@ static void select_curve(fractus_curve_dialog *d, fractus_curve_kind model)
     fractus_attractor_panel_init(&d->panel, window, 0, d->draft.projection, PANEL_TOP, PANEL_BOTTOM);
     d->panel.manual = d->draft.window.enabled;
     d->panel.curve = 1;
+    d->panel.custom_angles[0] = -35.3;
 }
 
 static double wrap_angle(double a)
@@ -83,7 +80,7 @@ static double wrap_angle(double a)
 
 static int rotate_axes(fractus_curve_dialog *d, fractus_ui_context *ui)
 {
-    if (ui->press_pending && fractus_ui_point_in_rect(ui->press_event.position, axes)) {
+    if (ui->press_pending && fractus_ui_point_in_rect(ui->press_event.position, fractus_projection_box())) {
         d->dragging = ui->press_event.buttons.right ? 2 : 1;
         d->origin = ui->press_event.position;
         memcpy(d->start, d->draft.angles, sizeof(d->start));
@@ -129,7 +126,7 @@ static int read_fields(fractus_curve_dialog *d)
 }
 
 static fractus_status draw_settings(fractus_curve_dialog *d, fractus_framebuffer *fb,
-    const fractus_font_library *fonts, const fractus_ui_radio_option projection[4], int active)
+    const fractus_font_library *fonts, int active)
 {
     const curve_spec *model = &models[d->model];
     char level[48], detail[64];
@@ -144,7 +141,7 @@ static fractus_status draw_settings(fractus_curve_dialog *d, fractus_framebuffer
         detail[pos++] = digits[i];
     }
     detail[pos] = '\0';
-    const char *labels[] = {level, "Grosor en píxeles (1-10)", "Ángulo X", "Ángulo Y", "Ángulo Z"};
+    const char *labels[] = {level, "Grosor en píxeles (1-10)"};
     int spatial = d->model == FRACTUS_CURVE_HILBERT_3D;
     int top = PANEL_TOP + 100 - d->draft.width / 2;
     if (fractus_ui_draw_group_box(fb, fonts, 139, PANEL_TOP, 420, PANEL_BOTTOM, 8, 0, model->title) != FRACTUS_STATUS_OK ||
@@ -152,19 +149,15 @@ static fractus_status draw_settings(fractus_curve_dialog *d, fractus_framebuffer
         fractus_ui_fill_edges(fb, 280, top, 409, top + d->draft.width - 1, 0, 0) != FRACTUS_STATUS_OK ||
         fractus_ui_draw_text_left(fb, fonts, FRACTUS_FONT_SMALL, 149, PANEL_TOP + 70, 7, detail) != FRACTUS_STATUS_OK)
         return FRACTUS_STATUS_ERROR;
+    if (spatial && fractus_draw_projection_panel(fb, fonts, d->draft.angles[0], d->draft.angles[1],
+            d->draft.angles[2]) != FRACTUS_STATUS_OK) return FRACTUS_STATUS_ERROR;
     for (int i = 0; i < (spatial ? 5 : 2); ++i) {
-        if (fractus_ui_draw_text_left(fb, fonts, FRACTUS_FONT_SMALL, i < 2 ? 149 : 266,
-                d->fields[i].bounds.y + 5, 0, labels[i]) != FRACTUS_STATUS_OK ||
+        if ((i < 2 && fractus_ui_draw_text_left(fb, fonts, FRACTUS_FONT_SMALL, 149,
+                d->fields[i].bounds.y + 5, 0, labels[i]) != FRACTUS_STATUS_OK) ||
             fractus_ui_draw_numeric_field(fb, fonts, &d->fields[i]) != FRACTUS_STATUS_OK)
             return FRACTUS_STATUS_ERROR;
     }
-    if (spatial) {
-        if (fractus_ui_draw_text_left(fb, fonts, FRACTUS_FONT_SMALL, 149, PROJECTION_Y + 5, 0, "Proyección") != FRACTUS_STATUS_OK ||
-            fractus_ui_draw_radio_list(fb, fonts, projection, 4, d->draft.projection, active) != FRACTUS_STATUS_OK)
-            return FRACTUS_STATUS_ERROR;
-        fractus_app_draw_3d_axes(fb, fonts, axes, d->draft.angles[0], d->draft.angles[1], d->draft.angles[2],
-            d->draft.projection == FRACTUS_FLOW_PROJECTION_CUSTOM);
-    }
+    if (spatial) return fractus_ui_draw_radio_list(fb, fonts, fractus_projection_options, 4, d->draft.projection, active);
     return FRACTUS_STATUS_OK;
 }
 
@@ -179,7 +172,6 @@ fractus_status fractus_app_curves(fractus_curve_dialog *d, fractus_framebuffer *
         {FRACTUS_APP_RECT(330,ACTION_Y,430,ACTION_Y+20), 0, 15, "Cancelar"}
     };
     fractus_ui_button choices[FRACTUS_CURVE_COUNT];
-    fractus_ui_radio_option projection[4];
     fractus_ui_menu_option options[PROJECTION + FRACTUS_CURVE_COUNT + FRACTUS_VIEW_CONTROLS];
     for (int i = 0; i < FRACTUS_CURVE_COUNT; ++i) {
         int y = PANEL_TOP + 12 + i * 24;
@@ -197,9 +189,7 @@ fractus_status fractus_app_curves(fractus_curve_dialog *d, fractus_framebuffer *
     if (configuring) {
         if (spatial) {
             for (int i = 0; i < 4; ++i) {
-                projection[i] = fractus_projection_options[i];
-                projection[i].bounds.y = PROJECTION_Y;
-                options[PROJECTION+i].bounds = projection[i].bounds;
+                options[PROJECTION+i].bounds = fractus_projection_options[i].bounds;
             }
         }
         total = panel + (int)fractus_attractor_panel_options(&d->panel, options + panel);
@@ -226,7 +216,7 @@ fractus_status fractus_app_curves(fractus_curve_dialog *d, fractus_framebuffer *
 
     if (configuring) {
         int editing = 0;
-        if (draw_settings(d, fb, fonts, projection, active >= PROJECTION && active < panel ? active - PROJECTION : -1) != FRACTUS_STATUS_OK ||
+        if (draw_settings(d, fb, fonts, active >= PROJECTION && active < panel ? active - PROJECTION : -1) != FRACTUS_STATUS_OK ||
             fractus_attractor_panel_draw(&d->panel, fb, fonts, ui, active - panel,
                 d->draft.projection, &editing) != FRACTUS_STATUS_OK) return FRACTUS_STATUS_ERROR;
         if (editing || (spatial && rotate_axes(d, ui))) return FRACTUS_STATUS_OK;
@@ -264,10 +254,9 @@ fractus_status fractus_app_curves(fractus_curve_dialog *d, fractus_framebuffer *
     } else if (selected >= panel) {
         fractus_attractor_panel_action(&d->panel, selected - panel);
     } else if (selected >= PROJECTION) {
-        static const double angles[][3] = {{0,0,0}, {90,0,0}, {0,-90,0}, {-35.3,45,0}};
-        int index = selected - PROJECTION;
-        d->draft.projection = (fractus_flow_projection)index;
-        memcpy(d->draft.angles, angles[index], sizeof(d->draft.angles));
+        double *a = d->draft.angles;
+        fractus_select_projection(&d->panel, &d->draft.projection,
+            (fractus_flow_projection)(selected - PROJECTION), a, a+1, a+2);
         init_angles(d);
     } else if (selected >= STEPS && !d->error) {
         int index = (selected - STEPS) / 2;

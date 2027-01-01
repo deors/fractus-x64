@@ -18,19 +18,20 @@ static const struct { const char *label; double min, max, step; int precision; }
     {"Variación (0-100 %)",0,100,1,0},
     {"Semilla (0-999999)",0,999999,1,0},
     {"Divergencia (0-360)",0,360,1,1},
-    {"Ángulo X",-180,180,1,1},
-    {"Ángulo Y",-180,180,1,1},
-    {"Ángulo Z",-180,180,1,1}
+    {NULL,-180,180,1,1},
+    {NULL,-180,180,1,1},
+    {NULL,-180,180,1,1}
 };
-static const fractus_rect_i32 axes = {169,299,104,98};
+enum { MODEL_BOTTOM = 212, COLOR_TOP = MODEL_BOTTOM + 8, COLOR_Y = COLOR_TOP + 16 };
+static const fractus_ui_radio_option seasons = {{31,COLOR_Y+4*24,110,20},"4 estaciones"};
 static const int palette_order[] = {
     HONDA_SPRING, HONDA_SUMMER, HONDA_AUTUMN, HONDA_WINTER, HONDA_GENERATIONS, HONDA_FRACTUS
 };
 static const fractus_ui_radio_option foliage[HONDA_LEAF_COUNT] = {
-    [HONDA_BARE] = {{438,277,84,20},"Sin hojas"},
-    [HONDA_LANCEOLATE] = {{522,277,87,20},"Lanceoladas"},
-    [HONDA_OVAL] = {{438,301,84,20},"Ovaladas"},
-    [HONDA_LOBED] = {{522,301,87,20},"Lobuladas"}
+    [HONDA_BARE] = {{169,353,120,20},"Sin hojas"},
+    [HONDA_LANCEOLATE] = {{290,353,120,20},"Lanceoladas"},
+    [HONDA_OVAL] = {{169,377,120,20},"Ovaladas"},
+    [HONDA_LOBED] = {{290,377,120,20},"Lobuladas"}
 };
 
 const char *fractus_honda_palette_name(int palette)
@@ -50,7 +51,7 @@ const char *fractus_honda_leaf_name(int shape)
 static void set_field(fractus_honda_dialog *d, int i, double value)
 {
     fractus_rect_i32 r = i < ROT_X ? fractus_ui_stepper_layout(420,63+26*i,60,NULL) :
-        (fractus_rect_i32){350,301+26*(i-ROT_X),60,20};
+        fractus_angle_bounds(i-ROT_X);
     if (specs[i].precision)
         fractus_ui_numeric_field_init_float(&d->fields[i],r,value,specs[i].min,specs[i].max,specs[i].precision);
     else
@@ -66,7 +67,9 @@ static void select_model(fractus_honda_dialog *d, int model)
     for (int i = 0; i < 12; ++i) set_field(d,i,values[i]);
     fractus_attractor_window window = p->window;
     if (!window.enabled) window = (fractus_attractor_window){1,-4,4,-3,3};
-    fractus_attractor_panel_init(&d->panel,window,1,FRACTUS_FLOW_PROJECTION_XY,47,407);
+    fractus_attractor_panel_init(&d->panel,window,1,p->projection,47,407);
+    if (d->saved[model].level)
+        memcpy(d->panel.custom_angles,d->saved_angles[model],sizeof d->panel.custom_angles);
     d->panel.manual = p->window.enabled;
     d->panel.tree = 1;
     d->dragging = d->error = 0;
@@ -81,7 +84,10 @@ static int read_fields(fractus_honda_dialog *d)
     int count = p->model >= HONDA_MONOPODIAL ? 12 : 8;
     for (int i = 0; i < count; ++i) {
         if (reals[i]) {
-            if (fractus_ui_numeric_field_get_float(&d->fields[i],reals[i]) != FRACTUS_STATUS_OK) return 0;
+            double value;
+            if (fractus_ui_numeric_field_get_float(&d->fields[i],&value) != FRACTUS_STATUS_OK) return 0;
+            if (i >= ROT_X && value != *reals[i]) p->projection = FRACTUS_FLOW_PROJECTION_CUSTOM;
+            *reals[i] = value;
         } else if (fractus_ui_numeric_field_get_int(&d->fields[i],ints[i]) != FRACTUS_STATUS_OK) return 0;
         if (!d->fields[i].editing) set_field(d,i,reals[i] ? *reals[i] : *ints[i]);
     }
@@ -90,7 +96,7 @@ static int read_fields(fractus_honda_dialog *d)
 
 static int rotate(fractus_honda_dialog *d, fractus_ui_context *ui)
 {
-    if (ui->press_pending && fractus_ui_point_in_rect(ui->press_event.position,axes)) {
+    if (ui->press_pending && fractus_ui_point_in_rect(ui->press_event.position,fractus_projection_box())) {
         d->dragging = ui->press_event.buttons.right ? 2 : 1;
         d->origin = ui->press_event.position;
         memcpy(d->start,d->draft.rotation,sizeof d->start);
@@ -103,6 +109,7 @@ static int rotate(fractus_honda_dialog *d, fractus_ui_context *ui)
     }
     double dx = (ui->pointer_position.x-d->origin.x)*1.5;
     double dy = (ui->pointer_position.y-d->origin.y)*1.5;
+    d->draft.projection = FRACTUS_FLOW_PROJECTION_CUSTOM;
     if (d->dragging == 1) {
         d->draft.rotation[0] = remainder(d->start[0]-dy,360);
         d->draft.rotation[1] = remainder(d->start[1]+dx,360);
@@ -119,7 +126,8 @@ fractus_status fractus_app_honda(fractus_honda_dialog *d, fractus_framebuffer *f
     int configuring = *view == FRACTUS_APP_VIEW_HONDA_CONFIG;
     fractus_honda_params *p = &d->draft;
     int spatial = p->model >= HONDA_MONOPODIAL;
-    int rows = configuring ? (spatial ? 9 : 8) : 0, panel = STEPS+2*rows;
+    int rows = configuring ? (spatial ? 9 : 8) : 0, projection = STEPS+2*rows;
+    int panel = projection + (spatial ? 4 : 0);
     fractus_ui_button buttons[COLORS] = {
         {FRACTUS_APP_RECT(210,433,310,453),8,configuring ? 0 : 7,"Dibujar"},
         {FRACTUS_APP_RECT(330,433,430,453),0,15,"Cancelar"}
@@ -127,7 +135,7 @@ fractus_status fractus_app_honda(fractus_honda_dialog *d, fractus_framebuffer *f
     for (int i = 0; i < HONDA_COUNT; ++i)
         buttons[MODELS+i] = (fractus_ui_button){{31,63+24*i,111,20},8,
             configuring && i != p->model ? 7 : 0,fractus_honda_names[i]};
-    fractus_ui_menu_option options[STEPS+18+FRACTUS_VIEW_CONTROLS];
+    fractus_ui_menu_option options[STEPS+18+4+FRACTUS_VIEW_CONTROLS];
     fractus_ui_radio_option palettes[HONDA_PALETTE_COUNT];
     int palette_index = 0;
     fractus_app_build_options_from_entries(options,buttons,COLORS);
@@ -135,7 +143,7 @@ fractus_status fractus_app_honda(fractus_honda_dialog *d, fractus_framebuffer *f
         for (int i = 0; i < HONDA_COUNT; ++i)
             if (i != p->model) options[MODELS+i].bounds = (fractus_rect_i32){0};
         for (int i = 0; i < HONDA_PALETTE_COUNT; ++i) {
-            palettes[i] = (fractus_ui_radio_option){{31,259+24*i,110,20},fractus_honda_palette_name(palette_order[i])};
+            palettes[i] = (fractus_ui_radio_option){{31,COLOR_Y+24*(i >= 4 ? i+1 : i),110,20},fractus_honda_palette_name(palette_order[i])};
             if (palette_order[i] == p->palette) palette_index = i;
             options[COLORS+i].bounds = palettes[i].bounds;
         }
@@ -147,13 +155,15 @@ fractus_status fractus_app_honda(fractus_honda_dialog *d, fractus_framebuffer *f
                 63+26*i,60,specs[i].step) != FRACTUS_STATUS_OK) return FRACTUS_STATUS_ERROR;
         fractus_ui_stepper_options(&controls[i],options+STEPS+2*i);
     }
+    if (configuring && spatial)
+        for (int i = 0; i < 4; ++i) options[projection+i].bounds = fractus_projection_options[i].bounds;
     int total = configuring ? panel+(int)fractus_attractor_panel_options(&d->panel,options+panel) : COLORS;
     int active = fractus_ui_active_menu_index(ui,options,total);
     int selected, cancelled;
     if (fractus_app_render_main_menu(fb,fonts,-1) != FRACTUS_STATUS_OK ||
         fractus_ui_draw_window(fb,16,15,623,463) != FRACTUS_STATUS_OK ||
         fractus_ui_draw_text_centered(fb,fonts,FRACTUS_FONT_ARIAL,320,19,15,"Árboles y arbustos de Hisao Honda") != FRACTUS_STATUS_OK ||
-        fractus_ui_draw_group_box(fb,fonts,21,47,151,235,8,0,"Modelo") != FRACTUS_STATUS_OK ||
+        fractus_ui_draw_group_box(fb,fonts,21,47,151,MODEL_BOTTOM,8,0,"Modelo") != FRACTUS_STATUS_OK ||
         fractus_ui_draw_button_list(fb,fonts,buttons,2,active) != FRACTUS_STATUS_OK ||
         fractus_ui_draw_button_list(fb,fonts,buttons+MODELS,HONDA_COUNT,
             configuring ? p->model : active-MODELS) != FRACTUS_STATUS_OK)
@@ -171,10 +181,11 @@ fractus_status fractus_app_honda(fractus_honda_dialog *d, fractus_framebuffer *f
         }
         return FRACTUS_STATUS_OK;
     }
-    if (fractus_ui_draw_group_box(fb,fonts,21,243,151,407,8,0,"Coloración") != FRACTUS_STATUS_OK ||
-        fractus_ui_draw_group_box(fb,fonts,428,FRACTUS_TREE_LEAVES_TOP,618,FRACTUS_TREE_LEAVES_BOTTOM,8,0,"Tipo de hoja") != FRACTUS_STATUS_OK ||
-        fractus_ui_draw_group_box(fb,fonts,159,47,420,407,8,0,"Parámetros del modelo") != FRACTUS_STATUS_OK ||
+    if (fractus_ui_draw_group_box(fb,fonts,21,COLOR_TOP,151,407,8,0,"Coloración") != FRACTUS_STATUS_OK ||
+        fractus_ui_draw_group_box(fb,fonts,159,337,420,407,8,0,"Tipo de hoja") != FRACTUS_STATUS_OK ||
+        fractus_ui_draw_group_box(fb,fonts,159,47,420,329,8,0,"Parámetros del modelo") != FRACTUS_STATUS_OK ||
         fractus_ui_draw_radio_list(fb,fonts,palettes,HONDA_PALETTE_COUNT,palette_index,active-COLORS) != FRACTUS_STATUS_OK ||
+        fractus_ui_draw_disabled_radio(fb,fonts,&seasons) != FRACTUS_STATUS_OK ||
         fractus_ui_draw_radio_list(fb,fonts,foliage,HONDA_LEAF_COUNT,p->leaves,active-LEAVES) != FRACTUS_STATUS_OK)
         return FRACTUS_STATUS_ERROR;
     char count[40];
@@ -184,14 +195,16 @@ fractus_status fractus_app_honda(fractus_honda_dialog *d, fractus_framebuffer *f
     else if (segments >= 1000)
         snprintf(count,sizeof count,"%u.%03u tramos",segments/1000,segments%1000);
     else snprintf(count,sizeof count,"%u %s",segments,segments == 1 ? "tramo" : "tramos");
-    fractus_ui_draw_text_left(fb,fonts,FRACTUS_FONT_SMALL,31,214,7,count);
+    fractus_ui_draw_text_left(fb,fonts,FRACTUS_FONT_SMALL,169,329-10-fonts->faces[FRACTUS_FONT_SMALL].glyph_height,7,count);
     fractus_ui_draw_text_centered(fb,fonts,FRACTUS_FONT_SMALL,320,415,d->error ? 4 : 0,
         d->error ? "Revisa los valores del modelo." :
         "Pulsa A en el dibujo para iniciar, pausar o reanudar el crecimiento.");
-    if (spatial) fractus_app_draw_3d_axes(fb,fonts,axes,p->rotation[0],p->rotation[1],p->rotation[2],1);
+    if (spatial && (fractus_draw_projection_panel(fb,fonts,p->rotation[0],p->rotation[1],p->rotation[2]) != FRACTUS_STATUS_OK ||
+        fractus_ui_draw_radio_list(fb,fonts,fractus_projection_options,4,p->projection,active-projection) != FRACTUS_STATUS_OK))
+        return FRACTUS_STATUS_ERROR;
     int editing = 0;
     if (fractus_attractor_panel_draw(&d->panel,fb,fonts,ui,active-panel,
-            spatial ? FRACTUS_FLOW_PROJECTION_CUSTOM : FRACTUS_FLOW_PROJECTION_XY,&editing) != FRACTUS_STATUS_OK)
+            p->projection,&editing) != FRACTUS_STATUS_OK)
         return FRACTUS_STATUS_ERROR;
     for (int i = 0; i < (spatial ? 12 : 8); ++i) {
         fractus_ui_numeric_field *field = &d->fields[i];
@@ -199,7 +212,6 @@ fractus_status fractus_app_honda(fractus_honda_dialog *d, fractus_framebuffer *f
             if (fractus_ui_draw_stepper(fb,fonts,&controls[i],active-STEPS-2*i) != FRACTUS_STATUS_OK)
                 return FRACTUS_STATUS_ERROR;
         } else {
-            fractus_ui_draw_text_left(fb,fonts,FRACTUS_FONT_SMALL,285,field->bounds.y+5,0,specs[i].label);
             fractus_ui_draw_numeric_field(fb,fonts,field);
         }
         if (ui->release_pending && ui->release_event.buttons.left) {
@@ -221,10 +233,16 @@ fractus_status fractus_app_honda(fractus_honda_dialog *d, fractus_framebuffer *f
         d->error = !read_fields(d);
         if (!d->error && fractus_attractor_panel_read(&d->panel,&p->window)) {
             d->saved[p->model] = *p;
+            memcpy(d->saved_angles[p->model],p->projection == FRACTUS_FLOW_PROJECTION_CUSTOM ?
+                p->rotation : d->panel.custom_angles,sizeof p->rotation);
             *view = FRACTUS_APP_VIEW_HONDA;
         }
     } else if (selected >= panel) fractus_attractor_panel_action(&d->panel,selected-panel);
-    else if (selected >= STEPS) {
+    else if (selected >= projection) {
+        double *a = p->rotation;
+        fractus_select_projection(&d->panel,&p->projection,(fractus_flow_projection)(selected-projection),a,a+1,a+2);
+        for (int i = 0; i < 3; ++i) set_field(d,ROT_X+i,a[i]);
+    } else if (selected >= STEPS) {
         int i = (selected-STEPS)/2;
         d->error = fractus_ui_stepper_apply(&controls[i],(selected-STEPS)%2) != FRACTUS_STATUS_OK || !read_fields(d);
     } else if (selected >= LEAVES) p->leaves = selected - LEAVES;

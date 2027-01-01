@@ -85,21 +85,39 @@ int main(void)
     click(&state,100,140);
     click(&state,75,169);
     CHECK(d->draft.model == HONDA_SYMPODIAL);
+    click(&state,498,287);
+    CHECK(d->draft.projection == FRACTUS_FLOW_PROJECTION_XY && d->draft.rotation[0] == 90);
+    click(&state,538,287);
+    CHECK(d->draft.projection == FRACTUS_FLOW_PROJECTION_YZ && d->draft.rotation[1] == -90);
+    click(&state,448,287);
+    CHECK(d->draft.projection == FRACTUS_FLOW_PROJECTION_XZ && d->draft.rotation[1] == 0);
+    click(&state,588,287);
+    CHECK(d->draft.projection == FRACTUS_FLOW_PROJECTION_CUSTOM &&
+        d->draft.rotation[0] == 15 && d->draft.rotation[1] == 25);
+    strcpy(d->fields[9].text,"-12.5");
+    strcpy(d->fields[10].text,"0");
+    strcpy(d->fields[11].text,"47");
+    click(&state,498,287);
+    click(&state,448,287);
+    click(&state,588,287);
+    CHECK(d->draft.rotation[0] == -12.5 && d->draft.rotation[1] == 0 && d->draft.rotation[2] == 47);
     CHECK(!d->draft.leaves && d->draft.growth == 1);
     CHECK(d->draft.palette == HONDA_SUMMER);
     const int colors[] = {HONDA_SPRING,HONDA_SUMMER,HONDA_AUTUMN,HONDA_WINTER,HONDA_GENERATIONS,HONDA_FRACTUS};
     for (int i = 0; i < HONDA_PALETTE_COUNT; ++i) {
-        click(&state,65,269+24*i);
+        click(&state,65,246+24*(i >= 4 ? i+1 : i));
         CHECK(d->draft.palette == colors[i] && !d->draft.leaves);
     }
-    click(&state,65,317);
-    click(&state,550,287);
+    click(&state,65,342);
+    CHECK(d->draft.palette == HONDA_FRACTUS);
+    click(&state,65,294);
+    click(&state,310,363);
     CHECK(d->draft.leaves == HONDA_LANCEOLATE);
-    click(&state,450,311);
+    click(&state,190,387);
     CHECK(d->draft.leaves == HONDA_OVAL);
-    click(&state,450,287);
+    click(&state,190,363);
     CHECK(!d->draft.leaves);
-    click(&state,550,311);
+    click(&state,310,387);
     CHECK(d->draft.leaves == HONDA_LOBED && d->draft.palette == HONDA_AUTUMN);
     click(&state,395,229);
     CHECK(d->draft.variation == 1 && state.running);
@@ -212,7 +230,7 @@ int main(void)
         CHECK(fractus_graphic_metadata_save_json(path,&saved) == FRACTUS_STATUS_OK);
         CHECK(fractus_graphic_metadata_load_json(path,&loaded) == FRACTUS_STATUS_OK);
         CHECK(loaded.params.honda.leaves == p.leaves && loaded.params.honda.growth == p.growth);
-        CHECK(loaded.params.honda.palette == p.palette);
+        CHECK(loaded.params.honda.palette == p.palette && loaded.params.honda.projection == p.projection);
         CHECK(loaded.kind == saved.kind && loaded.params.honda.seed == p.seed &&
             loaded.params.honda.model == i && loaded.params.honda.variation == 30);
         CHECK(fractus_render_honda(fb,&loaded.params.honda,&d->cache,NULL,NULL) == FRACTUS_STATUS_OK);
@@ -225,6 +243,9 @@ int main(void)
             size_t n = fread(json,1,sizeof json-1,file);
             fclose(file);
             json[n] = 0;
+            char *plane = strstr(json,"\"projection\"");
+            CHECK(plane && strchr(plane,'\n'));
+            memmove(plane,strchr(plane,'\n'),strlen(strchr(plane,'\n'))+1);
             char *style = strstr(json,"\"color_mode\"");
             CHECK(style && strchr(style,'\n'));
             memmove(style,strchr(style,'\n'),strlen(strchr(style,'\n'))+1);

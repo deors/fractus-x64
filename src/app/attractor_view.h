@@ -5,7 +5,8 @@
 #include "core/attractors.h"
 
 #define FRACTUS_VIEW_CONTROLS 10
-enum { FRACTUS_TREE_LEAVES_TOP = 261, FRACTUS_TREE_LEAVES_BOTTOM = 331 };
+enum { FRACTUS_PROJECTION_TOP = 261, FRACTUS_PROJECTION_BOTTOM = 407,
+       FRACTUS_ANGLE_LABEL_X = 519 };
 
 typedef struct fractus_attractor_panel {
     fractus_ui_numeric_field limits[4];
@@ -14,17 +15,21 @@ typedef struct fractus_attractor_panel {
     int curve;
     int terrain;
     int tree;
-    int show_zoom_help;
     int error_in_footer;
     int error;
+    double custom_angles[3];
     double step;
     double range;
 } fractus_attractor_panel;
 
 extern const fractus_ui_radio_option fractus_projection_options[4];
-void fractus_app_draw_3d_axes(fractus_framebuffer *framebuffer, const fractus_font_library *fonts,
-    fractus_rect_i32 box, double rot_x, double rot_y, double rot_z, int is_active);
+fractus_rect_i32 fractus_projection_box(void);
+fractus_rect_i32 fractus_angle_bounds(int axis);
+fractus_status fractus_draw_projection_panel(fractus_framebuffer *fb, const fractus_font_library *fonts,
+    double rot_x, double rot_y, double rot_z);
 
+void fractus_select_projection(fractus_attractor_panel *panel, fractus_flow_projection *current,
+    fractus_flow_projection next, double *x, double *y, double *z);
 const char *fractus_projection_axes(fractus_flow_projection projection);
 
 void fractus_attractor_panel_init(fractus_attractor_panel *panel, fractus_attractor_window window,

@@ -57,11 +57,11 @@ En varias columnas, alinea los bordes superiores e inferiores del conjunto de pa
 
 ## Selección, encuadre y navegación
 
-- En tres columnas, agrupa la selección a la izquierda, los parámetros y la orientación en el centro y el encuadre a la derecha.
+- En tres columnas, agrupa la selección a la izquierda, los parámetros en el centro y el encuadre a la derecha.
 - Si hay un selector de modelos, desactiva «Dibujar» hasta elegir uno. Mantén pulsado el modelo activo y atenúa los demás. Al pulsar de nuevo el activo, «Cancelar» o `Esc`, descarta la edición y vuelve al selector. Desde allí, `Esc` vuelve al menú principal. Conserva durante la sesión los ajustes confirmados de cada modelo.
 - En «Encuadre inicial», ofrece mediante botones de radio mostrar la figura completa o definir límites. Muestra los campos de mínimos y máximos solo en modo manual. Usa X-Y en el plano y X-Y, X-Z o Y-Z según la proyección espacial. En la vista personalizada usa U-V y conserva el aviso gris «U y V son los ejes de la proyección 3D» en la misma posición en ambos modos.
 - En los ejes interactivos del diálogo, el arrastre izquierdo modifica X e Y y el derecho modifica Z. En el dibujo, el arrastre izquierdo gira la vista espacial y el derecho desplaza el encuadre.
-- En «Zoom en el dibujo», explica la rueda, la selección de zona con `S` y dos clics, y las teclas `X` y `Z` para recorrer la historia del zoom. Muestra solo los atajos disponibles en la vista activa.
+- Reserva la esquina inferior derecha para «Proyección 3D», debajo de «Encuadre inicial». Agrupa los ejes interactivos, los tres ángulos y, cuando proceda, la selección de plano. Al volver a «3D» tras seleccionar un plano, recupera los últimos ángulos personalizados o los iniciales si no se han editado. En modelos 2D deja el espacio libre, sin marco ni consejos de navegación.
 
 ## Comprobación visual
 

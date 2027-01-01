@@ -9,7 +9,7 @@ typedef struct fractus_mountain_dialog {
     fractus_ui_numeric_field fields[9];
     int dragging, error;
     fractus_point_i32 origin;
-    double start[3];
+    double start[3], saved_angles[3];
     fractus_terrain terrain;
 } fractus_mountain_dialog;
 

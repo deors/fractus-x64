@@ -8,6 +8,7 @@ typedef struct fractus_mountain_params {
     int32_t seed, level, sea, snow, mode, natural;
     double roughness, height, angles[3];
     fractus_attractor_window window;
+    fractus_flow_projection projection;
 } fractus_mountain_params;
 
 typedef struct fractus_terrain {

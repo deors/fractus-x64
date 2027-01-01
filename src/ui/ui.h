@@ -211,6 +211,8 @@ fractus_status fractus_ui_draw_radio_option(
     const fractus_ui_radio_option *option,
     int selected,
     int active);
+fractus_status fractus_ui_draw_disabled_radio(fractus_framebuffer *framebuffer,
+    const fractus_font_library *fonts, const fractus_ui_radio_option *option);
 fractus_status fractus_ui_draw_radio_list(
     fractus_framebuffer *framebuffer,
     const fractus_font_library *fonts,

@@ -145,6 +145,26 @@ int main(void)
     state.running = 1;
     click(&state, 100, 220);
     CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_3D_MENU);
+    /* Start Sprott directly, without touching any field or priming another orbit. */
+    uint8_t previous_mode = state.config.drawing_video_mode;
+    state.config.drawing_video_mode = FRACTUS_DRAWING_VIDEO_MODE_FULLSCREEN_2880X1800;
+    click(&state, 55, 285);
+    click(&state, 260, 443);
+    fractus_ui_begin_frame(&state.ui);
+    fractus_app_dispatch(&state);
+    CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTOR_3D && state.flow_camera.kind == FRACTUS_FLOW_SPROTT_F);
+    CHECK(state.flow_camera.projection == FRACTUS_FLOW_PROJECTION_XZ);
+    CHECK(state.flow_camera.rot_x == 0 && state.flow_camera.rot_y == 0 && state.flow_camera.rot_z == 0);
+    fractus_framebuffer *sprott = &state.core.drawing_framebuffer;
+    CHECK(sprott->size.width == 2880 && sprott->size.height == 1800);
+    unsigned drawn = 0;
+    for (unsigned y = 0; y < sprott->size.height; ++y)
+        for (unsigned x = 0; x < sprott->size.width; ++x)
+            drawn += sprott->index_pixels[y*sprott->pitch_pixels+x] != 0;
+    CHECK(drawn > 10000);
+    press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
+    state.config.drawing_video_mode = previous_mode;
+    state.view = FRACTUS_APP_VIEW_ATTRACTORS_3D_MENU;
     click(&state, 55, 309);
     CHECK(state.view == FRACTUS_APP_VIEW_ATTRACTORS_3D_MENU);
     click(&state, 55, 93);
@@ -285,17 +305,22 @@ int main(void)
     click(&state, 55, 69);
     CHECK(state.attractor_selected_method == FRACTUS_APP_ATTRACTOR_METHOD_LORENZ);
     CHECK(strcmp(fractus_projection_axes(state.flow_pending.projection), "XZ") == 0);
-    click(&state, 300, 278);
+    click(&state, 498, 287);
     CHECK(strcmp(fractus_projection_axes(state.flow_pending.projection), "XY") == 0);
-    click(&state, 340, 278);
+    click(&state, 538, 287);
     CHECK(strcmp(fractus_projection_axes(state.flow_pending.projection), "YZ") == 0);
     double u, v;
     fractus_flow_project_point_3d(1, 2, 3, state.flow_pending.rot_x, state.flow_pending.rot_y,
         state.flow_pending.rot_z, &u, &v);
     CHECK(fabs(u - 2) < 1e-10 && fabs(v - 3) < 1e-10);
-    click(&state, 390, 278);
+    click(&state, 588, 287);
     CHECK(strcmp(fractus_projection_axes(state.flow_pending.projection), "UV") == 0);
-    click(&state, 250, 278);
+    CHECK(state.flow_pending.rot_x == 35 && state.flow_pending.rot_y == 45);
+    state.flow_pending.rot_x = state.flow_pending.rot_y = state.flow_pending.rot_z = 0;
+    click(&state, 498, 287);
+    click(&state, 588, 287);
+    CHECK(state.flow_pending.rot_x == 0 && state.flow_pending.rot_y == 0 && state.flow_pending.rot_z == 0);
+    click(&state, 448, 287);
     CHECK(!state.attractor_fields.panel.manual);
     click(&state, 460, 97);
     CHECK(state.attractor_fields.panel.manual);
@@ -734,6 +759,14 @@ int main(void)
     click(&state, 55, 285);
     CHECK(state.attractor_selected_method == FRACTUS_APP_ATTRACTOR_METHOD_SPROTT_F);
     CHECK(state.flow_pending.kind == FRACTUS_FLOW_SPROTT_F && state.flow_pending.sigma == 0.5);
+    click(&state, 588, 287);
+    CHECK(state.flow_pending.projection == FRACTUS_FLOW_PROJECTION_CUSTOM);
+    CHECK(state.flow_pending.rot_x == 45 && state.flow_pending.rot_y == 15 && state.flow_pending.rot_z == 0);
+    state.flow_pending.rot_z = 23;
+    click(&state, 498, 287);
+    click(&state, 588, 287);
+    CHECK(state.flow_pending.rot_x == 45 && state.flow_pending.rot_y == 15 && state.flow_pending.rot_z == 23);
+    click(&state, 448, 287);
     click(&state, 393, 73);
     click(&state, 393, 73);
     CHECK(state.flow_pending.sigma == 0.51);
@@ -752,6 +785,8 @@ int main(void)
     click(&state, 55, 261);
     CHECK(state.attractor_selected_method == FRACTUS_APP_ATTRACTOR_METHOD_DADRAS);
     CHECK(state.flow_pending.kind == FRACTUS_FLOW_DADRAS && state.flow_pending.e == 9);
+    CHECK(state.flow_pending.projection == FRACTUS_FLOW_PROJECTION_CUSTOM &&
+        state.flow_pending.rot_x == 25 && state.flow_pending.rot_y == -25);
     click(&state, 399, 177);
     CHECK(fabs(state.flow_pending.e - 9.01) < 1e-8);
     click(&state, 370, 177);

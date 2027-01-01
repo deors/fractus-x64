@@ -13,6 +13,7 @@ typedef struct fractus_honda_dialog {
     uint64_t last_growth_ms;
     fractus_point_i32 origin;
     double start[3];
+    double saved_angles[HONDA_COUNT][3];
 } fractus_honda_dialog;
 
 extern const char *const fractus_honda_names[HONDA_COUNT];

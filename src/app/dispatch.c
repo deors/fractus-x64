@@ -419,7 +419,8 @@ static void fractus_app_transition(fractus_app_state *state, fractus_app_view pr
             if (state->view == FRACTUS_APP_VIEW_MOUNTAINS || state->view == FRACTUS_APP_VIEW_HONDA) {
                 const double *a = state->view == FRACTUS_APP_VIEW_HONDA ?
                     state->honda.draft.rotation : state->mountains.saved.angles;
-                state->flow_camera.projection = FRACTUS_FLOW_PROJECTION_CUSTOM;
+                state->flow_camera.projection = state->view == FRACTUS_APP_VIEW_HONDA ?
+                    state->honda.draft.projection : state->mountains.saved.projection;
                 state->flow_camera.rot_x = a[0];
                 state->flow_camera.rot_y = a[1];
                 state->flow_camera.rot_z = a[2];

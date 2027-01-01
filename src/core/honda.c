@@ -10,19 +10,19 @@ static const double rad = 0.017453292519943295;
 fractus_honda_params fractus_honda_preset(int model)
 {
     static const fractus_honda_params presets[] = {
-        {HONDA_SYMMETRIC, 12, 14, 0, 1, 1, {.72,.72}, {-28,28}, 0, {0}, {0}, 0, 1},
-        {HONDA_ASYMMETRIC, 13, 16, 0, 1, 1, {.78,.65}, {-19,39}, 0, {0}, {0}, 0, 1},
-        {HONDA_SHRUB, 12, 12, 0, 1, 1, {.75,.76}, {-51,47}, 0, {0}, {0}, 0, 1},
-        {HONDA_MONOPODIAL, 14, 18, 0, 1, 1, {.90,.62}, {0,48}, 137.5, {12,25,0}, {0}, 0, 1},
-        {HONDA_SYMPODIAL, 13, 18, 0, 1, 1, {.77,.76}, {-29,34}, 90, {15,25,0}, {0}, 0, 1},
-        {HONDA_BUSH, 13, 14, 0, 1, 1, {.78,.79}, {-54,52}, 110, {18,20,0}, {0}, 0, 1}
+        {HONDA_SYMMETRIC, 12, 14, 0, 1, 1, {.72,.72}, {-28,28}, 0, {0}, {0}, 0, 1, FRACTUS_FLOW_PROJECTION_XY},
+        {HONDA_ASYMMETRIC, 13, 16, 0, 1, 1, {.78,.65}, {-19,39}, 0, {0}, {0}, 0, 1, FRACTUS_FLOW_PROJECTION_XY},
+        {HONDA_SHRUB, 12, 12, 0, 1, 1, {.75,.76}, {-51,47}, 0, {0}, {0}, 0, 1, FRACTUS_FLOW_PROJECTION_XY},
+        {HONDA_MONOPODIAL, 14, 18, 0, 1, 1, {.90,.62}, {0,48}, 137.5, {12,25,0}, {0}, 0, 1, FRACTUS_FLOW_PROJECTION_CUSTOM},
+        {HONDA_SYMPODIAL, 13, 18, 0, 1, 1, {.77,.76}, {-29,34}, 90, {15,25,0}, {0}, 0, 1, FRACTUS_FLOW_PROJECTION_CUSTOM},
+        {HONDA_BUSH, 13, 14, 0, 1, 1, {.78,.79}, {-54,52}, 110, {18,20,0}, {0}, 0, 1, FRACTUS_FLOW_PROJECTION_CUSTOM}
     };
     return presets[(unsigned)model < HONDA_COUNT ? model : 0];
 }
 
 int fractus_honda_valid(const fractus_honda_params *p)
 {
-    if (!p || (unsigned)p->model >= HONDA_COUNT || p->level < 1 || p->level > 20 ||
+    if (!p || (unsigned)p->projection > FRACTUS_FLOW_PROJECTION_CUSTOM || (unsigned)p->model >= HONDA_COUNT || p->level < 1 || p->level > 20 ||
         p->width < 1 || p->width > 100 || (unsigned)p->variation > 100 ||
         (unsigned)p->seed > 999999 || (unsigned)p->palette >= HONDA_PALETTE_COUNT ||
         (unsigned)p->leaves >= HONDA_LEAF_COUNT ||

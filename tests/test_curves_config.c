@@ -42,39 +42,39 @@ int main(void)
 
     click(&state, 100, 260);
     CHECK(state.view == FRACTUS_APP_VIEW_CURVES_MENU);
-    click(&state, 55, 325); /* Reserved tenth row. */
+    click(&state, 55, 285); /* Reserved tenth row. */
     CHECK(state.view == FRACTUS_APP_VIEW_CURVES_MENU);
-    click(&state, 260, 405);
+    click(&state, 260, 443);
     CHECK(state.view == FRACTUS_APP_VIEW_CURVES_MENU);
     fractus_curve_dialog *d = &state.curves;
     for (int i = 0; i < FRACTUS_CURVE_COUNT; ++i) {
-        click(&state, 55, 109 + 24*i);
+        click(&state, 55, 69 + 24*i);
         CHECK(state.view == FRACTUS_APP_VIEW_CURVES_CONFIG && (int)d->model == i);
         CHECK(!d->panel.manual && d->draft.width == 1 && d->draft.level > 0);
         CHECK((d->draft.projection == FRACTUS_FLOW_PROJECTION_CUSTOM) == (i == FRACTUS_CURVE_HILBERT_3D));
-        click(&state, 380, 405);
+        click(&state, 380, 443);
         CHECK(state.view == FRACTUS_APP_VIEW_CURVES_MENU && !d->saved[i].level);
     }
 
-    click(&state, 55, 109);
-    click(&state, 305, 113);
+    click(&state, 55, 69);
+    click(&state, 305, 73);
     CHECK(d->fields[0].editing);
     strcpy(d->fields[0].text, "99");
     press_key(&state, FRACTUS_PLATFORM_KEY_RETURN);
     CHECK(d->draft.level == 24 && !strcmp(d->fields[0].text, "24"));
-    click(&state, 305, 113);
+    click(&state, 305, 73);
     strcpy(d->fields[0].text, "4");
     press_key(&state, FRACTUS_PLATFORM_KEY_RETURN);
-    click(&state, 392, 113);
-    click(&state, 392, 139);
+    click(&state, 392, 73);
+    click(&state, 392, 99);
     CHECK(d->draft.level == 5 && d->draft.width == 2);
-    click(&state, 450, 138);
+    click(&state, 450, 98);
     CHECK(d->panel.manual);
     strcpy(d->panel.limits[0].text, "2");
-    click(&state, 260, 405);
+    click(&state, 260, 443);
     CHECK(d->panel.error && state.view == FRACTUS_APP_VIEW_CURVES_CONFIG);
     strcpy(d->panel.limits[0].text, "-0.5");
-    click(&state, 260, 405);
+    click(&state, 260, 443);
     CHECK(state.view == FRACTUS_APP_VIEW_CURVE);
     fractus_ui_begin_frame(&state.ui);
     fractus_app_dispatch(&state);
@@ -94,16 +94,16 @@ int main(void)
     CHECK(state.view == FRACTUS_APP_VIEW_MAIN_MENU);
     click(&state, 100, 260);
     CHECK(d->saved[0].window.enabled && d->saved[0].window.xmin == -0.5);
-    click(&state, 55, 109);
+    click(&state, 55, 69);
     CHECK(d->panel.manual && d->draft.width == 2 && d->draft.level == 5);
-    click(&state, 357, 113);
+    click(&state, 357, 73);
     press_key(&state, FRACTUS_PLATFORM_KEY_ESCAPE);
     CHECK(state.view == FRACTUS_APP_VIEW_CURVES_MENU && d->saved[0].level == 5);
 
-    click(&state, 55, 133);
-    CHECK(d->model == FRACTUS_CURVE_TRIANGLE && d->panel.show_zoom_help && !d->panel.manual);
+    click(&state, 55, 93);
+    CHECK(d->model == FRACTUS_CURVE_TRIANGLE && !d->panel.manual);
     CHECK(d->draft.level == 6 && d->draft.width == 1);
-    click(&state, 260, 405);
+    click(&state, 260, 443);
     CHECK(state.view == FRACTUS_APP_VIEW_CURVE);
     fractus_ui_begin_frame(&state.ui);
     fractus_app_dispatch(&state);
@@ -115,10 +115,10 @@ int main(void)
     click(&state, 100, 260);
     CHECK(state.view == FRACTUS_APP_VIEW_CURVES_MENU && d->saved[0].level == 5);
 
-    click(&state, 55, 157);
-    CHECK(d->model == FRACTUS_CURVE_CARPET && d->panel.show_zoom_help && !d->panel.manual);
+    click(&state, 55, 117);
+    CHECK(d->model == FRACTUS_CURVE_CARPET && !d->panel.manual);
     CHECK(d->draft.level == 4 && d->draft.width == 1);
-    click(&state, 260, 405);
+    click(&state, 260, 443);
     CHECK(state.view == FRACTUS_APP_VIEW_CURVE);
     fractus_ui_begin_frame(&state.ui);
     fractus_app_dispatch(&state);
@@ -130,9 +130,9 @@ int main(void)
     click(&state, 100, 260);
     CHECK(state.view == FRACTUS_APP_VIEW_CURVES_MENU && d->saved[FRACTUS_CURVE_TRIANGLE].level == 6);
 
-    click(&state, 55, 181);
-    CHECK(d->model == FRACTUS_CURVE_DRAGON && d->panel.show_zoom_help && d->draft.level == 12);
-    click(&state, 260, 405);
+    click(&state, 55, 141);
+    CHECK(d->model == FRACTUS_CURVE_DRAGON && d->draft.level == 12);
+    click(&state, 260, 443);
     CHECK(state.view == FRACTUS_APP_VIEW_CURVE);
     fractus_ui_begin_frame(&state.ui);
     fractus_app_dispatch(&state);
@@ -143,9 +143,9 @@ int main(void)
     click(&state, 100, 260);
     CHECK(state.view == FRACTUS_APP_VIEW_CURVES_MENU && d->saved[FRACTUS_CURVE_DRAGON].level == 12);
 
-    click(&state, 55, 205);
-    CHECK(d->model == FRACTUS_CURVE_PEANO && d->panel.show_zoom_help && d->draft.level == 3);
-    click(&state, 260, 405);
+    click(&state, 55, 165);
+    CHECK(d->model == FRACTUS_CURVE_PEANO && d->draft.level == 3);
+    click(&state, 260, 443);
     CHECK(state.view == FRACTUS_APP_VIEW_CURVE);
     fractus_ui_begin_frame(&state.ui);
     fractus_app_dispatch(&state);
@@ -156,9 +156,9 @@ int main(void)
     click(&state, 100, 260);
     CHECK(state.view == FRACTUS_APP_VIEW_CURVES_MENU && d->saved[FRACTUS_CURVE_PEANO].level == 3);
 
-    click(&state, 55, 277);
-    CHECK(d->model == FRACTUS_CURVE_GOSPER && d->panel.show_zoom_help && d->draft.level == 4);
-    click(&state, 260, 405);
+    click(&state, 55, 237);
+    CHECK(d->model == FRACTUS_CURVE_GOSPER && d->draft.level == 4);
+    click(&state, 260, 443);
     CHECK(state.view == FRACTUS_APP_VIEW_CURVE);
     fractus_ui_begin_frame(&state.ui);
     fractus_app_dispatch(&state);
@@ -169,9 +169,9 @@ int main(void)
     click(&state, 100, 260);
     CHECK(state.view == FRACTUS_APP_VIEW_CURVES_MENU && d->saved[FRACTUS_CURVE_GOSPER].level == 4);
 
-    click(&state, 55, 301);
-    CHECK(d->model == FRACTUS_CURVE_LEVY && d->panel.show_zoom_help && d->draft.level == 12);
-    click(&state, 260, 405);
+    click(&state, 55, 261);
+    CHECK(d->model == FRACTUS_CURVE_LEVY && d->draft.level == 12);
+    click(&state, 260, 443);
     CHECK(state.view == FRACTUS_APP_VIEW_CURVE);
     fractus_ui_begin_frame(&state.ui);
     fractus_app_dispatch(&state);
@@ -182,9 +182,9 @@ int main(void)
     click(&state, 100, 260);
     CHECK(state.view == FRACTUS_APP_VIEW_CURVES_MENU && d->saved[FRACTUS_CURVE_LEVY].level == 12);
 
-    click(&state, 55, 229);
-    CHECK(d->model == FRACTUS_CURVE_HILBERT && d->panel.show_zoom_help && d->draft.level == 5);
-    click(&state, 260, 405);
+    click(&state, 55, 189);
+    CHECK(d->model == FRACTUS_CURVE_HILBERT && d->draft.level == 5);
+    click(&state, 260, 443);
     CHECK(state.view == FRACTUS_APP_VIEW_CURVE);
     fractus_ui_begin_frame(&state.ui);
     fractus_app_dispatch(&state);
@@ -195,23 +195,26 @@ int main(void)
     click(&state, 100, 260);
     CHECK(state.view == FRACTUS_APP_VIEW_CURVES_MENU && d->saved[FRACTUS_CURVE_HILBERT].level == 5);
 
-    click(&state, 55, 253);
+    click(&state, 55, 213);
     CHECK(!d->panel.error_in_footer);
     CHECK(d->panel.limits[3].bounds.y + d->panel.limits[3].bounds.height <=
-        d->panel.bottom - 68 - 8 - 10 - state.fonts.faces[FRACTUS_FONT_SMALL].glyph_height);
-    click(&state, 292, 243);
+        FRACTUS_PROJECTION_TOP - 8 - 10 - state.fonts.faces[FRACTUS_FONT_SMALL].glyph_height);
+    click(&state, 495, 287);
     CHECK(d->draft.projection == FRACTUS_FLOW_PROJECTION_XY && d->draft.angles[0] == 90);
     fractus_ui_begin_frame(&state.ui);
     state.ui.buttons_down.right = state.ui.press_pending = state.ui.press_event.buttons.right = 1;
-    state.ui.press_event.position = (fractus_point_i32){245, 355};
-    state.ui.pointer_position = (fractus_point_i32){265, 355};
+    state.ui.press_event.position = (fractus_point_i32){465, 355};
+    state.ui.pointer_position = (fractus_point_i32){485, 355};
     fractus_app_dispatch(&state);
     CHECK(d->draft.projection == FRACTUS_FLOW_PROJECTION_CUSTOM && d->draft.angles[2] == 30);
     fractus_ui_begin_frame(&state.ui);
     state.ui.buttons_down.right = 0;
     state.ui.release_pending = state.ui.release_event.buttons.right = 1;
     fractus_app_dispatch(&state);
-    click(&state, 260, 405);
+    click(&state, 538, 287);
+    click(&state, 588, 287);
+    CHECK(d->draft.angles[0] == 90 && d->draft.angles[1] == 0 && d->draft.angles[2] == 30);
+    click(&state, 260, 443);
     CHECK(d->saved[FRACTUS_CURVE_HILBERT_3D].angles[2] == 30);
     CHECK(state.view == FRACTUS_APP_VIEW_CURVE && state.flow_camera.rot_z == 30);
     fractus_ui_begin_frame(&state.ui);

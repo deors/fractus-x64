@@ -166,9 +166,9 @@ void fractus_app_init_flow_fields(
         (fields->kind == FRACTUS_FLOW_DUFFING || fields->kind == FRACTUS_FLOW_DADRAS) ? 2 : 0;
     fields->dt.bounds.y += 26 * extra_rows;
     fields->iterations.bounds.y += 26 * extra_rows;
-    (void)fractus_ui_numeric_field_init_float(&fields->rot_x, (fractus_rect_i32){x0 + 324, y0 + 286, 70, 20}, rot_x, -180.0, 180.0, 1);
-    (void)fractus_ui_numeric_field_init_float(&fields->rot_y, (fractus_rect_i32){x0 + 324, y0 + 312, 70, 20}, rot_y, -180.0, 180.0, 1);
-    (void)fractus_ui_numeric_field_init_float(&fields->rot_z, (fractus_rect_i32){x0 + 324, y0 + 338, 70, 20}, rot_z, -180.0, 180.0, 1);
+    (void)fractus_ui_numeric_field_init_float(&fields->rot_x, fractus_angle_bounds(0), rot_x, -180.0, 180.0, 1);
+    (void)fractus_ui_numeric_field_init_float(&fields->rot_y, fractus_angle_bounds(1), rot_y, -180.0, 180.0, 1);
+    (void)fractus_ui_numeric_field_init_float(&fields->rot_z, fractus_angle_bounds(2), rot_z, -180.0, 180.0, 1);
 }
 
 static size_t fractus_app_build_flow_config_entries(
@@ -178,13 +178,11 @@ static size_t fractus_app_build_flow_config_entries(
     const int32_t x0 = attractor_x0;
     const int32_t y0 = FLOW_Y;
     fractus_app_menu_entry controls[] = {
-        [FRACTUS_APP_FLOW_PROJ_XZ] = {FRACTUS_APP_RECT(x0 + 224, y0 + 256, x0 + 264, y0 + 276), 8u, 0u, "X-Z"},
-        {FRACTUS_APP_RECT(x0 + 267, y0 + 256, x0 + 307, y0 + 276), 8u, 0u, "X-Y"},
-        {FRACTUS_APP_RECT(x0 + 310, y0 + 256, x0 + 350, y0 + 276), 8u, 0u, "Y-Z"},
-        {FRACTUS_APP_RECT(x0 + 354, y0 + 256, x0 + 394, y0 + 276), 8u, 0u, "3D"},
-        {FRACTUS_APP_RECT(x0 + 194, y0 + 418, x0 + 294, y0 + 438), 8u, 0u, "Dibujar"},
+        [FRACTUS_APP_FLOW_PROJ_3D + 1] = {FRACTUS_APP_RECT(x0 + 194, y0 + 418, x0 + 294, y0 + 438), 8u, 0u, "Dibujar"},
         {FRACTUS_APP_RECT(x0 + 314, y0 + 418, x0 + 414, y0 + 438), 0u, 15u, "Cancelar"}
     };
+    for (int i = 0; i < 4; ++i)
+        controls[FRACTUS_APP_FLOW_PROJ_XZ + i].bounds = fractus_projection_options[i].bounds;
     for (int i = 0; i < FRACTUS_APP_FLOW_PROJ_XZ; i += 2)
         fractus_ui_stepper_layout(x0 + 404, y0 + 48 + 26 * (i / 2), 60, &controls[i]);
 
@@ -548,7 +546,7 @@ fractus_status fractus_app_run_attractors_menu_view(
                 if (sprott_f_params->kind != FRACTUS_FLOW_SPROTT_F) {
                     *sprott_f_params = (fractus_attractor_3d_params){
                         .sigma = 0.5, .dt = 0.02, .iterations = 12000u,
-                        .projection = FRACTUS_FLOW_PROJECTION_CUSTOM, .rot_y = 45, .rot_z = 90,
+                        .projection = FRACTUS_FLOW_PROJECTION_XZ,
                         .palette_offset = FRACTUS_PALETTE_OFFSET, .palette_span = FRACTUS_PALETTE_SPAN,
                         .kind = FRACTUS_FLOW_SPROTT_F};
                 }
@@ -581,8 +579,8 @@ fractus_status fractus_app_run_attractors_menu_view(
             } else if (selected_menu == FRACTUS_APP_ATTRACTOR_METHOD_DADRAS) {
                 if (dadras_params->kind != FRACTUS_FLOW_DADRAS) {
                     *dadras_params = (fractus_attractor_3d_params){
-                        3, 2.7, 1.7, 0.005, 30000u, FRACTUS_FLOW_PROJECTION_XZ,
-                        0, 0, 0, FRACTUS_PALETTE_OFFSET, FRACTUS_PALETTE_SPAN, {0}, FRACTUS_FLOW_DADRAS, 2, 9, 0};
+                        3, 2.7, 1.7, 0.005, 30000u, FRACTUS_FLOW_PROJECTION_CUSTOM,
+                        25, -25, 0, FRACTUS_PALETTE_OFFSET, FRACTUS_PALETTE_SPAN, {0}, FRACTUS_FLOW_DADRAS, 2, 9, 0};
                 }
                 flow_params = dadras_params;
             } else if (selected_menu == FRACTUS_APP_ATTRACTOR_METHOD_CHEN) {
@@ -620,6 +618,11 @@ fractus_status fractus_app_run_attractors_menu_view(
                     init_coefficient(&attractor_fields->flow, i, *coefficient(flow_pending, i));
             }
             fractus_attractor_panel_init(&attractor_fields->panel, window, !duffing3d && !aizawa && flow_params->kind != FRACTUS_FLOW_CHUA, flow_params->projection, FLOW_Y + 32, FLOW_Y + FLOW_HEIGHT - 57);
+            if (flow_params->kind == FRACTUS_FLOW_SPROTT_F) {
+                attractor_fields->panel.custom_angles[0] = 45;
+                attractor_fields->panel.custom_angles[1] = 15;
+                attractor_fields->panel.custom_angles[2] = 0;
+            }
             attractor_fields->panel.manual = flow_params->window.enabled;
             fractus_app_init_flow_fields(
                 &attractor_fields->flow,
@@ -652,13 +655,11 @@ static fractus_status fractus_app_run_flow_config_view(
     const int32_t y0 = FLOW_Y;
     fractus_app_menu_entry dialog_entries[FRACTUS_APP_DIALOG_BUTTON_CAPACITY];
     fractus_ui_menu_option dialog_options[FRACTUS_APP_DIALOG_BUTTON_CAPACITY + FRACTUS_VIEW_CONTROLS];
-    fractus_rect_i32 box_3d = {x0 + 133, y0 + 284, 104, 98};
     size_t dialog_entry_count;
     int selected_menu = -1;
     int cancelled = 0;
     int skip_mouse_input = 0;
     int active_index;
-    int is_3d_active;
 
     if (framebuffer == NULL || fonts == NULL || ui == NULL ||
         params == NULL || pending == NULL || fields == NULL || view == NULL) {
@@ -706,17 +707,10 @@ static fractus_status fractus_app_run_flow_config_view(
     fractus_app_build_options_from_entries(dialog_options, dialog_entries, dialog_entry_count);
     size_t option_count = dialog_entry_count + fractus_attractor_panel_options(panel, dialog_options + dialog_entry_count);
     active_index = fractus_ui_active_menu_index(ui, dialog_options, option_count);
-    is_3d_active = (pending->projection == FRACTUS_FLOW_PROJECTION_CUSTOM);
 
     /* 1. Base y panel derecho */
     if (fractus_app_render_attractors_base(framebuffer, fonts, &dialog_3d, method, NULL, -1) != FRACTUS_STATUS_OK) {
         return FRACTUS_STATUS_ERROR;
-    }
-
-    fractus_ui_radio_option projection_options[4];
-    for (int i = 0; i < 4; ++i) {
-        projection_options[i] = fractus_projection_options[i];
-        projection_options[i].bounds = dialog_entries[FRACTUS_APP_FLOW_PROJ_XZ + i].bounds;
     }
 
     /* 2. Textos, campos numericos y radio buttons */
@@ -761,29 +755,22 @@ static fractus_status fractus_app_run_flow_config_view(
         fractus_ui_draw_numeric_field(framebuffer, fonts, &fields->dt) != FRACTUS_STATUS_OK ||
         fractus_ui_draw_text_left(framebuffer, fonts, FRACTUS_FONT_SMALL, x0 + 133, fields->iterations.bounds.y + 5, 0u, "Iteraciones (1000-99999)") != FRACTUS_STATUS_OK ||
         fractus_ui_draw_numeric_field(framebuffer, fonts, &fields->iterations) != FRACTUS_STATUS_OK ||
-        fractus_ui_draw_text_left(framebuffer, fonts, FRACTUS_FONT_SMALL, x0 + 133, y0 + 261, 0u, "Proyección") != FRACTUS_STATUS_OK ||
+        fractus_draw_projection_panel(framebuffer, fonts, pending->rot_x, pending->rot_y, pending->rot_z) != FRACTUS_STATUS_OK ||
         fractus_ui_draw_radio_list(
             framebuffer,
             fonts,
-            projection_options,
-            FRACTUS_APP_ARRAY_COUNT(projection_options),
+            fractus_projection_options,
+            FRACTUS_APP_ARRAY_COUNT(fractus_projection_options),
             (int)pending->projection,
             (active_index >= FRACTUS_APP_FLOW_PROJ_XZ && active_index <= FRACTUS_APP_FLOW_PROJ_3D) ?
                 active_index - FRACTUS_APP_FLOW_PROJ_XZ : -1) != FRACTUS_STATUS_OK) {
         return FRACTUS_STATUS_ERROR;
     }
 
-    /* 3. Selector de perspectiva 3D interactivo */
-    fractus_app_draw_3d_axes(framebuffer, fonts, box_3d, pending->rot_x, pending->rot_y, pending->rot_z, is_3d_active);
-
-    /* 4. Campos numericos de rotacion */
-    if (fractus_ui_draw_text_left(framebuffer, fonts, FRACTUS_FONT_SMALL, x0 + 250, y0 + 291, 0u, "Ángulo X") != FRACTUS_STATUS_OK ||
-        fractus_ui_draw_numeric_field(framebuffer, fonts, &fields->rot_x) != FRACTUS_STATUS_OK ||
-        fractus_ui_draw_text_left(framebuffer, fonts, FRACTUS_FONT_SMALL, x0 + 250, y0 + 317, 0u, "Ángulo Y") != FRACTUS_STATUS_OK ||
+    if (fractus_ui_draw_numeric_field(framebuffer, fonts, &fields->rot_x) != FRACTUS_STATUS_OK ||
         fractus_ui_draw_numeric_field(framebuffer, fonts, &fields->rot_y) != FRACTUS_STATUS_OK ||
-        fractus_ui_draw_text_left(framebuffer, fonts, FRACTUS_FONT_SMALL, x0 + 250, y0 + 343, 0u, "Ángulo Z") != FRACTUS_STATUS_OK ||
         fractus_ui_draw_numeric_field(framebuffer, fonts, &fields->rot_z) != FRACTUS_STATUS_OK ||
-        fractus_ui_draw_text_centered(framebuffer, fonts, FRACTUS_FONT_SMALL, x0 + 320, y0 + 368, 7u, dadras ? "Punto inicial: (5, 0, -4)" : duffing3d ? "Posición y velocidad iniciales: 0" : "Punto inicial: (0.1, 0.0, 0.0)") != FRACTUS_STATUS_OK ||
+        fractus_ui_draw_text_centered(framebuffer, fonts, FRACTUS_FONT_SMALL, x0 + 263, y0 + 368, 7u, dadras ? "Punto inicial: (5, 0, -4)" : duffing3d ? "Posición y velocidad iniciales: 0" : "Punto inicial: (0.1, 0.0, 0.0)") != FRACTUS_STATUS_OK ||
 
         fractus_ui_draw_button_list(
             framebuffer,
@@ -830,7 +817,7 @@ static fractus_status fractus_app_run_flow_config_view(
     }
 
     /* 5. Interaccion con el selector 3D (arrastre con raton) */
-    if (ui->press_pending && fractus_ui_point_in_rect(ui->press_event.position, box_3d)) {
+    if (ui->press_pending && fractus_ui_point_in_rect(ui->press_event.position, fractus_projection_box())) {
         fields->is_dragging_3d = (ui->press_event.buttons.right) ? 2 : 1;
         fields->drag_start_pos = ui->press_event.position;
         fields->drag_start_rot_x = pending->rot_x;
@@ -1144,31 +1131,10 @@ static fractus_status fractus_app_run_flow_config_view(
         } else if (selected_menu == FRACTUS_APP_FLOW_ITERATIONS_INC) {
             pending->iterations = (pending->iterations <= 98999u) ? (pending->iterations + 1000u) : 99999u;
             fractus_app_init_flow_fields(fields, pending->sigma, pending->rho, pending->beta, pending->dt, pending->iterations, pending->rot_x, pending->rot_y, pending->rot_z);
-        } else if (selected_menu == FRACTUS_APP_FLOW_PROJ_XZ) {
-            pending->projection = FRACTUS_FLOW_PROJECTION_XZ;
-            pending->rot_x = 0.0;
-            pending->rot_y = 0.0;
-            pending->rot_z = 0.0;
-            fractus_app_init_flow_fields(fields, pending->sigma, pending->rho, pending->beta, pending->dt, pending->iterations, pending->rot_x, pending->rot_y, pending->rot_z);
-        } else if (selected_menu == FRACTUS_APP_FLOW_PROJ_XY) {
-            pending->projection = FRACTUS_FLOW_PROJECTION_XY;
-            pending->rot_x = 90.0;
-            pending->rot_y = 0.0;
-            pending->rot_z = 0.0;
-            fractus_app_init_flow_fields(fields, pending->sigma, pending->rho, pending->beta, pending->dt, pending->iterations, pending->rot_x, pending->rot_y, pending->rot_z);
-        } else if (selected_menu == FRACTUS_APP_FLOW_PROJ_YZ) {
-            pending->projection = FRACTUS_FLOW_PROJECTION_YZ;
-            pending->rot_x = 0.0;
-            pending->rot_y = -90.0;
-            pending->rot_z = 0.0;
-            fractus_app_init_flow_fields(fields, pending->sigma, pending->rho, pending->beta, pending->dt, pending->iterations, pending->rot_x, pending->rot_y, pending->rot_z);
-        } else if (selected_menu == FRACTUS_APP_FLOW_PROJ_3D) {
-            pending->projection = FRACTUS_FLOW_PROJECTION_CUSTOM;
-            if (pending->rot_x == 0.0 && pending->rot_y == 0.0 && pending->rot_z == 0.0) {
-                pending->rot_x = 35.0;
-                pending->rot_y = 45.0;
-                pending->rot_z = 0.0;
-            }
+        } else if (selected_menu >= FRACTUS_APP_FLOW_PROJ_XZ && selected_menu <= FRACTUS_APP_FLOW_PROJ_3D) {
+            fractus_select_projection(panel, &pending->projection,
+                (fractus_flow_projection)(selected_menu - FRACTUS_APP_FLOW_PROJ_XZ),
+                &pending->rot_x, &pending->rot_y, &pending->rot_z);
             fractus_app_init_flow_fields(fields, pending->sigma, pending->rho, pending->beta, pending->dt, pending->iterations, pending->rot_x, pending->rot_y, pending->rot_z);
         }
     }

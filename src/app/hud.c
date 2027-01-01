@@ -940,6 +940,7 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
     case FRACTUS_GRAPHIC_KIND_HONDA: {
         const fractus_honda_params *p = &metadata->params.honda;
         int spatial = p->model >= HONDA_MONOPODIAL;
+        const char *axes = fractus_projection_axes(p->projection);
         snprintf(title,sizeof title,"Árboles y arbustos de Hisao Honda");
         snprintf(lines[line_count++],sizeof lines[0],"%ux%u | %s",metadata->width,metadata->height,
             (unsigned)p->model < HONDA_COUNT ? fractus_honda_names[p->model] : "");
@@ -955,8 +956,8 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
             snprintf(lines[line_count++],sizeof lines[0],rotation_format,p->rotation[0],p->rotation[1],p->rotation[2]);
         }
         if (p->window.enabled) {
-            snprintf(lines[line_count++],sizeof lines[0],"%c: %.15g ... %.15g",spatial?'U':'X',p->window.xmin,p->window.xmax);
-            snprintf(lines[line_count++],sizeof lines[0],"%c: %.15g ... %.15g",spatial?'V':'Y',p->window.ymin,p->window.ymax);
+            snprintf(lines[line_count++],sizeof lines[0],"%c: %.15g ... %.15g",axes[0],p->window.xmin,p->window.xmax);
+            snprintf(lines[line_count++],sizeof lines[0],"%c: %.15g ... %.15g",axes[1],p->window.ymin,p->window.ymax);
         }
         break;
     }
@@ -972,7 +973,7 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
         if (p->mode != FRACTUS_TERRAIN_MAP)
             snprintf(lines[line_count++],sizeof lines[0],rotation_format,p->angles[0],p->angles[1],p->angles[2]);
         if (p->window.enabled) {
-            const char *axes = p->mode == FRACTUS_TERRAIN_MAP ? "XY" : "UV";
+            const char *axes = p->mode == FRACTUS_TERRAIN_MAP ? "XY" : fractus_projection_axes(p->projection);
             snprintf(lines[line_count++],sizeof lines[0],"%c: %.15g ... %.15g",axes[0],p->window.xmin,p->window.xmax);
             snprintf(lines[line_count++],sizeof lines[0],"%c: %.15g ... %.15g",axes[1],p->window.ymin,p->window.ymax);
         }

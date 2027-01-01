@@ -6,7 +6,7 @@
 
 int fractus_mountain_valid(const fractus_mountain_params *p)
 {
-    if (!p || p->level < 4 || p->level > 12 || p->seed < 0 || p->seed > 999999 ||
+    if (!p || (unsigned)p->projection > FRACTUS_FLOW_PROJECTION_CUSTOM || p->level < 4 || p->level > 12 || p->seed < 0 || p->seed > 999999 ||
         (unsigned)p->mode > FRACTUS_TERRAIN_LIT || (unsigned)p->natural > 1 ||
         (unsigned)p->sea > 100 || (unsigned)p->snow > 100 ||
         !(p->roughness >= 0.1 && p->roughness <= 1 && p->height >= 0.1 && p->height <= 3)) return 0;
