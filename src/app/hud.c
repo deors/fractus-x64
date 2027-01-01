@@ -1,5 +1,6 @@
 #include "app/zoom.h"
 #include "app/honda.h"
+#include "app/ferns.h"
 #include "app/attractor_view.h"
 #include "app/app.h"
 #include "app/commons.h"
@@ -234,6 +235,7 @@ void fractus_app_fill_drawing_hud(
     case FRACTUS_APP_VIEW_PLASMA_RECTANGULAR:
     case FRACTUS_APP_VIEW_PLASMA_FRACTINT:
     case FRACTUS_APP_VIEW_PLASMA_CIRCULAR:
+    case FRACTUS_APP_VIEW_FERN:
     case FRACTUS_APP_VIEW_HONDA:
     case FRACTUS_APP_VIEW_MOUNTAINS:
     case FRACTUS_APP_VIEW_CURVE:
@@ -301,6 +303,7 @@ void fractus_app_fill_drawing_hud(
             case FRACTUS_GRAPHIC_KIND_PLASMA_RECTANGULAR:
             case FRACTUS_GRAPHIC_KIND_PLASMA_FRACTINT:
             case FRACTUS_GRAPHIC_KIND_PLASMA_CIRCULAR:
+            case FRACTUS_GRAPHIC_KIND_FERN:
             case FRACTUS_GRAPHIC_KIND_HONDA:
             case FRACTUS_GRAPHIC_KIND_MOUNTAINS:
             case FRACTUS_GRAPHIC_KIND_HILBERT_3D:
@@ -937,6 +940,20 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
             (int)metadata->params.plasma_circular.circle_count, (int)metadata->params.plasma_circular.max_radius);
         break;
 
+    case FRACTUS_GRAPHIC_KIND_FERN: {
+        const fractus_fern_params *p = &metadata->params.fern;
+        snprintf(title,sizeof title,"Helechos de Michael F. Barnsley");
+        if (!fractus_fern_valid(p)) break;
+        snprintf(lines[line_count++],sizeof lines[0],"%ux%u | %s",metadata->width,metadata->height,fractus_fern_names[p->model]);
+        snprintf(lines[line_count++],sizeof lines[0],"Puntos: %llu | Semilla: %d",(unsigned long long)fractus_fern_points(p->exponent),p->seed);
+        snprintf(lines[line_count++],sizeof lines[0],"Curvatura: %d | Anchura: %d %%",p->bend,p->width_percent);
+        snprintf(lines[line_count++],sizeof lines[0],"Coloración: %s",fractus_fern_palettes[p->palette]);
+        if (p->window.enabled) {
+            snprintf(lines[line_count++],sizeof lines[0],"X: %.15g ... %.15g",p->window.xmin,p->window.xmax);
+            snprintf(lines[line_count++],sizeof lines[0],"Y: %.15g ... %.15g",p->window.ymin,p->window.ymax);
+        }
+        break;
+    }
     case FRACTUS_GRAPHIC_KIND_HONDA: {
         const fractus_honda_params *p = &metadata->params.honda;
         int spatial = p->model >= HONDA_MONOPODIAL;

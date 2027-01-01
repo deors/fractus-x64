@@ -83,6 +83,7 @@ int fractus_app_run(void)
     state->plasma_fractint_needs_render = 1;
     state->plasma_circular_needs_render = 1;
     state->mountains = (fractus_mountain_dialog){0};
+    state->ferns = (fractus_fern_dialog){0};
     state->honda = (fractus_honda_dialog){0};
     state->flow_cache = (fractus_flow_cache){0};
     state->attractor_visible = (fractus_attractor_window){0};

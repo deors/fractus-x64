@@ -15,6 +15,7 @@ typedef struct fractus_attractor_panel {
     int curve;
     int terrain;
     int tree;
+    int fern;
     int error_in_footer;
     int error;
     double custom_angles[3];

@@ -185,6 +185,7 @@ void fractus_attractor_panel_init(fractus_attractor_panel *panel, fractus_attrac
     panel->curve = 0;
     panel->terrain = 0;
     panel->tree = 0;
+    panel->fern = 0;
     /* Short panels have no spare line below the four limits. */
     panel->error_in_footer = bottom - top < 282;
     panel->error = 0;
@@ -256,13 +257,14 @@ fractus_status fractus_attractor_panel_draw(fractus_attractor_panel *panel, frac
         {framing_bounds(panel, 1), "Definir los límites de la vista"}
     };
     if (panel->terrain) choices[0].label = "Mostrar todo el terreno";
+    if (panel->fern) choices[0].label = "Mostrar todo el helecho";
     if (panel->tree) choices[0].label = "Mostrar todo el modelo";
     if (panel->curve) choices[0].label = "Mostrar toda la curva";
     const char *axes = fractus_projection_axes(projection);
     char title[40];
     snprintf(title, sizeof(title), "Encuadre inicial (%c-%c)", axes[0], axes[1]);
     *editing = 0;
-    const int frame_bottom = panel->error_in_footer ? panel->top + 182 : FRACTUS_PROJECTION_TOP - 8;
+    const int frame_bottom = panel->fern ? panel->bottom : panel->error_in_footer ? panel->top + 182 : FRACTUS_PROJECTION_TOP - 8;
     const int note_y = frame_bottom - 10 - fonts->faces[FRACTUS_FONT_SMALL].glyph_height;
     if (fractus_ui_draw_group_box(fb, fonts, LEFT, panel->top, RIGHT, frame_bottom, 8u, 0u, title) != FRACTUS_STATUS_OK ||
         fractus_ui_draw_radio_list(fb, fonts, choices, 2, panel->manual, active) != FRACTUS_STATUS_OK) {

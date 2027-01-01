@@ -437,6 +437,17 @@ static fractus_status save_json(const char *path, const fractus_graphic_metadata
         fprintf(file, "  }\n");
         break;
 
+    case FRACTUS_GRAPHIC_KIND_FERN: {
+        const fractus_fern_params *p = &metadata->params.fern;
+        fprintf(file, "  \"fractal_type\": \"fern\",\n");
+        fprintf(file, "  \"resolution\": {\"width\": %u, \"height\": %u},\n",metadata->width,metadata->height);
+        fprintf(file, "  \"parameters\": {\n");
+        save_attractor_window(file,&p->window);
+        fprintf(file, "    \"model\": %d, \"exponent\": %d, \"seed\": %d,\n",p->model,p->exponent,p->seed);
+        fprintf(file, "    \"bend\": %d, \"width_percent\": %d, \"color_mode\": %d\n  }\n",
+            p->bend,p->width_percent,p->palette);
+        break;
+    }
     case FRACTUS_GRAPHIC_KIND_HONDA: {
         const fractus_honda_params *p = &metadata->params.honda;
         fprintf(file, "  \"fractal_type\": \"honda\",\n");
@@ -967,6 +978,19 @@ fractus_status fractus_graphic_metadata_load_json(
         fractus_json_parse_int32(buffer, "max_radius", &metadata->params.plasma_circular.max_radius);
         fractus_json_parse_uint16(buffer, "palette_offset", &metadata->params.plasma_circular.palette_offset);
         fractus_json_parse_uint16(buffer, "palette_span", &metadata->params.plasma_circular.palette_span);
+    } else if (strcmp(type_str, "fern") == 0) {
+        metadata->kind = FRACTUS_GRAPHIC_KIND_FERN;
+        fractus_fern_params *p = &metadata->params.fern;
+        const char *keys[] = {"model","exponent","seed","bend","width_percent","color_mode"};
+        int32_t *values[] = {&p->model,&p->exponent,&p->seed,&p->bend,&p->width_percent,&p->palette};
+        for (int i = 0; i < 6; ++i) {
+            double v;
+            if (!fractus_json_parse_double(buffer,keys[i],&v) || !(v >= -100 && v <= 999999) || floor(v) != v)
+                return FRACTUS_STATUS_INVALID_ARGUMENT;
+            *values[i] = (int32_t)v;
+        }
+        if (!load_attractor_window(buffer,&p->window) || !fractus_fern_valid(p))
+            return FRACTUS_STATUS_INVALID_ARGUMENT;
     } else if (strcmp(type_str, "honda") == 0) {
         metadata->kind = FRACTUS_GRAPHIC_KIND_HONDA;
         fractus_honda_params *p = &metadata->params.honda;

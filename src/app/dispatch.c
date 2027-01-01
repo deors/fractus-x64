@@ -430,7 +430,8 @@ static void fractus_app_transition(fractus_app_state *state, fractus_app_view pr
             }
             state->flow_dragging = 0;
             state->attractor_panning = 0;
-            state->attractor_visible = state->view == FRACTUS_APP_VIEW_HONDA ? state->honda.draft.window :
+            state->attractor_visible = state->view == FRACTUS_APP_VIEW_FERN ? state->ferns.draft.window :
+                state->view == FRACTUS_APP_VIEW_HONDA ? state->honda.draft.window :
                 state->view == FRACTUS_APP_VIEW_MOUNTAINS ? state->mountains.saved.window :
                 state->view == FRACTUS_APP_VIEW_CURVE ? state->curves.draft.window :
                 state->view == FRACTUS_APP_VIEW_ATTRACTOR_2D
@@ -663,6 +664,12 @@ void fractus_app_dispatch(fractus_app_state *state)
                 &state->plasma_fields,
                 &state->view) != FRACTUS_STATUS_OK) {
             fractus_app_log("runtime: plasma circular config failed");
+            state->running = 0;
+        }
+    } else if (state->view == FRACTUS_APP_VIEW_FERN_MENU || state->view == FRACTUS_APP_VIEW_FERN_CONFIG) {
+        if (fractus_app_ferns(&state->ferns, &state->core.ui_framebuffer, &state->fonts,
+                &state->ui, &state->view) != FRACTUS_STATUS_OK) {
+            fractus_app_log("runtime: fern dialog failed");
             state->running = 0;
         }
     } else if (state->view == FRACTUS_APP_VIEW_HONDA_MENU || state->view == FRACTUS_APP_VIEW_HONDA_CONFIG) {
