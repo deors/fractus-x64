@@ -1,19 +1,22 @@
 #include "app/newton.h"
 #include "app/app.h"
+#include <math.h>
 #include <stdio.h>
 
 enum { TOP = 75, BOTTOM = 379, FIRST = TOP+16 };
 enum { DRAW, ANIMATE, CANCEL, MODELS, COLORS = MODELS+NEWTON_MODELS, STEPS = COLORS+NEWTON_MODES };
 static const char *const models[NEWTON_MODELS] = {
     "Potencias", "Cúbica", "Polinomio de grado 6", "Polinomio de grado 8", "Polinomio complejo",
-    "Seno", "Seno - 1", "Coseno hiperbólico", "Potencia y seno"
+    "Seno", "Seno hiperbólico", "Potencia y seno",
+    "Coseno", "Coseno hiperbólico", "Tangente", "Exponencial"
 };
 const char *const fractus_newton_modes[NEWTON_MODES] = {
     "Cuencas de atracción", "Velocidad de convergencia", "Número de iteraciones",
     "Argumento final", "Módulo final", "Tiempo de escape"
 };
 static const char *const labels[NEWTON_FIELDS] = {
-    "Grado n (2-12)", "Parte real de a", "Parte imaginaria de a", "Iteraciones (1-1000)",
+    "Grado n (2-12)", "Parte real de a", "Parte imaginaria de a",
+    "Parte real de c", "Parte imaginaria de c", "Iteraciones (1-1000)",
     "Exp. tolerancia (3-12)", "Radio de escape", "X mín.", "X máx.", "Y mín.", "Y máx."
 };
 
@@ -34,20 +37,25 @@ static int field_y(int i, int model)
 static void init_fields(fractus_newton_dialog *d, int model, fractus_size_u32 size)
 {
     double y = model == NEWTON_COMPLEX ? 2.4 : model == NEWTON_OCTIC ? 2.2 : 1.5;
-    if (model == NEWTON_SINE) y = 4;
-    if (model == NEWTON_SINE_MINUS_ONE) y = 7;
-    if (model == NEWTON_COSH_MINUS_ONE) y = 9;
+    if (model == NEWTON_SINE || model == NEWTON_COSINE) y = 4;
+    if (model == NEWTON_SINH) y = 7;
+    if (model == NEWTON_COSH) y = 9;
     if (model == NEWTON_POWER_SINE) y = 2.5;
+    if (model == NEWTON_TANGENT) y = 1.2;
+    if (model == NEWTON_EXP) y = 7.5;
     double x = size.height ? y*size.width/size.height : y*4/3;
+    /* Frame two adjacent tangent roots and limit the divergent half-plane of exp. */
+    const double three_half_pi = 4.71238898038469;
+    double center = model == NEWTON_TANGENT ? three_half_pi : model == NEWTON_EXP ? x*.6 : 0;
     fractus_newton_params p = d->saved[model];
     if (!p.window.enabled) {
-        p = (fractus_newton_params){.model=model,.a_real=1,.iterations=80,.precision=6,.escape_radius=10,
-            .degree=fractus_newton_has_exponent(model) ? 3 : fractus_newton_degrees[model],.window={1,-x,x,-y,y}};
+        p = (fractus_newton_params){.model=model,.c_real=fractus_newton_default_constant(model),.a_real=1,.iterations=80,.precision=6,.escape_radius=10,
+            .degree=fractus_newton_has_exponent(model) ? 3 : fractus_newton_degrees[model],.window={1,center-x,center+x,-y,y}};
     }
     d->model = model;
     d->mode = p.mode;
     d->error = 0;
-    double values[] = {p.degree,p.a_real,p.a_imag,p.iterations,p.precision,p.escape_radius,
+    double values[] = {p.degree,p.a_real,p.a_imag,p.c_real,p.c_imag,p.iterations,p.precision,p.escape_radius,
         p.window.xmin,p.window.xmax,p.window.ymin,p.window.ymax};
     for (int i = fractus_newton_has_exponent(model) ? NEWTON_DEGREE : NEWTON_REAL; i < NEWTON_FIELDS; ++i) {
         int right = i >= NEWTON_XMIN ? 618 : 405;
@@ -57,7 +65,8 @@ static void init_fields(fractus_newton_dialog *d, int model, fractus_size_u32 si
             int max = i == NEWTON_LIMIT ? 1000 : 12;
             fractus_ui_numeric_field_init_int(&d->fields[i],r,(int)values[i],min,max);
         } else {
-            double limit = i >= NEWTON_RADIUS ? 1000 : 5;
+            double limit = i >= NEWTON_RADIUS ? 1000 :
+                (i == NEWTON_C_REAL || i == NEWTON_C_IMAG) ? fractus_newton_constant_limit(model) : 5;
             fractus_ui_numeric_field_init_float(&d->fields[i],r,values[i],i == NEWTON_RADIUS ? .1 : -limit,limit,FRACTUS_PLANE_DECIMALS);
         }
     }
@@ -80,6 +89,8 @@ static int accept_fields(fractus_newton_dialog *d)
         fractus_ui_numeric_field_get_int(f+NEWTON_LIMIT,&p.iterations) != FRACTUS_STATUS_OK ||
         fractus_ui_numeric_field_get_float(f+NEWTON_REAL,&p.a_real) != FRACTUS_STATUS_OK ||
         fractus_ui_numeric_field_get_float(f+NEWTON_IMAG,&p.a_imag) != FRACTUS_STATUS_OK) return 0;
+    if (fractus_ui_numeric_field_get_float(f+NEWTON_C_REAL,&p.c_real) != FRACTUS_STATUS_OK ||
+        fractus_ui_numeric_field_get_float(f+NEWTON_C_IMAG,&p.c_imag) != FRACTUS_STATUS_OK) return 0;
     double *bounds[] = {&p.window.xmin,&p.window.xmax,&p.window.ymin,&p.window.ymax};
     for (int i = 0; i < 4; ++i)
         if (fractus_ui_numeric_field_get_float(f+NEWTON_XMIN+i,bounds[i]) != FRACTUS_STATUS_OK) return 0;
@@ -88,15 +99,42 @@ static int accept_fields(fractus_newton_dialog *d)
     return 1;
 }
 
+static void format_lhs(char *text, size_t size, int model, int degree)
+{
+    static const char *const lhs[NEWTON_MODELS] = {
+        "z^n", "z^3 - 2z", "z^6 + z^3", "z^8 + 15z^4", "z^5 - 3iz^3 - (5 + 2i)z^2 + 3z",
+        "sin(z)", "sinh(z)", "z^n sin(z)", "cos(z)", "cosh(z)", "tan(z)", "exp(z)"
+    };
+    if (degree && fractus_newton_has_exponent(model))
+        snprintf(text,size,model == NEWTON_POWER ? "z^%d" : "z^%d sin(z)",degree);
+    else snprintf(text,size,"%s",lhs[model]);
+}
+
+void fractus_newton_format_equation(char *text, size_t size, const fractus_newton_params *p)
+{
+    char lhs[48];
+    format_lhs(lhs,sizeof lhs,p->model,p->degree);
+    snprintf(text,size,"%s = c = %.3f %c %.3fi",lhs,p->c_real,p->c_imag < 0 ? '-' : '+',fabs(p->c_imag));
+}
+
 static fractus_status draw_parameters(fractus_newton_dialog *d, fractus_framebuffer *fb,
     const fractus_font_library *fonts, const fractus_ui_radio_option *colors, int active)
 {
     char equation[96], tolerance[48] = "";
-    int32_t n, k;
-    if (fractus_newton_has_exponent(d->model) && fractus_ui_numeric_field_get_int(d->fields,&n) == FRACTUS_STATUS_OK)
-        snprintf(equation,sizeof equation,d->model == NEWTON_POWER ?
-            "Ecuación: z^%d - 1 = 0" : "Ecuación: z^%d sin(z) - 1 = 0",n);
-    else snprintf(equation,sizeof equation,"Ecuación: %s = 0",fractus_newton_equations[d->model]);
+    int32_t k;
+    fractus_newton_params preview = {.model=d->model};
+    char formula[72];
+    if ((!fractus_newton_has_exponent(d->model) ||
+         fractus_ui_numeric_field_get_int(d->fields,&preview.degree) == FRACTUS_STATUS_OK) &&
+        fractus_ui_numeric_field_get_float(d->fields+NEWTON_C_REAL,&preview.c_real) == FRACTUS_STATUS_OK &&
+        fractus_ui_numeric_field_get_float(d->fields+NEWTON_C_IMAG,&preview.c_imag) == FRACTUS_STATUS_OK)
+        fractus_newton_format_equation(formula,sizeof formula,&preview);
+    else {
+        char lhs[48];
+        format_lhs(lhs,sizeof lhs,d->model,preview.degree);
+        snprintf(formula,sizeof formula,"%s = c",lhs);
+    }
+    snprintf(equation,sizeof equation,"Ecuación: %s",formula);
     if (visible_field(NEWTON_PRECISION,d->mode) && fractus_ui_numeric_field_get_int(d->fields+NEWTON_PRECISION,&k) == FRACTUS_STATUS_OK)
         snprintf(tolerance,sizeof tolerance,"Tolerancia: 10^(-%d)",k);
     int note = BOTTOM-10-fonts->faces[FRACTUS_FONT_SMALL].glyph_height;
@@ -141,7 +179,7 @@ fractus_status fractus_app_newton(fractus_newton_dialog *d, fractus_framebuffer 
                 continue;
             }
             int xy = i >= NEWTON_XMIN;
-            double step = xy || i == NEWTON_RADIUS || i == NEWTON_REAL || i == NEWTON_IMAG ? .1 : 1;
+            double step = xy || i == NEWTON_RADIUS || (i >= NEWTON_REAL && i <= NEWTON_C_IMAG) ? .1 : 1;
             const char *label = i == NEWTON_DEGREE && d->model == NEWTON_POWER_SINE ?
                 "Exponente n (2-12)" : labels[i];
             if (fractus_ui_stepper_init(&rows[i],&d->fields[i],label,xy ? 413 : 145,xy ? 618 : 405,
@@ -157,7 +195,8 @@ fractus_status fractus_app_newton(fractus_newton_dialog *d, fractus_framebuffer 
         d->mode == NEWTON_ARGUMENT ? "El color indica el ángulo del punto tras completar todas las iteraciones." :
         d->mode == NEWTON_MODULUS ? "El color indica la distancia final al origen en escala logarítmica." :
         d->mode == NEWTON_ESCAPE ? "El color indica cuándo se supera el radio de escape (0.1-1000)." :
-        "Con a = 1 + 0i se aplica el método clásico. Las dos componentes de a admiten valores entre -5 y 5.";
+        d->model == NEWTON_OCTIC ? "Método clásico con a = 1 + 0i. Componentes de a entre -5 y 5 y de c entre -16 y 16." :
+        "Con a = 1 + 0i se aplica el método clásico. Las componentes de a y c admiten valores entre -5 y 5.";
     if (fractus_app_render_main_menu(fb,fonts,-1) != FRACTUS_STATUS_OK ||
         fractus_ui_draw_window(fb,16,43,623,435) != FRACTUS_STATUS_OK ||
         fractus_ui_draw_text_centered(fb,fonts,FRACTUS_FONT_ARIAL,320,47,15,"Fractales de Newton-Raphson") != FRACTUS_STATUS_OK ||

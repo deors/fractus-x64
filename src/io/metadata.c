@@ -445,6 +445,7 @@ static fractus_status save_json(const char *path, const fractus_graphic_metadata
             p->model >= NEWTON_SINE ? "function" : "polynomial",
             (unsigned)p->model < NEWTON_MODELS ? fractus_newton_equations[p->model] : "");
         fprintf(file, "    \"a_real\": %.17g, \"a_imag\": %.17g,\n",p->a_real,p->a_imag);
+        fprintf(file, "    \"c_real\": %.17g, \"c_imag\": %.17g,\n",p->c_real,p->c_imag);
         if (p->mode == NEWTON_ESCAPE) fprintf(file, "    \"escape_radius\": %.17g,\n",p->escape_radius);
         save_attractor_window(file,&p->window);
         fprintf(file, "    \"degree\": %d, \"iterations\": %d, \"tolerance_exponent\": %d, \"color_mode\": %d\n  }\n",
@@ -1014,6 +1015,22 @@ fractus_status fractus_graphic_metadata_load_json(
             return FRACTUS_STATUS_INVALID_ARGUMENT;
         p->model = 0;
         while (p->model < NEWTON_MODELS && strcmp(eq_str,fractus_newton_equations[p->model])) ++p->model;
+        p->c_real = p->c_imag = 0;
+        if (!strcmp(eq_str,"sin(z)")) p->model = NEWTON_SINE;
+        else if (p->model == NEWTON_MODELS) {
+            if (!strcmp(eq_str,"z^n-1")) p->model = NEWTON_POWER;
+            else if (!strcmp(eq_str,"z^3-2z+2")) p->model = NEWTON_CUBIC;
+            else if (!strcmp(eq_str,"z^6+z^3-1")) p->model = NEWTON_SEXTIC;
+            else if (!strcmp(eq_str,"z^8+15z^4-16")) p->model = NEWTON_OCTIC;
+            else if (!strcmp(eq_str,"z^5-3iz^3-(5+2i)z^2+3z+1")) p->model = NEWTON_COMPLEX;
+            else if (!strcmp(eq_str,"sin(z)-1")) p->model = NEWTON_SINE;
+            else if (!strcmp(eq_str,"cosh(z)-1")) p->model = NEWTON_COSH;
+            else if (!strcmp(eq_str,"z^n*sin(z)-1")) p->model = NEWTON_POWER_SINE;
+            else return FRACTUS_STATUS_INVALID_ARGUMENT;
+            p->c_real = (p->model == NEWTON_SINE || p->model == NEWTON_COSH) ? 1 :
+                fractus_newton_default_constant(p->model);
+        } else if (!fractus_json_parse_double(buffer,"c_real",&p->c_real) ||
+             !fractus_json_parse_double(buffer,"c_imag",&p->c_imag)) return FRACTUS_STATUS_INVALID_ARGUMENT;
         p->a_real = 1;
         p->a_imag = 0;
         if (strstr(buffer,"\"a_real\"") || strstr(buffer,"\"a_imag\"")) {
