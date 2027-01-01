@@ -947,8 +947,9 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
         const fractus_newton_params *p = &metadata->params.newton;
         snprintf(title,sizeof title,"Fractales de Newton-Raphson");
         if (!fractus_newton_valid(p)) break;
-        if (p->model == NEWTON_POWER)
-            snprintf(lines[line_count++],sizeof lines[0],"%ux%u | z^%d - 1 = 0",metadata->width,metadata->height,p->degree);
+        if (fractus_newton_has_exponent(p->model))
+            snprintf(lines[line_count++],sizeof lines[0],p->model == NEWTON_POWER ?
+                "%ux%u | z^%d - 1 = 0" : "%ux%u | z^%d sin(z) - 1 = 0",metadata->width,metadata->height,p->degree);
         else snprintf(lines[line_count++],sizeof lines[0],"%ux%u | %s = 0",metadata->width,metadata->height,fractus_newton_equations[p->model]);
         snprintf(lines[line_count++],sizeof lines[0],"a = %.3f %+.3fi",p->a_real,p->a_imag);
         snprintf(lines[line_count++],sizeof lines[0],"%s",fractus_newton_modes[p->mode]);

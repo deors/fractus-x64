@@ -71,10 +71,6 @@ int main(void)
     CHECK(!strcmp(state.newton.fields[0].text,"4"));
     press_key(&state,FRACTUS_PLATFORM_KEY_ESCAPE);
     CHECK(state.view == FRACTUS_APP_VIEW_NEWTON_MENU);
-    for (int i = 5; i < 9; ++i) {
-        click(&state,70,96+24*i);
-        CHECK(state.view == FRACTUS_APP_VIEW_NEWTON_MENU);
-    }
     for (int mode = NEWTON_BASINS; mode < NEWTON_MODES; ++mode) {
         click(&state,70,96);
         click(&state,440,232+24*mode);
@@ -109,7 +105,11 @@ int main(void)
         CHECK(state.view == FRACTUS_APP_VIEW_NEWTON_CONFIG && state.newton.model == model);
         click(&state,70,96);
         CHECK(state.newton.model == model);
-        click(&state,380,127);
+        if (model == NEWTON_POWER_SINE) {
+            click(&state,380,101);
+            CHECK(!strcmp(state.newton.fields[NEWTON_DEGREE].text,"4"));
+        }
+        click(&state,380,model == NEWTON_POWER_SINE ? 153 : 127);
         CHECK(!strcmp(state.newton.fields[NEWTON_IMAG].text,"0.100"));
         click(&state,200,415);
         CHECK(state.view == FRACTUS_APP_VIEW_NEWTON);
@@ -214,10 +214,50 @@ int main(void)
     p.degree = 5;
     p.window = (fractus_attractor_window){1,-.8248532574408839,1,-1,1.1735287878155372};
     CHECK(fractus_render_newton(&fb,&p,NULL) == FRACTUS_STATUS_OK && fb.index_pixels[0] == 51);
+    const double pi = acos(-1.);
+    p.degree = 0;
+    p.a_real = 1;
+    p.model = NEWTON_SINE;
+    p.window = (fractus_attractor_window){1,-pi,pi,-1,1};
+    CHECK(fractus_render_newton(&fb,&p,NULL) == FRACTUS_STATUS_OK);
+    CHECK(mid[0] == 176 && mid[2] == 0 && mid[4] == 80);
+    CHECK(mid[1] == 255 && mid[3] == 255); /* cos(z) = 0 */
+    p.window = (fractus_attractor_window){1,pi-1,pi+1,-.5,.5};
+    CHECK(fractus_render_newton(&fb,&p,NULL) == FRACTUS_STATUS_OK && mid[2] == 80);
+    p.model = NEWTON_SINE_MINUS_ONE;
+    p.window = (fractus_attractor_window){1,pi/2,pi/2+2*pi,-1,1};
+    CHECK(fractus_render_newton(&fb,&p,NULL) == FRACTUS_STATUS_OK);
+    CHECK(mid[0] == 0 && mid[2] == 255 && mid[4] == 80);
+    p.model = NEWTON_COSH_MINUS_ONE;
+    p.window = (fractus_attractor_window){1,-1,1,-2*pi,2*pi};
+    CHECK(fractus_render_newton(&fb,&p,NULL) == FRACTUS_STATUS_OK);
+    CHECK(fb.index_pixels[2] == 80 && mid[2] == 0 && mid[2+fb.pitch_pixels] == 176);
+    p.mode = NEWTON_MODULUS;
+    CHECK(fractus_render_newton(&fb,&p,NULL) == FRACTUS_STATUS_OK && mid[2] == 0);
+    p.model = NEWTON_POWER_SINE;
+    p.degree = 3;
+    p.mode = NEWTON_BASINS;
+    p.window = (fractus_attractor_window){1,-1,1,-1,1};
+    CHECK(fractus_render_newton(&fb,&p,NULL) == FRACTUS_STATUS_OK);
+    CHECK(mid[2] == 255 && mid[0] != 255 && mid[4] != 255 && mid[0] != mid[4]);
     p.a_real = 5.01;
     CHECK(!fractus_newton_valid(&p));
     fractus_framebuffer_shutdown(&fb);
     CHECK(fractus_framebuffer_init(&fb,(fractus_size_u32){96,72}) == FRACTUS_STATUS_OK);
+    for (int model = NEWTON_SINE; model < NEWTON_MODELS; ++model) {
+        p = state.newton.saved[model];
+        p.a_imag = 0;
+        for (int mode = 0; mode < NEWTON_MODES; ++mode) {
+            p.mode = mode;
+            CHECK(fractus_render_newton(&fb,&p,NULL) == FRACTUS_STATUS_OK);
+            if (mode == NEWTON_ESCAPE) continue;
+            unsigned hits = 0;
+            for (unsigned y = 0; y < fb.size.height; ++y)
+                for (unsigned x = 0; x < fb.size.width; ++x)
+                    hits += fb.index_pixels[y*fb.pitch_pixels+x] != 255;
+            CHECK(hits > fb.size.width*fb.size.height/2);
+        }
+    }
     const double examples[][3] = {{3,-.5,0},{2,1,1},{3,2,0}};
     for (int j = 0; j < 3; ++j) {
         p = (fractus_newton_params){NEWTON_ARGUMENT,(int)examples[j][0],40,6,{1,-2,2,-1.5,1.5},

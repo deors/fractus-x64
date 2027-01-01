@@ -4,9 +4,12 @@
 typedef struct { double x, y; } point;
 
 const char *const fractus_newton_equations[NEWTON_MODELS] = {
-    "z^n-1", "z^3-2z+2", "z^6+z^3-1", "z^8+15z^4-16", "z^5-3iz^3-(5+2i)z^2+3z+1"
+    "z^n-1", "z^3-2z+2", "z^6+z^3-1", "z^8+15z^4-16", "z^5-3iz^3-(5+2i)z^2+3z+1",
+    "sin(z)", "sin(z)-1", "cosh(z)-1", "z^n*sin(z)-1"
 };
-const int fractus_newton_degrees[NEWTON_MODELS] = {0,3,6,8,5};
+const int fractus_newton_degrees[NEWTON_MODELS] = {0,3,6,8,5,0,0,0,0};
+static const double pi = 3.14159265358979323846;
+enum { PERIODIC_BANDS = 16 };
 
 /* Ascending powers. Evaluate the polynomial and its derivative together by Horner's rule. */
 static const point coefficients[NEWTON_MODELS][NEWTON_MAX_DEGREE+1] = {
@@ -53,8 +56,8 @@ static const point fixed_roots[NEWTON_MODELS][NEWTON_MAX_DEGREE] = {
 int fractus_newton_valid(const fractus_newton_params *p)
 {
     return p && (unsigned)p->mode < NEWTON_MODES && (unsigned)p->model < NEWTON_MODELS &&
-        p->degree >= 2 && p->degree <= NEWTON_MAX_DEGREE &&
-        (p->model == NEWTON_POWER || p->degree == fractus_newton_degrees[p->model]) &&
+        (fractus_newton_has_exponent(p->model) ? p->degree >= 2 && p->degree <= NEWTON_MAX_DEGREE
+            : p->degree == fractus_newton_degrees[p->model]) &&
         fabs(p->a_real) <= 5 && fabs(p->a_imag) <= 5 &&
         p->iterations >= 1 && p->iterations <= 1000 &&
         p->precision >= 3 && p->precision <= 12 &&
@@ -91,6 +94,82 @@ static int nearest_root(point z, const point *roots, int degree)
     return best;
 }
 
+/* sin(z)/cos(z) and the two half-angle forms remove the 0/0 at double roots.
+   Return 1 at convergence, 0 for an update, -1 at a pole. */
+static int periodic_step(point z, int model, double epsilon2, point *correction)
+{
+    int rotated = model == NEWTON_COSH_MINUS_ONE;
+    double x = rotated ? -z.y/2 : model == NEWTON_SINE ? z.x : (z.x-pi/2)/2;
+    double y = rotated ? z.x/2 : model == NEWTON_SINE ? z.y : z.y/2;
+    point tangent;
+    if (fabs(y) > 20) {
+        tangent = (point){0,copysign(1.,y)};
+    } else {
+        double s = sin(x), c = cos(x), sh = sinh(y);
+        double r = s*s+sh*sh;
+        double residual2 = model == NEWTON_SINE ? r : 4*r*r;
+        if (residual2 <= epsilon2) return 1;
+        double den = c*c+sh*sh;
+        if (den < 1e-30) return -1;
+        tangent = (point){s*c/den,sh*cosh(y)/den};
+    }
+    *correction = rotated ? (point){tangent.y,-tangent.x} : tangent;
+    return 0;
+}
+
+/* Divide f and f' by cosh(y) to avoid overflow far from the real axis. */
+static int power_sine_step(point z, int n, double epsilon2, point *correction)
+{
+    double s = sin(z.x), c = cos(z.x), t = tanh(z.y);
+    double scale = fabs(z.y) > 700 ? 0 : 1/cosh(z.y);
+    point sine = {s,c*t}, cosine = {c,-s*t};
+    point f, derivative;
+    double r = norm2(z);
+    if (r > 4) {
+        /* Also divide by z^n, keeping the correction bounded for large powers. */
+        point inv = {z.x/r,-z.y/r}, term = {scale,0};
+        for (int i = 0; i < n; ++i) term = multiply(term,inv);
+        f = difference(sine,term);
+        if (scale > 0 && norm2(f) <= epsilon2*norm2(term)) return 1;
+        point b = multiply(sine,inv);
+        derivative = (point){cosine.x+n*b.x,cosine.y+n*b.y};
+    } else {
+        point power = {1,0};
+        for (int i = 1; i < n; ++i) power = multiply(power,z);
+        point a = multiply(power,sine), b = multiply(power,z);
+        f = multiply(a,z);
+        f.x -= scale;
+        if (norm2(f) <= epsilon2*scale*scale) return 1;
+        derivative = multiply(b,cosine);
+        derivative.x += n*a.x;
+        derivative.y += n*a.y;
+    }
+    double den = norm2(derivative);
+    if (!(den > 0)) return -1;
+    *correction = multiply(f,(point){derivative.x/den,-derivative.y/den});
+    return 0;
+}
+
+/* Absolute root identifiers keep the same bands across zooms and pans. */
+static int periodic_band(point z, const fractus_newton_params *p)
+{
+    double k;
+    if (p->model == NEWTON_COSH_MINUS_ONE) k = round(z.y/(2*pi));
+    else if (p->model == NEWTON_SINE_MINUS_ONE) k = round((z.x-pi/2)/(2*pi));
+    else if (p->model == NEWTON_POWER_SINE) {
+        int count = p->degree+1;
+        if (norm2(z) < 4) {
+            int sector = (int)round(atan2(z.y,z.x)*count/(2*pi));
+            k = (sector+count)%count;
+        } else {
+            k = round(z.x/pi);
+            if (k > 0) k += count-1;
+        }
+    } else k = round(z.x/pi);
+    int band = (int)fmod(k,PERIODIC_BANDS);
+    return ((band+PERIODIC_BANDS)*5)%PERIODIC_BANDS;
+}
+
 /* Return the step at which the requested condition holds, or -1 for background. */
 static int iterate(point *z, const fractus_newton_params *p, double epsilon2)
 {
@@ -116,6 +195,12 @@ static int iterate(point *z, const fractus_newton_params *p, double epsilon2)
             point delta = difference(*z,power);
             if (convergence && norm > .5 && norm < 2 && norm2(delta) <= epsilon2*norm2(power)) return i;
             correction = (point){delta.x/n,delta.y/n};
+        } else if (p->model >= NEWTON_SINE) {
+            double threshold = convergence ? epsilon2 : -1;
+            int result = p->model == NEWTON_POWER_SINE ?
+                power_sine_step(*z,n,threshold,&correction) : periodic_step(*z,p->model,threshold,&correction);
+            if (result > 0) return i;
+            if (result < 0) break;
         } else {
             point f = c[n], derivative = {0,0};
             for (int j = n-1; j >= 0; --j) {
@@ -169,7 +254,8 @@ fractus_status fractus_render_newton(fractus_framebuffer *fb, const fractus_newt
         fb->pitch_pixels < fb->size.width || !fractus_newton_valid(p)) return FRACTUS_STATUS_INVALID_ARGUMENT;
     point powers[NEWTON_MAX_DEGREE];
     const point *roots = p->model == NEWTON_POWER ? powers : fixed_roots[p->model];
-    const int stride = FRACTUS_PALETTE_SIZE/p->degree;
+    const int bands = p->model >= NEWTON_SINE ? PERIODIC_BANDS : p->degree;
+    const int stride = FRACTUS_PALETTE_SIZE/bands;
     if (p->model == NEWTON_POWER) {
         for (int k = 0; k < p->degree; ++k) {
             double angle = 6.283185307179586*k/p->degree;
@@ -177,7 +263,7 @@ fractus_status fractus_render_newton(fractus_framebuffer *fb, const fractus_newt
         }
     }
     /* Leave index 255 for unconfirmed points, even when the degree divides 256. */
-    const int last = stride-1-(stride*p->degree == FRACTUS_PALETTE_SIZE);
+    const int last = stride-1-(stride*bands == FRACTUS_PALETTE_SIZE);
     uint8_t shade[1001] = {0};
     if (p->mode == NEWTON_SPEED)
         for (int i = 1; i <= p->iterations; ++i)
@@ -203,7 +289,10 @@ fractus_status fractus_render_newton(fractus_framebuffer *fb, const fractus_newt
                 pixels[col] = final_color(z,p->mode);
             else if (p->mode == NEWTON_ESCAPE) pixels[col] = shade[steps];
             else if (p->mode == NEWTON_ITERATIONS) pixels[col] = (uint8_t)(steps % 255);
-            else pixels[col] = (uint8_t)(nearest_root(z,roots,p->degree)*stride+shade[steps]);
+            else {
+                int band = p->model >= NEWTON_SINE ? periodic_band(z,p) : nearest_root(z,roots,p->degree);
+                pixels[col] = (uint8_t)(band*stride+shade[steps]);
+            }
         }
     }
     fb->pixels_dirty = 1;

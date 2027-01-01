@@ -441,7 +441,8 @@ static fractus_status save_json(const char *path, const fractus_graphic_metadata
         const fractus_newton_params *p = &metadata->params.newton;
         fprintf(file, "  \"fractal_type\": \"newton\",\n");
         fprintf(file, "  \"resolution\": {\"width\": %u, \"height\": %u},\n",metadata->width,metadata->height);
-        fprintf(file, "  \"parameters\": {\n    \"polynomial\": \"%s\",\n",
+        fprintf(file, "  \"parameters\": {\n    \"%s\": \"%s\",\n",
+            p->model >= NEWTON_SINE ? "function" : "polynomial",
             (unsigned)p->model < NEWTON_MODELS ? fractus_newton_equations[p->model] : "");
         fprintf(file, "    \"a_real\": %.17g, \"a_imag\": %.17g,\n",p->a_real,p->a_imag);
         if (p->mode == NEWTON_ESCAPE) fprintf(file, "    \"escape_radius\": %.17g,\n",p->escape_radius);
@@ -1008,7 +1009,8 @@ fractus_status fractus_graphic_metadata_load_json(
                 return FRACTUS_STATUS_INVALID_ARGUMENT;
             *values[i] = (int32_t)v;
         }
-        if (!fractus_json_parse_string(buffer,"polynomial",eq_str,sizeof eq_str))
+        if (!fractus_json_parse_string(buffer,"polynomial",eq_str,sizeof eq_str) &&
+            !fractus_json_parse_string(buffer,"function",eq_str,sizeof eq_str))
             return FRACTUS_STATUS_INVALID_ARGUMENT;
         p->model = 0;
         while (p->model < NEWTON_MODELS && strcmp(eq_str,fractus_newton_equations[p->model])) ++p->model;
