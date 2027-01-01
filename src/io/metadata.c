@@ -440,10 +440,16 @@ static fractus_status save_json(const char *path, const fractus_graphic_metadata
     case FRACTUS_GRAPHIC_KIND_FERN: {
         const fractus_fern_params *p = &metadata->params.fern;
         fprintf(file, "  \"fractal_type\": \"fern\",\n");
+        if ((unsigned)p->model < FERN_COUNT) {
+            fprintf(file, "  \"model_name\": \"%s\", \"credit\": \"%s\",\n",
+                fractus_fern_names[p->model],fractus_fern_credit(p->model));
+            fprintf(file, "  \"source\": \"%s\",\n",fractus_fern_sources[p->model]);
+        }
         fprintf(file, "  \"resolution\": {\"width\": %u, \"height\": %u},\n",metadata->width,metadata->height);
         fprintf(file, "  \"parameters\": {\n");
         save_attractor_window(file,&p->window);
         fprintf(file, "    \"model\": %d, \"exponent\": %d, \"seed\": %d,\n",p->model,p->exponent,p->seed);
+        fprintf(file, "    \"initial_angle\": %d,\n",p->angle);
         fprintf(file, "    \"bend\": %d, \"width_percent\": %d, \"color_mode\": %d\n  }\n",
             p->bend,p->width_percent,p->palette);
         break;
@@ -981,9 +987,11 @@ fractus_status fractus_graphic_metadata_load_json(
     } else if (strcmp(type_str, "fern") == 0) {
         metadata->kind = FRACTUS_GRAPHIC_KIND_FERN;
         fractus_fern_params *p = &metadata->params.fern;
-        const char *keys[] = {"model","exponent","seed","bend","width_percent","color_mode"};
-        int32_t *values[] = {&p->model,&p->exponent,&p->seed,&p->bend,&p->width_percent,&p->palette};
-        for (int i = 0; i < 6; ++i) {
+        const char *keys[] = {"model","exponent","seed","bend","width_percent","color_mode","initial_angle"};
+        int32_t *values[] = {&p->model,&p->exponent,&p->seed,&p->bend,&p->width_percent,&p->palette,&p->angle};
+        p->angle = 90; /* Drawings saved before orientation was configurable. */
+        int count = strstr(buffer,"\"initial_angle\"") ? 7 : 6;
+        for (int i = 0; i < count; ++i) {
             double v;
             if (!fractus_json_parse_double(buffer,keys[i],&v) || !(v >= -100 && v <= 999999) || floor(v) != v)
                 return FRACTUS_STATUS_INVALID_ARGUMENT;

@@ -942,11 +942,12 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
 
     case FRACTUS_GRAPHIC_KIND_FERN: {
         const fractus_fern_params *p = &metadata->params.fern;
-        snprintf(title,sizeof title,"Helechos de Michael F. Barnsley");
+        snprintf(title,sizeof title,"Helechos de Barnsley y Nicholls");
         if (!fractus_fern_valid(p)) break;
         snprintf(lines[line_count++],sizeof lines[0],"%ux%u | %s",metadata->width,metadata->height,fractus_fern_names[p->model]);
+        snprintf(lines[line_count++],sizeof lines[0],"%s",fractus_fern_credit(p->model));
         snprintf(lines[line_count++],sizeof lines[0],"Puntos: %llu | Semilla: %d",(unsigned long long)fractus_fern_points(p->exponent),p->seed);
-        snprintf(lines[line_count++],sizeof lines[0],"Curvatura: %d | Anchura: %d %%",p->bend,p->width_percent);
+        snprintf(lines[line_count++],sizeof lines[0],"Curvatura: %d | Anchura: %d %% | Ángulo inicial: %d",p->bend,p->width_percent,p->angle);
         snprintf(lines[line_count++],sizeof lines[0],"Coloración: %s",fractus_fern_palettes[p->palette]);
         if (p->window.enabled) {
             snprintf(lines[line_count++],sizeof lines[0],"X: %.15g ... %.15g",p->window.xmin,p->window.xmax);

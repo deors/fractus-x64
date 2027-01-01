@@ -78,6 +78,12 @@ static int fractus_font_decode_next_glyph(
         return 0;
     }
 
+    /* La fuente no tiene ć. Usar c sin perder el resto del texto. */
+    if (b0 == 0xC4u && (uint8_t)text[*offset + 1] == 0x87u) {
+        b0 = 'c';
+        ++*offset;
+    }
+
     /* 1. Secuencia UTF-8 de 2 bytes que comienza con 0xC3 (Acentos, Ñ, dieresis) */
     if (b0 == 0xC3u && text[*offset + 1] != '\0') {
         uint8_t b1 = (uint8_t)text[*offset + 1];
