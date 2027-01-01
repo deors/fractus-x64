@@ -7,7 +7,9 @@ typedef struct fractus_honda_dialog {
     fractus_honda_params saved[HONDA_COUNT], draft;
     fractus_honda_cache cache;
     fractus_attractor_panel panel;
-    fractus_ui_numeric_field fields[12];
+    fractus_ui_numeric_field fields[14];
+    int count_level, count_seed, count_branching, count_termination;
+    uint32_t segments;
     int dragging, error;
     int growing, cycling_seasons;
     uint64_t last_growth_ms;

@@ -149,7 +149,7 @@ static fractus_status draw_settings(fractus_curve_dialog *d, fractus_framebuffer
         fractus_ui_fill_edges(fb, 280, top, 409, top + d->draft.width - 1, 0, 0) != FRACTUS_STATUS_OK ||
         fractus_ui_draw_text_left(fb, fonts, FRACTUS_FONT_SMALL, 149, PANEL_TOP + 70, 7, detail) != FRACTUS_STATUS_OK)
         return FRACTUS_STATUS_ERROR;
-    if (spatial && fractus_draw_projection_panel(fb, fonts, d->draft.angles[0], d->draft.angles[1],
+    if (spatial && fractus_draw_projection_panel(fb, fonts, &d->panel, d->draft.angles[0], d->draft.angles[1],
             d->draft.angles[2]) != FRACTUS_STATUS_OK) return FRACTUS_STATUS_ERROR;
     for (int i = 0; i < (spatial ? 5 : 2); ++i) {
         if ((i < 2 && fractus_ui_draw_text_left(fb, fonts, FRACTUS_FONT_SMALL, 149,

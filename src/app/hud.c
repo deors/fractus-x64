@@ -947,13 +947,15 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
         snprintf(lines[line_count++],sizeof lines[0],"Nivel: %d | Grosor: %d | Paleta: %s",
             p->level,p->width,fractus_honda_palette_name(p->palette));
         snprintf(lines[line_count++],sizeof lines[0],"Longitudes relativas: %.2f y %.2f",p->ratio[0],p->ratio[1]);
-        snprintf(lines[line_count++],sizeof lines[0],"Ángulos: %.1f y %.1f",p->angle[0],p->angle[1]);
+        snprintf(lines[line_count++],sizeof lines[0],"Ángulos: %.1f y %.1f | D de similitud: %.3f",
+            p->angle[0],p->angle[1],fractus_honda_dimension(p));
+        snprintf(lines[line_count++],sizeof lines[0],"Ramificación: %d %% | Terminación: %d %%",p->branching,p->termination);
         snprintf(lines[line_count++],sizeof lines[0],"Variación: %d %% | Semilla: %d",p->variation,p->seed);
         snprintf(lines[line_count++],sizeof lines[0],"%s | Crecimiento: %.1f %%",
             fractus_honda_leaf_name(p->leaves),100*p->growth);
         if (spatial) {
-            snprintf(lines[line_count++],sizeof lines[0],"Divergencia: %.1f",p->divergence);
-            snprintf(lines[line_count++],sizeof lines[0],rotation_format,p->rotation[0],p->rotation[1],p->rotation[2]);
+            snprintf(lines[line_count++],sizeof lines[0],"Divergencia: %.1f | X=%.1f Y=%.1f Z=%.1f",
+                p->divergence,p->rotation[0],p->rotation[1],p->rotation[2]);
         }
         if (p->window.enabled) {
             snprintf(lines[line_count++],sizeof lines[0],"%c: %.15g ... %.15g",axes[0],p->window.xmin,p->window.xmax);

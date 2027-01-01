@@ -25,7 +25,7 @@ typedef struct fractus_attractor_panel {
 extern const fractus_ui_radio_option fractus_projection_options[4];
 fractus_rect_i32 fractus_projection_box(void);
 fractus_rect_i32 fractus_angle_bounds(int axis);
-fractus_status fractus_draw_projection_panel(fractus_framebuffer *fb, const fractus_font_library *fonts,
+fractus_status fractus_draw_projection_panel(fractus_framebuffer *fb, const fractus_font_library *fonts, const fractus_attractor_panel *panel,
     double rot_x, double rot_y, double rot_z);
 
 void fractus_select_projection(fractus_attractor_panel *panel, fractus_flow_projection *current,

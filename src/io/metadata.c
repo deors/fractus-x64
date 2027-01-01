@@ -446,6 +446,8 @@ static fractus_status save_json(const char *path, const fractus_graphic_metadata
         fprintf(file, "    \"model\": %d, \"level\": %d, \"trunk_width\": %d,\n", p->model,p->level,p->width);
         fprintf(file, "    \"variation\": %d, \"seed\": %d, \"natural_palette\": %d,\n",
             p->variation,p->seed,p->palette != HONDA_FRACTUS);
+        fprintf(file, "    \"branching\": %d, \"termination\": %d, \"similarity_dimension\": %.12g,\n",
+            p->branching,p->termination,fractus_honda_dimension(p));
         fprintf(file, "    \"leaves\": %d, \"growth\": %.17g,\n",p->leaves != HONDA_BARE,p->growth);
         fprintf(file, "    \"color_mode\": %d, \"leaf_shape\": %d,\n",p->palette,p->leaves);
         if (p->palette == HONDA_SEASONS)
@@ -997,9 +999,11 @@ fractus_status fractus_graphic_metadata_load_json(
         p->leaves = (int32_t)leaves;
         /* Legacy flags 0/1 correspond to Fractus/summer and bare/lanceolate. */
         if (p->palette > 1) return FRACTUS_STATUS_INVALID_ARGUMENT;
-        const char *styles[] = {"color_mode","leaf_shape"};
-        int32_t *dest[] = {&p->palette,&p->leaves};
-        for (int i = 0; i < 2; ++i) {
+        p->branching = 100;
+        p->termination = 0;
+        const char *styles[] = {"color_mode","leaf_shape","branching","termination"};
+        int32_t *dest[] = {&p->palette,&p->leaves,&p->branching,&p->termination};
+        for (int i = 0; i < 4; ++i) {
             double v;
             if (fractus_json_parse_double(buffer,styles[i],&v)) {
                 if (!(v >= 0 && v <= INT32_MAX) || floor(v) != v) return FRACTUS_STATUS_INVALID_ARGUMENT;

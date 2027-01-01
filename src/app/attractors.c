@@ -755,7 +755,7 @@ static fractus_status fractus_app_run_flow_config_view(
         fractus_ui_draw_numeric_field(framebuffer, fonts, &fields->dt) != FRACTUS_STATUS_OK ||
         fractus_ui_draw_text_left(framebuffer, fonts, FRACTUS_FONT_SMALL, x0 + 133, fields->iterations.bounds.y + 5, 0u, "Iteraciones (1000-99999)") != FRACTUS_STATUS_OK ||
         fractus_ui_draw_numeric_field(framebuffer, fonts, &fields->iterations) != FRACTUS_STATUS_OK ||
-        fractus_draw_projection_panel(framebuffer, fonts, pending->rot_x, pending->rot_y, pending->rot_z) != FRACTUS_STATUS_OK ||
+        fractus_draw_projection_panel(framebuffer, fonts, panel, pending->rot_x, pending->rot_y, pending->rot_z) != FRACTUS_STATUS_OK ||
         fractus_ui_draw_radio_list(
             framebuffer,
             fonts,

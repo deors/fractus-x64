@@ -4,18 +4,18 @@
 #include <string.h>
 
 typedef struct { double x, y, z; } vec;
-typedef struct honda_branch { vec a, b; int order; } branch;
+typedef struct honda_branch { vec a, b; int order; uint32_t subtree; } branch;
 static const double rad = 0.017453292519943295;
 
 fractus_honda_params fractus_honda_preset(int model)
 {
     static const fractus_honda_params presets[] = {
-        {HONDA_SYMMETRIC, 12, 14, 0, 1, 1, {.72,.72}, {-28,28}, 0, {0}, {0}, 0, 1, FRACTUS_FLOW_PROJECTION_XY, 0},
-        {HONDA_ASYMMETRIC, 13, 16, 0, 1, 1, {.78,.65}, {-19,39}, 0, {0}, {0}, 0, 1, FRACTUS_FLOW_PROJECTION_XY, 0},
-        {HONDA_SHRUB, 12, 12, 0, 1, 1, {.75,.76}, {-51,47}, 0, {0}, {0}, 0, 1, FRACTUS_FLOW_PROJECTION_XY, 0},
-        {HONDA_MONOPODIAL, 14, 18, 0, 1, 1, {.90,.62}, {0,48}, 137.5, {12,25,0}, {0}, 0, 1, FRACTUS_FLOW_PROJECTION_CUSTOM, 0},
-        {HONDA_SYMPODIAL, 13, 18, 0, 1, 1, {.77,.76}, {-29,34}, 90, {15,25,0}, {0}, 0, 1, FRACTUS_FLOW_PROJECTION_CUSTOM, 0},
-        {HONDA_BUSH, 13, 14, 0, 1, 1, {.78,.79}, {-54,52}, 110, {18,20,0}, {0}, 0, 1, FRACTUS_FLOW_PROJECTION_CUSTOM, 0}
+        {HONDA_SYMMETRIC, 12, 14, 0, 1, 1, {.72,.72}, {-28,28}, 0, {0}, {0}, 0, 1, FRACTUS_FLOW_PROJECTION_XY, 0, 100, 0},
+        {HONDA_ASYMMETRIC, 13, 16, 0, 1, 1, {.78,.65}, {-19,39}, 0, {0}, {0}, 0, 1, FRACTUS_FLOW_PROJECTION_XY, 0, 100, 0},
+        {HONDA_SHRUB, 12, 12, 0, 1, 1, {.75,.76}, {-51,47}, 0, {0}, {0}, 0, 1, FRACTUS_FLOW_PROJECTION_XY, 0, 100, 0},
+        {HONDA_MONOPODIAL, 14, 18, 0, 1, 1, {.90,.62}, {0,48}, 137.5, {12,25,0}, {0}, 0, 1, FRACTUS_FLOW_PROJECTION_CUSTOM, 0, 100, 0},
+        {HONDA_SYMPODIAL, 13, 18, 0, 1, 1, {.77,.76}, {-29,34}, 90, {15,25,0}, {0}, 0, 1, FRACTUS_FLOW_PROJECTION_CUSTOM, 0, 100, 0},
+        {HONDA_BUSH, 13, 14, 0, 1, 1, {.78,.79}, {-54,52}, 110, {18,20,0}, {0}, 0, 1, FRACTUS_FLOW_PROJECTION_CUSTOM, 0, 100, 0}
     };
     return presets[(unsigned)model < HONDA_COUNT ? model : 0];
 }
@@ -23,6 +23,7 @@ fractus_honda_params fractus_honda_preset(int model)
 int fractus_honda_valid(const fractus_honda_params *p)
 {
     if (!p || (unsigned)p->projection > FRACTUS_FLOW_PROJECTION_CUSTOM || (unsigned)p->model >= HONDA_COUNT || p->level < 1 || p->level > 20 ||
+        (unsigned)p->branching > 100 || (unsigned)p->termination > 100 ||
         p->width < 1 || p->width > 100 || (unsigned)p->variation > 100 ||
         (unsigned)p->seed > 999999 || (unsigned)p->palette >= HONDA_PALETTE_COUNT ||
         (unsigned)p->leaves >= HONDA_LEAF_COUNT || !(p->season_phase >= 0 && p->season_phase < 4) ||
@@ -32,6 +33,69 @@ int fractus_honda_valid(const fractus_honda_params *p)
         if (!(p->ratio[i] >= .1 && p->ratio[i] <= .99 && fabs(p->angle[i]) <= 90)) return 0;
     for (int i = 0; i < 3; ++i) if (!(fabs(p->rotation[i]) <= 180)) return 0;
     return !p->window.enabled || fractus_attractor_window_valid(&p->window);
+}
+
+/* A path has a stable id even if its sibling is pruned. Keep these draws
+   separate from the existing sequence for length and angle variation. */
+static double chance(uint32_t key)
+{
+    key ^= key >> 16;
+    key *= 0x7feb352du;
+    key ^= key >> 15;
+    key *= 0x846ca68bu;
+    key ^= key >> 16;
+    return key * (100.0 / 4294967296.0);
+}
+
+static unsigned children(const fractus_honda_params *p, uint32_t path)
+{
+    uint32_t key = 0x243f6a88u + (uint32_t)p->seed * 0x9e3779b9u + 3u*path;
+    if (p->termination && chance(key) < p->termination) return 0;
+    if (p->branching == 100 || chance(key+1) < p->branching) return 3;
+    return chance(key+2) < 50 ? 1 : 2;
+}
+
+static uint32_t count_tree(const fractus_honda_params *p, uint32_t path, int levels)
+{
+    if (levels == 1) return 1;
+    unsigned mask = children(p,path);
+    uint32_t count = 1;
+    if (mask & 1) count += count_tree(p,2*path,levels-1);
+    if (mask & 2) count += count_tree(p,2*path+1,levels-1);
+    return count;
+}
+
+uint32_t fractus_honda_segments(const fractus_honda_params *p)
+{
+    if (!p || p->level < 1 || p->level > 20) return 0;
+    if (!p->termination && p->branching == 100) return (1u<<p->level)-1;
+    return count_tree(p,1,p->level);
+}
+
+/* Mean of min(R, .999)^d for the uniform length jitter used by grow(). */
+static double mean_power(double ratio, double variation, double d)
+{
+    if (!variation) return pow(ratio,d);
+    double lo = ratio*(1-variation), hi = ratio*(1+variation);
+    double cap = fmin(.999,hi);
+    return ((pow(cap,d+1)-pow(lo,d+1))/(d+1) + (hi-cap)*pow(cap,d))/(hi-lo);
+}
+
+/* Similarity exponent of the ideal recursive law, before overlaps.
+   A single surviving child uses either contraction with equal probability. */
+double fractus_honda_dimension(const fractus_honda_params *p)
+{
+    double offspring = (100-p->termination)*(100+p->branching)/10000.0;
+    if (offspring <= 1) return 0;
+    /* All contractions are <= .999, so even two maximal children give an upper bound. */
+    double lo = 0, hi = log(.5)/log(.999), variation = .0015*p->variation;
+    for (int i = 0; i < 48; ++i) {
+        double d = (lo+hi)*.5;
+        double sum = mean_power(p->ratio[0],variation,d) + mean_power(p->ratio[1],variation,d);
+        if (.5*offspring*sum > 1) lo = d;
+        else hi = d;
+    }
+    return (lo+hi)*.5;
 }
 
 void fractus_honda_clear(fractus_honda_cache *cache)
@@ -68,24 +132,28 @@ static double jitter(growth *g)
 
 /* Each fork carries a local orthogonal frame. Rotation of the lateral axis
    changes the next branching plane without changing the branch length. */
-static int grow(growth *g, vec start, vec direction, vec side, double length, int order)
+static int grow(growth *g, vec start, vec direction, vec side, double length, int order, uint32_t path)
 {
     if (!(g->count % 4096) && fractus_render_progress_report(g->progress,g->count,2*g->total)) return 0;
     vec end = combine(start,1,direction,length);
-    g->out[g->count++] = (branch){start,end,order};
+    uint32_t root = g->count++;
+    g->out[root] = (branch){start,end,order,1};
     g->low = (vec){fmin(g->low.x,end.x),fmin(g->low.y,end.y),fmin(g->low.z,end.z)};
     g->high = (vec){fmax(g->high.x,end.x),fmax(g->high.y,end.y),fmax(g->high.z,end.z)};
     const fractus_honda_params *p = g->p;
     if (order+1 == p->level) return 1;
+    unsigned mask = children(p,path);
     for (int i = 0; i < 2; ++i) {
+        if (!(mask & (1u<<i))) continue;
         double a = (p->angle[i] + 12*jitter(g))*rad;
         double twist = p->model >= HONDA_MONOPODIAL ? (p->divergence + 20*jitter(g))*rad : 0;
         vec child = combine(direction,cos(a),side,sin(a));
         vec lateral = combine(side,cos(a),direction,-sin(a));
         lateral = combine(lateral,cos(twist),cross(child,lateral),sin(twist));
         double ratio = fmin(.999,p->ratio[i]*(1+.15*jitter(g)));
-        if (!grow(g,end,child,lateral,length*ratio,order+1)) return 0;
+        if (!grow(g,end,child,lateral,length*ratio,order+1,2*path+i)) return 0;
     }
+    g->out[root].subtree = g->count-root;
     return 1;
 }
 
@@ -94,15 +162,16 @@ static fractus_status generate(fractus_honda_cache *cache, const fractus_honda_p
 {
     const fractus_honda_params *q = &cache->source;
     if (cache->branches && q->model == p->model && q->level == p->level && q->seed == p->seed &&
+        q->branching == p->branching && q->termination == p->termination &&
         q->variation == p->variation && q->divergence == p->divergence &&
         q->angle[0] == p->angle[0] && q->angle[1] == p->angle[1] &&
         q->ratio[0] == p->ratio[0] && q->ratio[1] == p->ratio[1]) return FRACTUS_STATUS_OK;
 
     fractus_honda_clear(cache);
-    growth g = {.p=p, .progress=progress, .total=(1u<<p->level)-1, .seed=(uint32_t)p->seed};
+    growth g = {.p=p, .progress=progress, .total=fractus_honda_segments(p), .seed=(uint32_t)p->seed};
     g.out = malloc(g.total*sizeof(branch));
     if (!g.out) return FRACTUS_STATUS_ERROR;
-    if (!grow(&g,(vec){0},(vec){0,0,1},(vec){1,0,0},1,0)) {
+    if (!grow(&g,(vec){0},(vec){0,0,1},(vec){1,0,0},1,0,1)) {
         free(g.out);
         return FRACTUS_STATUS_CANCELLED;
     }
@@ -114,6 +183,7 @@ static fractus_status generate(fractus_honda_cache *cache, const fractus_honda_p
     cache->centre[2] = c.z;
     double r2 = dot(c,c);
     for (uint32_t i = 0; i < g.count; ++i) {
+        if (g.out[i].order >= cache->levels) cache->levels = g.out[i].order+1;
         vec delta = combine(g.out[i].b,1,c,-1);
         r2 = fmax(r2,dot(delta,delta));
     }
@@ -397,9 +467,9 @@ fractus_status fractus_render_honda(fractus_framebuffer *fb, const fractus_honda
     double radii[20];
     radii[0] = p->width*cache->radius*fmin(c.sx,c.sy)/1000;
     for (int i = 1; i < p->level; ++i) radii[i] = radii[i-1]/sqrt(2);
-    uint32_t total = (1u<<p->level)-1;
+    uint32_t total = cache->branches[0].subtree;
     /* Preorder storage lets us skip descendants until their parent is complete. */
-    double stage = p->growth*p->level*(p->leaves ? 1.25 : 1);
+    double stage = p->growth*cache->levels*(p->leaves ? 1.25 : 1);
     double leaf_age = fmax(0,p->growth*5-4);
     double phase = p->palette == HONDA_SEASONS && p->growth == 1 ? p->season_phase : 0;
     if (phase >= 3 && phase <= bud_start) leaf_age = 0;
@@ -412,14 +482,14 @@ fractus_status fractus_render_honda(fractus_framebuffer *fb, const fractus_honda
         branch b = cache->branches[i];
         double fraction = fmin(1,stage-b.order);
         if (fraction < 1) {
-            i += (1u << (p->level-b.order))-2;
+            i += b.subtree-1;
             if (fraction <= 0) continue;
             b.b = combine(b.a,1-fraction,b.b,fraction);
         }
         int band = p->level == 1 ? 0 : (p->leaves ? 9 : 14)*b.order/(p->level-1);
         if (c.generations) band = b.order;
         stroke(&c,project(&c,b.a),project(&c,b.b),fmax(.71,radii[b.order]*sqrt(fraction)),band);
-        if (p->leaves && leaf_age > 0 && b.order == p->level-1)
+        if (p->leaves && leaf_age > 0 && b.subtree == 1)
             foliage(&c,&b,cache->radius,leaf_age,i,phase);
     }
     free(c.depth);

@@ -140,11 +140,11 @@ fractus_rect_i32 fractus_angle_bounds(int axis)
     return (fractus_rect_i32){RIGHT - 57, fractus_projection_box().y + 10 + 26 * axis, 48, 20};
 }
 
-fractus_status fractus_draw_projection_panel(fractus_framebuffer *fb, const fractus_font_library *fonts,
+fractus_status fractus_draw_projection_panel(fractus_framebuffer *fb, const fractus_font_library *fonts, const fractus_attractor_panel *panel,
     double rot_x, double rot_y, double rot_z)
 {
     if (fractus_ui_draw_group_box(fb, fonts, LEFT, FRACTUS_PROJECTION_TOP, RIGHT,
-            FRACTUS_PROJECTION_BOTTOM, 8, 0, "Proyección 3D") != FRACTUS_STATUS_OK)
+            panel->bottom, 8, 0, "Proyección 3D") != FRACTUS_STATUS_OK)
         return FRACTUS_STATUS_ERROR;
     draw_axes(fb, fonts, fractus_projection_box(), rot_x, rot_y, rot_z);
     const char *labels[] = {"Ángulo X", "Ángulo Y", "Ángulo Z"};

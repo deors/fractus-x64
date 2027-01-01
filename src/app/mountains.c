@@ -147,7 +147,7 @@ fractus_status fractus_app_mountains(fractus_mountain_dialog *d, fractus_framebu
         fractus_ui_draw_radio_list(fb,fonts,modes,4,d->draft.mode,active-MODES) != FRACTUS_STATUS_OK ||
         fractus_ui_draw_radio_list(fb,fonts,palettes,2,!d->draft.natural,active-PALETTES) != FRACTUS_STATUS_OK ||
         fractus_ui_draw_button_list(fb,fonts,buttons,MODES,active) != FRACTUS_STATUS_OK) return FRACTUS_STATUS_ERROR;
-    if (spatial && (fractus_draw_projection_panel(fb,fonts,d->draft.angles[0],d->draft.angles[1],d->draft.angles[2]) != FRACTUS_STATUS_OK ||
+    if (spatial && (fractus_draw_projection_panel(fb, fonts, &d->panel,d->draft.angles[0],d->draft.angles[1],d->draft.angles[2]) != FRACTUS_STATUS_OK ||
         fractus_ui_draw_radio_list(fb,fonts,fractus_projection_options,4,d->draft.projection,active-PROJECTION) != FRACTUS_STATUS_OK))
         return FRACTUS_STATUS_ERROR;
     char info[64];

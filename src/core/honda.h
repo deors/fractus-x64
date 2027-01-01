@@ -16,16 +16,20 @@ typedef struct fractus_honda_params {
     double growth; /* 0 = germination, 1 = complete tree */
     fractus_flow_projection projection;
     double season_phase; /* [0,4): spring, summer, autumn, winter */
+    int32_t branching, termination; /* percentages, branching conditional on survival */
 } fractus_honda_params;
 
 typedef struct fractus_honda_cache {
     struct honda_branch *branches;
     fractus_honda_params source;
     double centre[3], radius;
+    int levels;
 } fractus_honda_cache;
 
 fractus_honda_params fractus_honda_preset(int model);
 int fractus_honda_valid(const fractus_honda_params *p);
+uint32_t fractus_honda_segments(const fractus_honda_params *p);
+double fractus_honda_dimension(const fractus_honda_params *p);
 int fractus_honda_foliage_changed(double previous, double phase);
 void fractus_honda_update_seasons(fractus_framebuffer *fb, int leaves, double phase);
 void fractus_honda_clear(fractus_honda_cache *cache);

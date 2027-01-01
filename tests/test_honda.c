@@ -1,4 +1,5 @@
 #include <stdlib.h>
+#include <math.h>
 #include "app/dispatch.h"
 #include <stdio.h>
 #include <string.h>
@@ -61,38 +62,38 @@ int main(void)
 
     click(&state,100,140);
     CHECK(state.view == FRACTUS_APP_VIEW_HONDA_MENU);
-    click(&state,260,443);
-    click(&state,395,73);
+    click(&state,260,448);
+    click(&state,395,68);
     CHECK(state.view == FRACTUS_APP_VIEW_HONDA_MENU);
     press_key(&state,FRACTUS_PLATFORM_KEY_ESCAPE);
     CHECK(state.view == FRACTUS_APP_VIEW_MAIN_MENU);
     click(&state,100,140);
-    click(&state,75,73);
+    click(&state,75,68);
     CHECK(state.view == FRACTUS_APP_VIEW_HONDA_CONFIG);
     fractus_honda_dialog *d = &state.honda;
     CHECK(d->draft.level == 12 && d->draft.model == HONDA_SYMMETRIC);
-    click(&state,395,73);
+    click(&state,395,68);
     CHECK(d->draft.level == 13 && state.running);
-    click(&state,460,97);
+    click(&state,460,92);
     CHECK(d->panel.manual);
-    click(&state,460,73);
+    click(&state,460,68);
     CHECK(!d->panel.manual);
-    click(&state,75,73);
+    click(&state,75,68);
     CHECK(state.view == FRACTUS_APP_VIEW_HONDA_MENU);
     for (int i = 0; i < HONDA_COUNT; ++i) {
-        click(&state,75,73+24*i);
+        click(&state,75,68+24*i);
         CHECK(state.view == FRACTUS_APP_VIEW_HONDA_CONFIG && d->draft.model == i);
-        click(&state,75,73+24*((i+1)%HONDA_COUNT));
+        click(&state,75,68+24*((i+1)%HONDA_COUNT));
         CHECK(state.running && state.view == FRACTUS_APP_VIEW_HONDA_CONFIG && d->draft.model == i);
         press_key(&state,FRACTUS_PLATFORM_KEY_ESCAPE);
         CHECK(state.view == FRACTUS_APP_VIEW_HONDA_MENU);
-        click(&state,260,443);
+        click(&state,260,448);
         CHECK(state.view == FRACTUS_APP_VIEW_HONDA_MENU);
     }
     press_key(&state,FRACTUS_PLATFORM_KEY_ESCAPE);
     CHECK(state.view == FRACTUS_APP_VIEW_MAIN_MENU);
     click(&state,100,140);
-    click(&state,75,169);
+    click(&state,75,164);
     CHECK(d->draft.model == HONDA_SYMPODIAL);
     click(&state,498,287);
     CHECK(d->draft.projection == FRACTUS_FLOW_PROJECTION_XY && d->draft.rotation[0] == 90);
@@ -103,9 +104,9 @@ int main(void)
     click(&state,588,287);
     CHECK(d->draft.projection == FRACTUS_FLOW_PROJECTION_CUSTOM &&
         d->draft.rotation[0] == 15 && d->draft.rotation[1] == 25);
-    strcpy(d->fields[9].text,"-12.5");
-    strcpy(d->fields[10].text,"0");
-    strcpy(d->fields[11].text,"47");
+    strcpy(d->fields[11].text,"-12.5");
+    strcpy(d->fields[12].text,"0");
+    strcpy(d->fields[13].text,"47");
     click(&state,498,287);
     click(&state,448,287);
     click(&state,588,287);
@@ -114,21 +115,27 @@ int main(void)
     CHECK(d->draft.palette == HONDA_SUMMER);
     const int colors[] = {HONDA_SPRING,HONDA_SUMMER,HONDA_AUTUMN,HONDA_WINTER,HONDA_SEASONS,HONDA_GENERATIONS,HONDA_FRACTUS};
     for (int i = 0; i < HONDA_PALETTE_COUNT; ++i) {
-        click(&state,65,246+24*i);
+        click(&state,65,241+24*i);
         CHECK(d->draft.palette == colors[i] && !d->draft.leaves);
     }
-    click(&state,65,294);
-    click(&state,310,363);
+    click(&state,65,289);
+    click(&state,250,374);
     CHECK(d->draft.leaves == HONDA_LANCEOLATE);
-    click(&state,190,387);
+    click(&state,310,374);
     CHECK(d->draft.leaves == HONDA_OVAL);
-    click(&state,190,363);
+    click(&state,190,374);
     CHECK(!d->draft.leaves);
-    click(&state,310,387);
+    click(&state,370,374);
     CHECK(d->draft.leaves == HONDA_LOBED && d->draft.palette == HONDA_AUTUMN);
-    click(&state,395,229);
+    CHECK(d->draft.branching == 100 && !d->draft.termination);
+    click(&state,355,250);
+    click(&state,395,276);
+    CHECK(d->draft.branching == 99 && d->draft.termination == 1);
+    click(&state,395,250);
+    click(&state,355,276);
+    click(&state,395,224);
     CHECK(d->draft.variation == 1 && state.running);
-    click(&state,260,443);
+    click(&state,260,448);
     CHECK(state.view == FRACTUS_APP_VIEW_HONDA);
     fractus_ui_begin_frame(&state.ui);
     fractus_app_dispatch(&state);
@@ -175,12 +182,12 @@ int main(void)
     CHECK(state.view == FRACTUS_APP_VIEW_MAIN_MENU);
     click(&state,100,140);
     CHECK(state.view == FRACTUS_APP_VIEW_HONDA_MENU);
-    click(&state,75,169);
+    click(&state,75,164);
     CHECK(d->draft.variation == 1 && d->draft.model == HONDA_SYMPODIAL);
     CHECK(d->draft.leaves == HONDA_LOBED && d->draft.palette == HONDA_AUTUMN);
     CHECK(!d->growing && d->draft.growth == 1);
-    click(&state,65,342);
-    click(&state,260,443);
+    click(&state,65,337);
+    click(&state,260,448);
     fractus_ui_begin_frame(&state.ui);
     fractus_app_dispatch(&state);
     CHECK(d->draft.palette == HONDA_SEASONS && !d->cycling_seasons);
@@ -212,11 +219,11 @@ int main(void)
     CHECK(d->cycling_seasons && d->draft.season_phase < .4 && d->draft.growth == 1 && leaf_pixels(fb));
     press_key(&state,FRACTUS_PLATFORM_KEY_ESCAPE);
     click(&state,100,140);
-    click(&state,75,169);
+    click(&state,75,164);
     CHECK(!d->cycling_seasons && d->draft.season_phase == 0);
-    click(&state,380,443);
+    click(&state,380,448);
     CHECK(state.view == FRACTUS_APP_VIEW_HONDA_MENU);
-    click(&state,380,443);
+    click(&state,380,448);
     CHECK(state.view == FRACTUS_APP_VIEW_MAIN_MENU);
 
     size_t bytes = fb->pitch_pixels*fb->size.height;
@@ -285,6 +292,7 @@ int main(void)
         CHECK(fractus_render_honda(fb,&p,&d->cache,NULL,NULL) == FRACTUS_STATUS_OK);
         CHECK(!memcmp(copy,fb->index_pixels,bytes));
         p.variation = 30;
+        if (i != HONDA_SYMMETRIC) { p.branching = 85; p.termination = 5; }
         p.growth = .9375;
         CHECK(fractus_render_honda(fb,&p,&d->cache,NULL,NULL) == FRACTUS_STATUS_OK);
         CHECK(memcmp(copy,fb->index_pixels,bytes));
@@ -296,6 +304,7 @@ int main(void)
         fractus_graphic_metadata saved = {.kind=FRACTUS_GRAPHIC_KIND_HONDA,.width=640,.height=480,.params.honda=p}, loaded;
         CHECK(fractus_graphic_metadata_save_json(path,&saved) == FRACTUS_STATUS_OK);
         CHECK(fractus_graphic_metadata_load_json(path,&loaded) == FRACTUS_STATUS_OK);
+        CHECK(loaded.params.honda.branching == p.branching && loaded.params.honda.termination == p.termination);
         CHECK(loaded.params.honda.season_phase == p.season_phase);
         CHECK(loaded.params.honda.leaves == p.leaves && loaded.params.honda.growth == p.growth);
         CHECK(loaded.params.honda.palette == p.palette && loaded.params.honda.projection == p.projection);
@@ -311,6 +320,9 @@ int main(void)
             size_t n = fread(json,1,sizeof json-1,file);
             fclose(file);
             json[n] = 0;
+            char *probabilities = strstr(json,"\"branching\"");
+            CHECK(probabilities && strchr(probabilities,'\n'));
+            memmove(probabilities,strchr(probabilities,'\n'),strlen(strchr(probabilities,'\n'))+1);
             char *plane = strstr(json,"\"projection\"");
             CHECK(plane && strchr(plane,'\n'));
             memmove(plane,strchr(plane,'\n'),strlen(strchr(plane,'\n'))+1);
@@ -332,10 +344,43 @@ int main(void)
             fputs(strchr(line+1,'\n'),file);
             fclose(file);
             CHECK(fractus_graphic_metadata_load_json(path,&loaded) == FRACTUS_STATUS_OK);
+            CHECK(loaded.params.honda.branching == 100 && loaded.params.honda.termination == 0);
             CHECK(!loaded.params.honda.leaves && loaded.params.honda.growth == 1);
         }
         remove(path);
     }
+    fractus_honda_params sample = fractus_honda_preset(HONDA_SYMMETRIC);
+    sample.ratio[0] = sample.ratio[1] = .5;
+    CHECK(fabs(fractus_honda_dimension(&sample)-1) < 1e-10);
+    CHECK(fractus_honda_segments(&sample) == 4095);
+    sample.branching = 0;
+    CHECK(fractus_honda_segments(&sample) == 12 && fractus_honda_dimension(&sample) == 0);
+    sample.leaves = HONDA_OVAL;
+    CHECK(fractus_render_honda(fb,&sample,&d->cache,NULL,NULL) == FRACTUS_STATUS_OK);
+    sample.termination = 100;
+    CHECK(fractus_honda_segments(&sample) == 1);
+    CHECK(fractus_render_honda(fb,&sample,&d->cache,NULL,NULL) == FRACTUS_STATUS_OK && leaf_pixels(fb));
+    CHECK(d->cache.levels == 1);
+    sample.branching = 50;
+    sample.termination = 0;
+    CHECK(fabs(fractus_honda_dimension(&sample)-log(1.5)/log(2)) < 1e-10);
+    sample.termination = 10;
+    CHECK(fabs(fractus_honda_dimension(&sample)-log(1.35)/log(2)) < 1e-10);
+    sample.variation = 50;
+    CHECK(fractus_honda_dimension(&sample) < log(1.35)/log(2));
+    CHECK(fractus_render_honda(fb,&sample,&d->cache,NULL,NULL) == FRACTUS_STATUS_OK);
+    memcpy(copy,fb->index_pixels,bytes);
+    ++sample.seed;
+    CHECK(fractus_render_honda(fb,&sample,&d->cache,NULL,NULL) == FRACTUS_STATUS_OK);
+    CHECK(memcmp(copy,fb->index_pixels,bytes));
+    --sample.seed;
+    CHECK(fractus_render_honda(fb,&sample,&d->cache,NULL,NULL) == FRACTUS_STATUS_OK);
+    CHECK(!memcmp(copy,fb->index_pixels,bytes));
+    sample.branching = 101;
+    CHECK(!fractus_honda_valid(&sample));
+    sample.branching = 100;
+    sample.termination = -1;
+    CHECK(!fractus_honda_valid(&sample));
     free(copy);
     fractus_honda_params p = fractus_honda_preset(HONDA_SHRUB);
     p.level = 20;
