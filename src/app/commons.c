@@ -11,7 +11,7 @@
 
 fractus_rect_i32 fractus_app_parameter_radio_bounds(int32_t right, int32_t y, int column)
 {
-    fractus_rect_i32 bounds = fractus_ui_stepper_layout(right, y, 73, NULL);
+    fractus_rect_i32 bounds = fractus_ui_stepper_layout(right, y, FRACTUS_PLANE_FIELD_WIDTH, NULL);
     if (column == 1) {
         bounds.x += bounds.width;
         bounds.width = right - FRACTUS_UI_STEP_INSET + 1 - bounds.x;
@@ -132,7 +132,7 @@ int fractus_app_view_is_generated_drawing(fractus_app_view view)
 
 int fractus_app_view_uses_projection(fractus_app_view view)
 {
-    return view == FRACTUS_APP_VIEW_FERN || view == FRACTUS_APP_VIEW_HONDA || view == FRACTUS_APP_VIEW_MOUNTAINS ||
+    return view == FRACTUS_APP_VIEW_NEWTON || view == FRACTUS_APP_VIEW_FERN || view == FRACTUS_APP_VIEW_HONDA || view == FRACTUS_APP_VIEW_MOUNTAINS ||
         view == FRACTUS_APP_VIEW_CURVE || view == FRACTUS_APP_VIEW_ATTRACTOR_2D || view == FRACTUS_APP_VIEW_ATTRACTOR_3D;
 }
 

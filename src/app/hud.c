@@ -1,6 +1,7 @@
 #include "app/zoom.h"
 #include "app/honda.h"
 #include "app/ferns.h"
+#include "app/newton.h"
 #include "app/attractor_view.h"
 #include "app/app.h"
 #include "app/commons.h"
@@ -235,6 +236,7 @@ void fractus_app_fill_drawing_hud(
     case FRACTUS_APP_VIEW_PLASMA_RECTANGULAR:
     case FRACTUS_APP_VIEW_PLASMA_FRACTINT:
     case FRACTUS_APP_VIEW_PLASMA_CIRCULAR:
+    case FRACTUS_APP_VIEW_NEWTON:
     case FRACTUS_APP_VIEW_FERN:
     case FRACTUS_APP_VIEW_HONDA:
     case FRACTUS_APP_VIEW_MOUNTAINS:
@@ -303,6 +305,7 @@ void fractus_app_fill_drawing_hud(
             case FRACTUS_GRAPHIC_KIND_PLASMA_RECTANGULAR:
             case FRACTUS_GRAPHIC_KIND_PLASMA_FRACTINT:
             case FRACTUS_GRAPHIC_KIND_PLASMA_CIRCULAR:
+            case FRACTUS_GRAPHIC_KIND_NEWTON:
             case FRACTUS_GRAPHIC_KIND_FERN:
             case FRACTUS_GRAPHIC_KIND_HONDA:
             case FRACTUS_GRAPHIC_KIND_MOUNTAINS:
@@ -940,6 +943,24 @@ fractus_status fractus_app_draw_graphic_metadata_panel(
             (int)metadata->params.plasma_circular.circle_count, (int)metadata->params.plasma_circular.max_radius);
         break;
 
+    case FRACTUS_GRAPHIC_KIND_NEWTON: {
+        const fractus_newton_params *p = &metadata->params.newton;
+        snprintf(title,sizeof title,"Fractales de Newton-Raphson");
+        if (!fractus_newton_valid(p)) break;
+        if (p->model == NEWTON_POWER)
+            snprintf(lines[line_count++],sizeof lines[0],"%ux%u | z^%d - 1 = 0",metadata->width,metadata->height,p->degree);
+        else snprintf(lines[line_count++],sizeof lines[0],"%ux%u | %s = 0",metadata->width,metadata->height,fractus_newton_equations[p->model]);
+        snprintf(lines[line_count++],sizeof lines[0],"a = %.3f %+.3fi",p->a_real,p->a_imag);
+        snprintf(lines[line_count++],sizeof lines[0],"%s",fractus_newton_modes[p->mode]);
+        if (p->mode == NEWTON_ESCAPE)
+            snprintf(lines[line_count++],sizeof lines[0],"Iteraciones: %d | Radio de escape: %.3f",p->iterations,p->escape_radius);
+        else if (p->mode <= NEWTON_ITERATIONS)
+            snprintf(lines[line_count++],sizeof lines[0],"Iteraciones: %d | Tolerancia: 10^(-%d)",p->iterations,p->precision);
+        else snprintf(lines[line_count++],sizeof lines[0],"Iteraciones: %d",p->iterations);
+        snprintf(lines[line_count++],sizeof lines[0],"X: %.15g ... %.15g",p->window.xmin,p->window.xmax);
+        snprintf(lines[line_count++],sizeof lines[0],"Y: %.15g ... %.15g",p->window.ymin,p->window.ymax);
+        break;
+    }
     case FRACTUS_GRAPHIC_KIND_FERN: {
         const fractus_fern_params *p = &metadata->params.fern;
         snprintf(title,sizeof title,"Helechos de Barnsley y Nicholls");

@@ -49,7 +49,7 @@ enum main_menu_index {
 static const fractus_app_menu_entry fractus_app_main_menu_controls[MENU_COUNT] = {
     [MENU_MANDELBROT] = {FRACTUS_APP_RECT(13, 71, 310, 91), 11u, 0u, "Conjunto de Benoit B. Mandelbrot"},
     [MENU_JULIA] = {FRACTUS_APP_RECT(13, 91, 310, 111), 11u, 0u, "Conjuntos de Gaston Julia"},
-    [MENU_NEWTON] = {FRACTUS_APP_RECT(13, 111, 310, 131), 11u, 7u, "Fractales de Newton-Raphson"},
+    [MENU_NEWTON] = {FRACTUS_APP_RECT(13, 111, 310, 131), 11u, 0u, "Fractales de Newton-Raphson"},
     [MENU_BIOMORPH] = {FRACTUS_APP_RECT(13, 131, 310, 151), 11u, 0u, "Biomorfos de Clifford A. Pickover"},
     [MENU_TREES_SHRUBS] = {FRACTUS_APP_RECT(13, 151, 310, 171), 11u, 0u, "Árboles y arbustos de Hisao Honda"},
     [MENU_FERNS] = {FRACTUS_APP_RECT(13, 171, 310, 191), 11u, 0u, "Helechos de Michael F. Barnsley y variantes"},
@@ -245,7 +245,6 @@ fractus_status fractus_app_run_main_menu_view(
     }
 
     /* Opciones pendientes de implementación. */
-    menu_options[MENU_NEWTON].bounds = (fractus_rect_i32){0};
     menu_options[MENU_L_SYSTEMS].bounds = (fractus_rect_i32){0};
     menu_options[MENU_IFS].bounds = (fractus_rect_i32){0};
     menu_options[MENU_TURTLE].bounds = (fractus_rect_i32){0};
@@ -275,6 +274,8 @@ fractus_status fractus_app_run_main_menu_view(
             *view = FRACTUS_APP_VIEW_MANDELBROT_MENU;
         } else if (selected_menu == MENU_JULIA) {
             *view = FRACTUS_APP_VIEW_JULIA_MENU;
+        } else if (selected_menu == MENU_NEWTON) {
+            *view = FRACTUS_APP_VIEW_NEWTON_MENU;
         } else if (selected_menu == MENU_BIOMORPH) {
             *biomorph_pending = *biomorph_params;
             fractus_app_init_biomorph_fields(

@@ -170,6 +170,8 @@ void fractus_app_draw_projection(fractus_app_state *state, fractus_drawing_frame
     }
 
     fractus_framebuffer *fb = &state->core.drawing_framebuffer;
+    int newton = state->view == FRACTUS_APP_VIEW_NEWTON;
+    fractus_newton_params polynomial = state->newton.saved[state->newton.model];
     int fern = state->view == FRACTUS_APP_VIEW_FERN;
     fractus_fern_params plant = state->ferns.draft;
     int honda = state->view == FRACTUS_APP_VIEW_HONDA;
@@ -250,7 +252,7 @@ void fractus_app_draw_projection(fractus_app_state *state, fractus_drawing_frame
         current.phase_deg = state->duffing_phase;
     }
     fractus_attractor_3d_params flow = state->flow_camera;
-    plant.window = tree.window = terrain.window = curve.window = current.window = flow.window = state->attractor_visible;
+    polynomial.window = plant.window = tree.window = terrain.window = curve.window = current.window = flow.window = state->attractor_visible;
 
     if (is_flow && state->flow_animating && state->flow_cache.samples) {
         state->trail_palette = fb->palette;
@@ -272,7 +274,9 @@ void fractus_app_draw_projection(fractus_app_state *state, fractus_drawing_frame
         fractus_app_begin_render_feedback(&feedback, &progress, &state->platform, &state->config,
             fb, &state->zone_overlay_framebuffer, &state->fonts, state->render_started_ms);
         feedback.blank_background = 1;
-        fractus_status status = fern
+        fractus_status status = newton
+            ? fractus_render_newton(fb,&polynomial,&progress)
+            : fern
             ? fractus_render_fern(fb,&plant,&progress,&state->attractor_visible)
             : honda
             ? fractus_render_honda(fb,&tree,&state->honda.cache,&progress,&state->attractor_visible)
@@ -288,7 +292,8 @@ void fractus_app_draw_projection(fractus_app_state *state, fractus_drawing_frame
             : fractus_flow_render_cached(fb, &flow, &state->attractor_visible, &state->flow_cache);
         if (status == FRACTUS_STATUS_INVALID_ARGUMENT) {
             /* The orbit may diverge after the initial validation sample. */
-            if (fern) state->ferns.error = 1;
+            if (newton) state->newton.error = 1;
+            else if (fern) state->ferns.error = 1;
             else if (honda) state->honda.error = 1;
             else if (mountains) state->mountains.error = 1;
             else if (is_curve) state->curves.panel.error = 1;
@@ -297,6 +302,7 @@ void fractus_app_draw_projection(fractus_app_state *state, fractus_drawing_frame
             status = FRACTUS_STATUS_CANCELLED;
         }
         if (!fractus_app_finish_render(status, &feedback,
+                newton ? FRACTUS_APP_VIEW_NEWTON_CONFIG :
                 fern ? FRACTUS_APP_VIEW_FERN_CONFIG :
                 honda ? FRACTUS_APP_VIEW_HONDA_CONFIG :
                 mountains ? FRACTUS_APP_VIEW_MOUNTAIN_CONFIG :
@@ -312,7 +318,7 @@ void fractus_app_draw_projection(fractus_app_state *state, fractus_drawing_frame
         }
         if (frame->render_aborted) return;
     }
-    plant.window = tree.window = terrain.window = curve.window = current.window = flow.window = state->attractor_visible;
+    polynomial.window = plant.window = tree.window = terrain.window = curve.window = current.window = flow.window = state->attractor_visible;
     if (is_map && state->map_animating) {
         state->trail_palette = fb->palette;
         if (fractus_map_draw_trail(fb, &current, &state->map_trail,
@@ -328,7 +334,10 @@ void fractus_app_draw_projection(fractus_app_state *state, fractus_drawing_frame
         fractus_app_zoom_history_reset(&state->zoom_history, current.window.xmin, current.window.xmax,
             current.window.ymin, current.window.ymax, NULL);
     }
-    fractus_graphic_metadata metadata = fern
+    fractus_graphic_metadata metadata = newton
+        ? (fractus_graphic_metadata){.kind = FRACTUS_GRAPHIC_KIND_NEWTON, .width = fb->size.width,
+            .height = fb->size.height, .params.newton = polynomial}
+        : fern
         ? (fractus_graphic_metadata){.kind = FRACTUS_GRAPHIC_KIND_FERN, .width = fb->size.width,
             .height = fb->size.height, .params.fern = plant}
         : honda
@@ -368,7 +377,7 @@ void fractus_app_draw_projection(fractus_app_state *state, fractus_drawing_frame
                     spatial_tree ? "ESC: menú - A: animar/pausar - Izq: girar - Der: desplazar - S: zona - rueda: zoom - X/Z: historial\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información"
                     : honda ? "ESC: menú - A: animar/pausar - Der: desplazar - S: zona - rueda: zoom - X/Z: historial\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información"
                     : spatial_curve || spatial_terrain ? "ESC: menú - Izq: girar - Der: desplazar - S: zona - rueda: zoom - X/Z: historial\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información"
-                    : fern || is_curve || mountains ? "ESC: menú - Arrastre derecho: desplazar - S: zona - rueda: zoom - X/Z: historial\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información"
+                    : newton || fern || is_curve || mountains ? "ESC: menú - Arrastre derecho: desplazar - S: zona - rueda: zoom - X/Z: historial\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información"
                     : duffing && !current.continuous ?
                     "ESC: menú - A: estela - P: animar/pausar fase - Der: desplazar - S: zona - rueda: zoom - X/Z: historial\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información"
                     : is_map ? "ESC: menú - A: estela - Arrastre derecho: desplazar - S: zona - rueda: zoom - X/Z: historial\nG: grabar - M: metadatos - F/Del: flujo paleta - +/-: velocidad - I: información"

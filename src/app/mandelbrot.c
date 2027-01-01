@@ -22,12 +22,12 @@ void fractus_app_init_mandelbrot_fields(
     if (fields == NULL) {
         return;
     }
-    (void)fractus_ui_numeric_field_init_float(&fields->xmin, fractus_ui_stepper_layout(x0 + 364, y0 + 96, 73, NULL), xmin, -5.0, 5.0, 3);
-    (void)fractus_ui_numeric_field_init_float(&fields->xmax, fractus_ui_stepper_layout(x0 + 364, y0 + 122, 73, NULL), xmax, -5.0, 5.0, 3);
-    (void)fractus_ui_numeric_field_init_float(&fields->ymin, fractus_ui_stepper_layout(x0 + 364, y0 + 148, 73, NULL), ymin, -5.0, 5.0, 3);
-    (void)fractus_ui_numeric_field_init_float(&fields->ymax, fractus_ui_stepper_layout(x0 + 364, y0 + 174, 73, NULL), ymax, -5.0, 5.0, 3);
-    (void)fractus_ui_numeric_field_init_int(&fields->max_iterations, fractus_ui_stepper_layout(x0 + 364, y0 + 200, 73, NULL), (int32_t)max_iterations, 1, 25000);
-    (void)fractus_ui_numeric_field_init_int(&fields->escape_radius_squared, fractus_ui_stepper_layout(x0 + 364, y0 + 226, 73, NULL), (int32_t)escape_radius_squared, 4, 1000);
+    (void)fractus_ui_numeric_field_init_float(&fields->xmin, fractus_ui_stepper_layout(x0 + 364, y0 + 96, FRACTUS_PLANE_FIELD_WIDTH, NULL), xmin, -5.0, 5.0, FRACTUS_PLANE_DECIMALS);
+    (void)fractus_ui_numeric_field_init_float(&fields->xmax, fractus_ui_stepper_layout(x0 + 364, y0 + 122, FRACTUS_PLANE_FIELD_WIDTH, NULL), xmax, -5.0, 5.0, FRACTUS_PLANE_DECIMALS);
+    (void)fractus_ui_numeric_field_init_float(&fields->ymin, fractus_ui_stepper_layout(x0 + 364, y0 + 148, FRACTUS_PLANE_FIELD_WIDTH, NULL), ymin, -5.0, 5.0, FRACTUS_PLANE_DECIMALS);
+    (void)fractus_ui_numeric_field_init_float(&fields->ymax, fractus_ui_stepper_layout(x0 + 364, y0 + 174, FRACTUS_PLANE_FIELD_WIDTH, NULL), ymax, -5.0, 5.0, FRACTUS_PLANE_DECIMALS);
+    (void)fractus_ui_numeric_field_init_int(&fields->max_iterations, fractus_ui_stepper_layout(x0 + 364, y0 + 200, FRACTUS_PLANE_FIELD_WIDTH, NULL), (int32_t)max_iterations, 1, 25000);
+    (void)fractus_ui_numeric_field_init_int(&fields->escape_radius_squared, fractus_ui_stepper_layout(x0 + 364, y0 + 226, FRACTUS_PLANE_FIELD_WIDTH, NULL), (int32_t)escape_radius_squared, 4, 1000);
 }
 
 static fractus_status fractus_app_render_mandelbrot_menu(
@@ -193,7 +193,7 @@ static size_t fractus_app_build_mandel_config_entries_generic(
         {FRACTUS_APP_RECT(x0 + 195, y0 + 308, x0 + 295, y0 + 328), 0u, 15u, "Cancelar"}
     };
     for (size_t i = 0; i < FRACTUS_APP_ARRAY_COUNT(offsets); ++i) {
-        fractus_ui_stepper_layout(x0 + 364, y0 + offsets[i], 73, &controls[2 * i]);
+        fractus_ui_stepper_layout(x0 + 364, y0 + offsets[i], FRACTUS_PLANE_FIELD_WIDTH, &controls[2 * i]);
     }
 
     return fractus_app_copy_control_entries(

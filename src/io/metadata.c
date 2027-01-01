@@ -437,6 +437,19 @@ static fractus_status save_json(const char *path, const fractus_graphic_metadata
         fprintf(file, "  }\n");
         break;
 
+    case FRACTUS_GRAPHIC_KIND_NEWTON: {
+        const fractus_newton_params *p = &metadata->params.newton;
+        fprintf(file, "  \"fractal_type\": \"newton\",\n");
+        fprintf(file, "  \"resolution\": {\"width\": %u, \"height\": %u},\n",metadata->width,metadata->height);
+        fprintf(file, "  \"parameters\": {\n    \"polynomial\": \"%s\",\n",
+            (unsigned)p->model < NEWTON_MODELS ? fractus_newton_equations[p->model] : "");
+        fprintf(file, "    \"a_real\": %.17g, \"a_imag\": %.17g,\n",p->a_real,p->a_imag);
+        if (p->mode == NEWTON_ESCAPE) fprintf(file, "    \"escape_radius\": %.17g,\n",p->escape_radius);
+        save_attractor_window(file,&p->window);
+        fprintf(file, "    \"degree\": %d, \"iterations\": %d, \"tolerance_exponent\": %d, \"color_mode\": %d\n  }\n",
+            p->degree,p->iterations,p->precision,p->mode);
+        break;
+    }
     case FRACTUS_GRAPHIC_KIND_FERN: {
         const fractus_fern_params *p = &metadata->params.fern;
         fprintf(file, "  \"fractal_type\": \"fern\",\n");
@@ -984,6 +997,32 @@ fractus_status fractus_graphic_metadata_load_json(
         fractus_json_parse_int32(buffer, "max_radius", &metadata->params.plasma_circular.max_radius);
         fractus_json_parse_uint16(buffer, "palette_offset", &metadata->params.plasma_circular.palette_offset);
         fractus_json_parse_uint16(buffer, "palette_span", &metadata->params.plasma_circular.palette_span);
+    } else if (strcmp(type_str, "newton") == 0) {
+        metadata->kind = FRACTUS_GRAPHIC_KIND_NEWTON;
+        fractus_newton_params *p = &metadata->params.newton;
+        const char *keys[] = {"degree","iterations","tolerance_exponent","color_mode"};
+        int32_t *values[] = {&p->degree,&p->iterations,&p->precision,&p->mode};
+        for (int i = 0; i < 4; ++i) {
+            double v;
+            if (!fractus_json_parse_double(buffer,keys[i],&v) || !(v >= 0 && v <= 1000) || floor(v) != v)
+                return FRACTUS_STATUS_INVALID_ARGUMENT;
+            *values[i] = (int32_t)v;
+        }
+        if (!fractus_json_parse_string(buffer,"polynomial",eq_str,sizeof eq_str))
+            return FRACTUS_STATUS_INVALID_ARGUMENT;
+        p->model = 0;
+        while (p->model < NEWTON_MODELS && strcmp(eq_str,fractus_newton_equations[p->model])) ++p->model;
+        p->a_real = 1;
+        p->a_imag = 0;
+        if (strstr(buffer,"\"a_real\"") || strstr(buffer,"\"a_imag\"")) {
+            if (!fractus_json_parse_double(buffer,"a_real",&p->a_real) ||
+                !fractus_json_parse_double(buffer,"a_imag",&p->a_imag)) return FRACTUS_STATUS_INVALID_ARGUMENT;
+        }
+        p->escape_radius = 10;
+        if (p->mode == NEWTON_ESCAPE && !fractus_json_parse_double(buffer,"escape_radius",&p->escape_radius))
+            return FRACTUS_STATUS_INVALID_ARGUMENT;
+        if (!load_attractor_window(buffer,&p->window) || !fractus_newton_valid(p))
+            return FRACTUS_STATUS_INVALID_ARGUMENT;
     } else if (strcmp(type_str, "fern") == 0) {
         metadata->kind = FRACTUS_GRAPHIC_KIND_FERN;
         fractus_fern_params *p = &metadata->params.fern;

@@ -31,6 +31,7 @@ add_library(fractus_app STATIC
     curves.c
     mountains.c
     honda.c
+    newton.c
     ferns.c
 )
 fractus_enable_warnings(fractus_app)

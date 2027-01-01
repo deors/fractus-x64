@@ -430,7 +430,8 @@ static void fractus_app_transition(fractus_app_state *state, fractus_app_view pr
             }
             state->flow_dragging = 0;
             state->attractor_panning = 0;
-            state->attractor_visible = state->view == FRACTUS_APP_VIEW_FERN ? state->ferns.draft.window :
+            state->attractor_visible = state->view == FRACTUS_APP_VIEW_NEWTON ? state->newton.saved[state->newton.model].window :
+                state->view == FRACTUS_APP_VIEW_FERN ? state->ferns.draft.window :
                 state->view == FRACTUS_APP_VIEW_HONDA ? state->honda.draft.window :
                 state->view == FRACTUS_APP_VIEW_MOUNTAINS ? state->mountains.saved.window :
                 state->view == FRACTUS_APP_VIEW_CURVE ? state->curves.draft.window :
@@ -664,6 +665,15 @@ void fractus_app_dispatch(fractus_app_state *state)
                 &state->plasma_fields,
                 &state->view) != FRACTUS_STATUS_OK) {
             fractus_app_log("runtime: plasma circular config failed");
+            state->running = 0;
+        }
+    } else if (state->view == FRACTUS_APP_VIEW_NEWTON_MENU || state->view == FRACTUS_APP_VIEW_NEWTON_CONFIG) {
+        fractus_size_u32 drawing_size;
+        int fullscreen;
+        if (fractus_app_resolve_drawing_video_mode(&state->config, &drawing_size, &fullscreen) != FRACTUS_STATUS_OK ||
+            fractus_app_newton(&state->newton, &state->core.ui_framebuffer, &state->fonts,
+                &state->ui, &state->view, drawing_size) != FRACTUS_STATUS_OK) {
+            fractus_app_log("runtime: Newton dialog failed");
             state->running = 0;
         }
     } else if (state->view == FRACTUS_APP_VIEW_FERN_MENU || state->view == FRACTUS_APP_VIEW_FERN_CONFIG) {
