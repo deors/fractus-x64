@@ -448,6 +448,8 @@ static fractus_status save_json(const char *path, const fractus_graphic_metadata
             p->variation,p->seed,p->palette != HONDA_FRACTUS);
         fprintf(file, "    \"leaves\": %d, \"growth\": %.17g,\n",p->leaves != HONDA_BARE,p->growth);
         fprintf(file, "    \"color_mode\": %d, \"leaf_shape\": %d,\n",p->palette,p->leaves);
+        if (p->palette == HONDA_SEASONS)
+            fprintf(file, "    \"season_phase\": %.17g,\n",p->season_phase);
         fprintf(file, "    \"ratio1\": %.17g, \"ratio2\": %.17g, \"divergence\": %.17g,\n",
             p->ratio[0],p->ratio[1],p->divergence);
         fprintf(file, "    \"projection\": \"%s\",\n",
@@ -981,6 +983,9 @@ fractus_status fractus_graphic_metadata_load_json(
             if (!fractus_json_parse_double(buffer,names[i],numbers[i])) return FRACTUS_STATUS_INVALID_ARGUMENT;
         p->projection = p->model >= HONDA_MONOPODIAL ? FRACTUS_FLOW_PROJECTION_CUSTOM : FRACTUS_FLOW_PROJECTION_XY;
         if (strstr(buffer,"\"projection\"") && !read_projection(buffer, &p->projection))
+            return FRACTUS_STATUS_INVALID_ARGUMENT;
+        p->season_phase = 0;
+        if (strstr(buffer,"\"season_phase\"") && !fractus_json_parse_double(buffer,"season_phase",&p->season_phase))
             return FRACTUS_STATUS_INVALID_ARGUMENT;
         /* Older drawings always contained a finished tree without leaves. */
         double leaves = 0;

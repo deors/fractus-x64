@@ -103,13 +103,11 @@ int main(void)
     CHECK(d->draft.rotation[0] == -12.5 && d->draft.rotation[1] == 0 && d->draft.rotation[2] == 47);
     CHECK(!d->draft.leaves && d->draft.growth == 1);
     CHECK(d->draft.palette == HONDA_SUMMER);
-    const int colors[] = {HONDA_SPRING,HONDA_SUMMER,HONDA_AUTUMN,HONDA_WINTER,HONDA_GENERATIONS,HONDA_FRACTUS};
+    const int colors[] = {HONDA_SPRING,HONDA_SUMMER,HONDA_AUTUMN,HONDA_WINTER,HONDA_SEASONS,HONDA_GENERATIONS,HONDA_FRACTUS};
     for (int i = 0; i < HONDA_PALETTE_COUNT; ++i) {
-        click(&state,65,246+24*(i >= 4 ? i+1 : i));
+        click(&state,65,246+24*i);
         CHECK(d->draft.palette == colors[i] && !d->draft.leaves);
     }
-    click(&state,65,342);
-    CHECK(d->draft.palette == HONDA_FRACTUS);
     click(&state,65,294);
     click(&state,310,363);
     CHECK(d->draft.leaves == HONDA_LANCEOLATE);
@@ -172,6 +170,37 @@ int main(void)
     CHECK(d->draft.variation == 1 && d->draft.model == HONDA_SYMPODIAL);
     CHECK(d->draft.leaves == HONDA_LOBED && d->draft.palette == HONDA_AUTUMN);
     CHECK(!d->growing && d->draft.growth == 1);
+    click(&state,65,342);
+    click(&state,260,443);
+    fractus_ui_begin_frame(&state.ui);
+    fractus_app_dispatch(&state);
+    CHECK(d->draft.palette == HONDA_SEASONS && !d->cycling_seasons);
+    fractus_palette spring = fb->palette;
+    press_key(&state,'a');
+    CHECK(d->draft.growth < .1 && !d->cycling_seasons);
+    d->last_growth_ms -= 8000;
+    fractus_ui_begin_frame(&state.ui);
+    fractus_app_dispatch(&state);
+    CHECK(d->cycling_seasons && d->draft.growth == 1 && d->draft.season_phase == 0);
+    CHECK(!memcmp(&spring,&fb->palette,sizeof spring));
+    fb->pixels_dirty = fb->palette_dirty = 0;
+    d->last_growth_ms -= 2000;
+    fractus_ui_begin_frame(&state.ui);
+    fractus_app_dispatch(&state);
+    CHECK(!fb->pixels_dirty && fb->palette_dirty && memcmp(&spring,&fb->palette,sizeof spring));
+    press_key(&state,'a');
+    double phase = d->draft.season_phase;
+    CHECK(!d->growing && phase >= .5 && phase < .6);
+    press_key(&state,'a');
+    CHECK(d->growing && d->draft.growth == 1 && d->draft.season_phase == phase);
+    d->last_growth_ms -= 14500;
+    fractus_ui_begin_frame(&state.ui);
+    fractus_app_dispatch(&state);
+    CHECK(d->cycling_seasons && d->draft.season_phase < .4 && d->draft.growth == 1);
+    press_key(&state,FRACTUS_PLATFORM_KEY_ESCAPE);
+    click(&state,100,140);
+    click(&state,75,169);
+    CHECK(!d->cycling_seasons && d->draft.season_phase == 0);
     click(&state,380,443);
     CHECK(state.view == FRACTUS_APP_VIEW_HONDA_MENU);
     click(&state,380,443);
@@ -211,7 +240,15 @@ int main(void)
             CHECK(fractus_render_honda(fb,&p,&d->cache,NULL,NULL) == FRACTUS_STATUS_OK);
             CHECK(original == d->cache.branches && memcmp(&before,&fb->palette,sizeof before));
         }
+        for (int season = 0; season < 4; ++season) {
+            p.palette = colors[season];
+            CHECK(fractus_render_honda(fb,&p,&d->cache,NULL,NULL) == FRACTUS_STATUS_OK);
+            fractus_palette expected = fb->palette;
+            fractus_honda_update_seasons(fb,p.leaves,season);
+            CHECK(!memcmp(&expected,&fb->palette,sizeof expected));
+        }
         p.palette = colors[i];
+        if (p.palette == HONDA_SEASONS) p.season_phase = 3.625;
         CHECK(fractus_render_honda(fb,&p,&d->cache,NULL,NULL) == FRACTUS_STATUS_OK);
         memcpy(copy,fb->index_pixels,bytes);
         ++p.seed;
@@ -229,6 +266,7 @@ int main(void)
         fractus_graphic_metadata saved = {.kind=FRACTUS_GRAPHIC_KIND_HONDA,.width=640,.height=480,.params.honda=p}, loaded;
         CHECK(fractus_graphic_metadata_save_json(path,&saved) == FRACTUS_STATUS_OK);
         CHECK(fractus_graphic_metadata_load_json(path,&loaded) == FRACTUS_STATUS_OK);
+        CHECK(loaded.params.honda.season_phase == p.season_phase);
         CHECK(loaded.params.honda.leaves == p.leaves && loaded.params.honda.growth == p.growth);
         CHECK(loaded.params.honda.palette == p.palette && loaded.params.honda.projection == p.projection);
         CHECK(loaded.kind == saved.kind && loaded.params.honda.seed == p.seed &&

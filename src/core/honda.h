@@ -5,7 +5,7 @@
 enum { HONDA_SYMMETRIC, HONDA_ASYMMETRIC, HONDA_SHRUB, HONDA_MONOPODIAL,
        HONDA_SYMPODIAL, HONDA_BUSH, HONDA_COUNT };
 enum { HONDA_FRACTUS, HONDA_SUMMER, HONDA_SPRING, HONDA_AUTUMN, HONDA_WINTER,
-       HONDA_GENERATIONS, HONDA_PALETTE_COUNT };
+       HONDA_GENERATIONS, HONDA_SEASONS, HONDA_PALETTE_COUNT };
 enum { HONDA_BARE, HONDA_LANCEOLATE, HONDA_OVAL, HONDA_LOBED, HONDA_LEAF_COUNT };
 
 typedef struct fractus_honda_params {
@@ -15,6 +15,7 @@ typedef struct fractus_honda_params {
     int32_t leaves;
     double growth; /* 0 = germination, 1 = complete tree */
     fractus_flow_projection projection;
+    double season_phase; /* [0,4): spring, summer, autumn, winter */
 } fractus_honda_params;
 
 typedef struct fractus_honda_cache {
@@ -25,6 +26,7 @@ typedef struct fractus_honda_cache {
 
 fractus_honda_params fractus_honda_preset(int model);
 int fractus_honda_valid(const fractus_honda_params *p);
+void fractus_honda_update_seasons(fractus_framebuffer *fb, int leaves, double phase);
 void fractus_honda_clear(fractus_honda_cache *cache);
 fractus_status fractus_render_honda(fractus_framebuffer *fb, const fractus_honda_params *p,
     fractus_honda_cache *cache, const fractus_render_progress *progress, fractus_attractor_window *visible);

@@ -10,12 +10,12 @@ static const double rad = 0.017453292519943295;
 fractus_honda_params fractus_honda_preset(int model)
 {
     static const fractus_honda_params presets[] = {
-        {HONDA_SYMMETRIC, 12, 14, 0, 1, 1, {.72,.72}, {-28,28}, 0, {0}, {0}, 0, 1, FRACTUS_FLOW_PROJECTION_XY},
-        {HONDA_ASYMMETRIC, 13, 16, 0, 1, 1, {.78,.65}, {-19,39}, 0, {0}, {0}, 0, 1, FRACTUS_FLOW_PROJECTION_XY},
-        {HONDA_SHRUB, 12, 12, 0, 1, 1, {.75,.76}, {-51,47}, 0, {0}, {0}, 0, 1, FRACTUS_FLOW_PROJECTION_XY},
-        {HONDA_MONOPODIAL, 14, 18, 0, 1, 1, {.90,.62}, {0,48}, 137.5, {12,25,0}, {0}, 0, 1, FRACTUS_FLOW_PROJECTION_CUSTOM},
-        {HONDA_SYMPODIAL, 13, 18, 0, 1, 1, {.77,.76}, {-29,34}, 90, {15,25,0}, {0}, 0, 1, FRACTUS_FLOW_PROJECTION_CUSTOM},
-        {HONDA_BUSH, 13, 14, 0, 1, 1, {.78,.79}, {-54,52}, 110, {18,20,0}, {0}, 0, 1, FRACTUS_FLOW_PROJECTION_CUSTOM}
+        {HONDA_SYMMETRIC, 12, 14, 0, 1, 1, {.72,.72}, {-28,28}, 0, {0}, {0}, 0, 1, FRACTUS_FLOW_PROJECTION_XY, 0},
+        {HONDA_ASYMMETRIC, 13, 16, 0, 1, 1, {.78,.65}, {-19,39}, 0, {0}, {0}, 0, 1, FRACTUS_FLOW_PROJECTION_XY, 0},
+        {HONDA_SHRUB, 12, 12, 0, 1, 1, {.75,.76}, {-51,47}, 0, {0}, {0}, 0, 1, FRACTUS_FLOW_PROJECTION_XY, 0},
+        {HONDA_MONOPODIAL, 14, 18, 0, 1, 1, {.90,.62}, {0,48}, 137.5, {12,25,0}, {0}, 0, 1, FRACTUS_FLOW_PROJECTION_CUSTOM, 0},
+        {HONDA_SYMPODIAL, 13, 18, 0, 1, 1, {.77,.76}, {-29,34}, 90, {15,25,0}, {0}, 0, 1, FRACTUS_FLOW_PROJECTION_CUSTOM, 0},
+        {HONDA_BUSH, 13, 14, 0, 1, 1, {.78,.79}, {-54,52}, 110, {18,20,0}, {0}, 0, 1, FRACTUS_FLOW_PROJECTION_CUSTOM, 0}
     };
     return presets[(unsigned)model < HONDA_COUNT ? model : 0];
 }
@@ -25,7 +25,7 @@ int fractus_honda_valid(const fractus_honda_params *p)
     if (!p || (unsigned)p->projection > FRACTUS_FLOW_PROJECTION_CUSTOM || (unsigned)p->model >= HONDA_COUNT || p->level < 1 || p->level > 20 ||
         p->width < 1 || p->width > 100 || (unsigned)p->variation > 100 ||
         (unsigned)p->seed > 999999 || (unsigned)p->palette >= HONDA_PALETTE_COUNT ||
-        (unsigned)p->leaves >= HONDA_LEAF_COUNT ||
+        (unsigned)p->leaves >= HONDA_LEAF_COUNT || !(p->season_phase >= 0 && p->season_phase < 4) ||
         !(p->growth >= 0 && p->growth <= 1) ||
         !(p->divergence >= 0 && p->divergence <= 360)) return 0;
     for (int i = 0; i < 2; ++i)
@@ -154,7 +154,7 @@ static void generation_palette(fractus_framebuffer *fb)
     fb->palette_dirty = 1;
 }
 
-static void natural_palette(fractus_framebuffer *fb, int leaves, int palette)
+static void natural_palette(fractus_palette *out, int leaves, int palette)
 {
     /* Background, bark, new shoots and two contrasting leaf colours. */
     static const fractus_color_rgba8 seasons[][5] = {
@@ -164,17 +164,36 @@ static void natural_palette(fractus_framebuffer *fb, int leaves, int palette)
         [HONDA_WINTER] = {{222,232,245,255},{55,52,68,255},{78,120,153,255},{87,137,160,255},{153,184,207,255}}
     };
     const fractus_color_rgba8 *colors = seasons[palette];
-    fb->palette.entries[0] = colors[0];
+    out->entries[0] = colors[0];
     for (int band = 0; band < 15; ++band) {
         int leaf = leaves && band >= 12;
         double t = leaf ? (band-12)/2.0 : fmax(0,(band-5)/9.0);
         fractus_color_rgba8 a = colors[leaf ? 3 : 1], b = colors[leaf ? 4 : 2];
         for (int i = 0; i < 16; ++i) {
             double light = .55+.045*i;
-            fb->palette.entries[16+band*16+i] = (fractus_color_rgba8){
+            out->entries[16+band*16+i] = (fractus_color_rgba8){
                 (uint8_t)((a.r+(b.r-a.r)*t)*light), (uint8_t)((a.g+(b.g-a.g)*t)*light),
                 (uint8_t)((a.b+(b.b-a.b)*t)*light),255};
         }
+    }
+}
+
+void fractus_honda_update_seasons(fractus_framebuffer *fb, int leaves, double phase)
+{
+    static const int order[] = {HONDA_SPRING, HONDA_SUMMER, HONDA_AUTUMN, HONDA_WINTER};
+    if (!fb || !(phase >= 0 && phase < 4)) return;
+    int current = (int)phase;
+    double t = phase - current;
+    t = t*t*(3 - 2*t);
+    fractus_palette next;
+    natural_palette(&fb->palette, leaves, order[current]);
+    natural_palette(&next, leaves, order[(current+1)%4]);
+    for (unsigned i = 0; i < FRACTUS_PALETTE_SIZE; ++i) {
+        if (i > 0 && i < 16) continue;
+        fractus_color_rgba8 *a = &fb->palette.entries[i], b = next.entries[i];
+        a->r = (uint8_t)lround(a->r + t*(b.r-a->r));
+        a->g = (uint8_t)lround(a->g + t*(b.g-a->g));
+        a->b = (uint8_t)lround(a->b + t*(b.b-a->b));
     }
     fb->palette_dirty = 1;
 }
@@ -324,7 +343,11 @@ fractus_status fractus_render_honda(fractus_framebuffer *fb, const fractus_honda
     c.leaf_shape = p->leaves;
     c.generations = p->palette == HONDA_GENERATIONS;
     if (c.generations) generation_palette(fb);
-    else if (p->palette != HONDA_FRACTUS) natural_palette(fb,p->leaves,p->palette);
+    else if (p->palette == HONDA_SEASONS) fractus_honda_update_seasons(fb,p->leaves,p->season_phase);
+    else if (p->palette != HONDA_FRACTUS) {
+        natural_palette(&fb->palette,p->leaves,p->palette);
+        fb->palette_dirty = 1;
+    }
     for (uint32_t y = 0; y < fb->size.height; ++y)
         memset(fb->index_pixels+(size_t)y*fb->pitch_pixels,0,fb->size.width);
     double radii[20];
